@@ -1,0 +1,13 @@
+# Satır sonlarını herkes için aynı tut (Windows + Linux)
+* text=auto eol=lf
+
+# Windows betikleri CRLF kalsın
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# İkili dosyalar
+*.ttf binary
+*.png binary
+*.jpg binary
+*.db  binary
+*.jar binary
