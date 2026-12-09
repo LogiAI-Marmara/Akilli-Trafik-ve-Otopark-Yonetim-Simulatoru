@@ -3,6 +3,8 @@ package simulator;
 import java.io.File;
 import java.util.ArrayList;
 
+import simulator.model.AkilliKontrolcu;
+import simulator.model.Ambulans;
 import simulator.model.Arac;
 import simulator.model.Ayarlar;
 import simulator.model.Kamyon;
@@ -15,6 +17,7 @@ import simulator.model.SabitKontrolcu;
 import simulator.model.Simulasyon;
 import simulator.model.SimulasyonSonucu;
 import simulator.model.TrafikIsigi;
+import simulator.model.Yol;
 import simulator.veri.VeritabaniYoneticisi;
 
 public class TestSenaryolari {
@@ -30,6 +33,8 @@ public class TestSenaryolari {
         test8GecersizAyar();
         test9BitenSimulasyon();
         test10Veritabani();
+        test11AkilliKontrolcu();
+        test12Ambulans();
     }
 
     private static void sonucYaz(String ad, boolean gecti) {
@@ -238,5 +243,36 @@ public class TestSenaryolari {
             }
         }
         sonucYaz("Test 10 - Veritabanı", gecti);
+    }
+
+    // Test 11: Akıllı kontrolcü kuyruk 10 iken 8, kuyruk 30 iken üst sınır 10 döndürür.
+    private static void test11AkilliKontrolcu() {
+        AkilliKontrolcu kontrolcu = new AkilliKontrolcu(3, 10);
+        boolean gecti = kontrolcu.ad().equals("Akıllı")
+                && kontrolcu.yesilSuresiBelirle(0, 0) == 3
+                && kontrolcu.yesilSuresiBelirle(10, 5) == 8
+                && kontrolcu.yesilSuresiBelirle(30, 0) == 10;
+        sonucYaz("Test 11 - Akıllı kontrolcü", gecti);
+    }
+
+    // Test 12: Ambulans kuyruğun başına geçer, otoparka girmez ve ücret ödemez.
+    private static void test12Ambulans() {
+        Yol yol = new Yol("Kuzey-Güney");
+        Otomobil ilkAraba = new Otomobil(0, 10);
+        Otomobil ikinciAraba = new Otomobil(0, 10);
+        Ambulans ambulans = new Ambulans(0, 10);
+
+        yol.aracEkle(ilkAraba);
+        yol.aracEkle(ikinciAraba);
+        yol.aracEkle(ambulans);
+
+        ArrayList<Arac> kuyruk = yol.getKuyruk();
+        boolean gecti = kuyruk.size() == 3
+                && kuyruk.get(0) == ambulans
+                && ambulans.oncelikliMi()
+                && !ambulans.otoparkaGirerMi()
+                && ambulans.ucretHesapla(10) == 0
+                && ambulans.tipAdi().equals("Ambulans");
+        sonucYaz("Test 12 - Ambulans", gecti);
     }
 }
