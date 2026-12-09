@@ -1,19 +1,35 @@
 package simulator;
 
+import java.io.File;
 import java.util.ArrayList;
 
 import simulator.model.Arac;
+import simulator.model.Ayarlar;
+import simulator.model.Kamyon;
 import simulator.model.Kavsak;
+import simulator.model.Motosiklet;
 import simulator.model.Otomobil;
+import simulator.model.Otopark;
+import simulator.model.OtoparkDoluException;
 import simulator.model.SabitKontrolcu;
+import simulator.model.Simulasyon;
+import simulator.model.SimulasyonSonucu;
 import simulator.model.TrafikIsigi;
+import simulator.veri.VeritabaniYoneticisi;
 
 public class TestSenaryolari {
 
     public static void main(String[] args) {
+        test1Ucretler();
+        test2DoluOtopark();
+        test3OtoparktanCikis();
         test4SabitIsik();
         test5KirmizidaGecisYok();
         test6GecisKapasitesi();
+        test7Tekrarlanabilirlik();
+        test8GecersizAyar();
+        test9BitenSimulasyon();
+        test10Veritabani();
     }
 
     private static void sonucYaz(String ad, boolean gecti) {
@@ -22,6 +38,49 @@ public class TestSenaryolari {
         } else {
             System.out.println("KALDI  " + ad);
         }
+    }
+
+    // Test 1: 10 adım için Otomobil 100, Motosiklet 50, Kamyon 250 TL.
+    private static void test1Ucretler() {
+        boolean gecti = new Otomobil(0, 10).ucretHesapla(10) == 100
+                && new Motosiklet(0, 10).ucretHesapla(10) == 50
+                && new Kamyon(0, 10).ucretHesapla(10) == 250;
+        sonucYaz("Test 1 - Ücretler", gecti);
+    }
+
+    // Test 2: Kapasitesi 2 olan otoparka 3. araç girmeye çalışınca OtoparkDoluException.
+    private static void test2DoluOtopark() {
+        Otopark otopark = new Otopark("Otopark 1", 2);
+        boolean gecti = false;
+        try {
+            otopark.aracGir(new Otomobil(0, 10), 0);
+            otopark.aracGir(new Otomobil(0, 10), 0);
+            otopark.aracGir(new Otomobil(0, 10), 0);
+        } catch (OtoparkDoluException e) {
+            gecti = !otopark.bosYerVarMi() && otopark.doluYerSayisi() == 2;
+        }
+        sonucYaz("Test 2 - Dolu otopark", gecti);
+    }
+
+    // Test 3: Süresi dolan araç çıkar, yeri boşalır, gelir ücret kadar artar.
+    private static void test3OtoparktanCikis() {
+        Otopark otopark = new Otopark("Otopark 1", 2);
+        Otomobil araba = new Otomobil(0, 10);
+        boolean gecti = false;
+        try {
+            otopark.aracGir(araba, 0);
+            boolean erkenCikti = otopark.suresiDolanlariCikar(9).size() > 0;
+            ArrayList<Arac> cikanlar = otopark.suresiDolanlariCikar(10);
+            gecti = !erkenCikti
+                    && cikanlar.size() == 1
+                    && otopark.doluYerSayisi() == 0
+                    && otopark.getToplamGelir() == 100
+                    && araba.getOdenenUcret() == 100
+                    && araba.getParkCikisAdimi() == 10;
+        } catch (OtoparkDoluException e) {
+            gecti = false;
+        }
+        sonucYaz("Test 3 - Otoparktan çıkış", gecti);
     }
 
     // Test 4: Yeşil süresi 5 iken ışık tam 5 adımda bir yön değiştirir.
@@ -84,5 +143,100 @@ public class TestSenaryolari {
                 && gecenler.get(0).getGecisAdimi() == 1
                 && gecenler.get(1).getGecisAdimi() == 1;
         sonucYaz("Test 6 - Geçiş kapasitesi", gecti);
+    }
+
+    // Varsayılan ayarlarla simülasyonu sonuna kadar çalıştırıp sonucu döndürür.
+    private static SimulasyonSonucu sonucuHesapla() {
+        Simulasyon sim = new Simulasyon(new Ayarlar());
+        sim.adim(1000);
+        return sim.sonucuAl();
+    }
+
+    // Test 7: Aynı ayarlarla iki simülasyonun sonuçları aynıdır.
+    private static void test7Tekrarlanabilirlik() {
+        SimulasyonSonucu a = sonucuHesapla();
+        SimulasyonSonucu b = sonucuHesapla();
+        boolean gecti = a.getGelenArac() > 0
+                && a.getGelenArac() == b.getGelenArac()
+                && a.getParkEden() == b.getParkEden()
+                && a.getGeriCevrilen() == b.getGeriCevrilen()
+                && a.getToplamGelir() == b.getToplamGelir()
+                && a.getOrtalamaBekleme() == b.getOrtalamaBekleme()
+                && a.getOrtalamaDoluluk() == b.getOrtalamaDoluluk();
+        sonucYaz("Test 7 - Tekrarlanabilirlik", gecti);
+    }
+
+    // Test 8: gelmeOlasiligi 1.5 olan Ayarlar IllegalArgumentException fırlatır.
+    private static void test8GecersizAyar() {
+        boolean gecti = false;
+        try {
+            new Ayarlar(42, 1, 20, 5, 2, 1.5, 5, 30, 100);
+        } catch (IllegalArgumentException e) {
+            gecti = true;
+        }
+        sonucYaz("Test 8 - Geçersiz ayar", gecti);
+    }
+
+    // Test 9: Biten simülasyonda adim() çağrısı IllegalStateException fırlatır.
+    private static void test9BitenSimulasyon() {
+        Simulasyon sim = new Simulasyon(new Ayarlar());
+        sim.adim(1000);
+        boolean gecti = false;
+        try {
+            sim.adim();
+        } catch (IllegalStateException e) {
+            gecti = sim.bittiMi();
+        }
+        sonucYaz("Test 9 - Biten simülasyon", gecti);
+    }
+
+    // Test 10: Geçici dosyaya kaydedilen simülasyon geri okunduğunda değerler aynıdır.
+    private static void test10Veritabani() {
+        File dosya = null;
+        VeritabaniYoneticisi vt = null;
+        boolean gecti = false;
+        try {
+            dosya = File.createTempFile("simulator-test", ".db");
+            vt = new VeritabaniYoneticisi(dosya.getAbsolutePath());
+
+            Ayarlar ayarlar = new Ayarlar(7, 1, 20, 5, 2, 0.4, 5, 30, 100);
+            SimulasyonSonucu yazilan = new SimulasyonSonucu(0, "2026-12-05 14:30", "Sabit", 58, 41, 3, 3210.0, 2.4, 0.85);
+            Otomobil icerde = new Otomobil(1, 10);
+            icerde.setOtoparkAdi("Otopark 1");
+            icerde.setParkGirisAdimi(95);
+            ArrayList<Arac> araclar = new ArrayList<Arac>();
+            araclar.add(icerde);
+
+            int id = vt.simulasyonKaydet(yazilan, ayarlar);
+            vt.parkKayitlariniKaydet(id, araclar);
+            vt.ayarlariKaydet(ayarlar);
+
+            ArrayList<SimulasyonSonucu> gecmis = vt.gecmisiGetir();
+            SimulasyonSonucu okunan = gecmis.get(0);
+            gecti = gecmis.size() == 1
+                    && okunan.getId() == id
+                    && okunan.getTarih().equals("2026-12-05 14:30")
+                    && okunan.getIsikTipi().equals("Sabit")
+                    && okunan.getGelenArac() == 58
+                    && okunan.getParkEden() == 41
+                    && okunan.getGeriCevrilen() == 3
+                    && okunan.getToplamGelir() == 3210.0
+                    && okunan.getOrtalamaBekleme() == 2.4
+                    && okunan.getOrtalamaDoluluk() == 0.85
+                    && vt.parkKayitlariniGetir(id).size() == 1
+                    && vt.parkKayitlariniGetir(id).get(0).getCikisAdimi() == null
+                    && vt.parkKayitlariniGetir(id).get(0).getUcret() == null
+                    && vt.sonAyarlariGetir().getSeed() == 7;
+        } catch (Exception e) {
+            gecti = false;
+        } finally {
+            if (vt != null) {
+                vt.kapat();
+            }
+            if (dosya != null) {
+                dosya.delete();
+            }
+        }
+        sonucYaz("Test 10 - Veritabanı", gecti);
     }
 }
