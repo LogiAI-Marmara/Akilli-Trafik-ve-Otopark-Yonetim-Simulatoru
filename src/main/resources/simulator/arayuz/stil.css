@@ -152,10 +152,10 @@
 }
 
 .arac-ambulans {
-    -fx-fill: white;
+    -fx-fill: -renk-yuzey;
     -fx-stroke: -renk-isik-kirmizi;
     -fx-stroke-width: 2;
-    -fx-background-color: white;
+    -fx-background-color: -renk-yuzey;
     -fx-border-color: -renk-isik-kirmizi;
     -fx-border-width: 2;
 }

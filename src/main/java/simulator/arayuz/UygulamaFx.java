@@ -10,13 +10,16 @@ import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;
+import javafx.geometry.VPos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
@@ -70,6 +73,10 @@ public class UygulamaFx extends Application {
     private Button uygulaButonu = new Button("Uygula");
     private ComboBox<String> isikTipiKutusu = new ComboBox<String>();
     private TextField[] ayarKutulari = new TextField[9];
+    private Slider[] kaydiricilar = new Slider[9];
+    private Scene scene;
+    private boolean koyuTema = false;
+    private Button temaButonu = new Button("Koyu tema");
     private Label[] istatistikDegerleri = new Label[6];
     private ListView<String> gunluk = new ListView<String>();
 
@@ -99,7 +106,7 @@ public class UygulamaFx extends Application {
 
         yeniSimulasyon(ayarlar);
 
-        Scene scene = new Scene(kok, 1280, 800);
+        scene = new Scene(kok, 1280, 800);
         scene.getStylesheets().add(getClass().getResource("/simulator/arayuz/stil.css").toExternalForm());
         sahne.setTitle("Akıllı Trafik ve Otopark Simülatörü");
         sahne.setMinWidth(1100);
@@ -124,12 +131,26 @@ public class UygulamaFx extends Application {
         Region bosluk = new Region();
         HBox.setHgrow(bosluk, Priority.ALWAYS);
 
-        HBox cubuk = new HBox(ad, bosluk, sagBaslik);
+        temaButonu.getStyleClass().add("buton-ikincil");
+        temaButonu.setOnAction(e -> temaDegistir());
+
+        HBox cubuk = new HBox(16, ad, bosluk, temaButonu, sagBaslik);
         cubuk.getStyleClass().add("baslik-cubugu");
         cubuk.setMinHeight(48);
         cubuk.setPrefHeight(48);
         cubuk.setMaxHeight(48);
         return cubuk;
+    }
+
+    private void temaDegistir() {
+        String koyuDosya = getClass().getResource("/simulator/arayuz/stil-koyu.css").toExternalForm();
+        koyuTema = !koyuTema;
+        if (koyuTema) {
+            scene.getStylesheets().add(koyuDosya);
+        } else {
+            scene.getStylesheets().remove(koyuDosya);
+        }
+        temaButonu.setText(koyuTema ? "Açık tema" : "Koyu tema");
     }
 
     private TabPane sekmeler() {
@@ -217,13 +238,49 @@ public class UygulamaFx extends Application {
         for (int i = 0; i < AYAR_ETIKETLERI.length; i++) {
             ayarKutulari[i] = new TextField();
             ayarKutulari[i].setPrefWidth(100);
-            izgara.add(new Label(AYAR_ETIKETLERI[i]), 0, i + 1);
-            izgara.add(ayarKutulari[i], 1, i + 1);
+            Label etiket = new Label(AYAR_ETIKETLERI[i]);
+            izgara.add(etiket, 0, i + 1);
+            if (i == 2 || i == 3 || i == 5) {
+                GridPane.setValignment(etiket, VPos.TOP);
+                GridPane.setMargin(etiket, new Insets(5, 0, 0, 0));
+            }
+            if (i == 2) {
+                izgara.add(kaydiriciliKutu(i, 1, 100, 1), 1, i + 1);
+            } else if (i == 3) {
+                izgara.add(kaydiriciliKutu(i, 1, 30, 1), 1, i + 1);
+            } else if (i == 5) {
+                izgara.add(kaydiriciliKutu(i, 0, 1, 0.05), 1, i + 1);
+            } else {
+                izgara.add(ayarKutulari[i], 1, i + 1);
+            }
         }
         ColumnConstraints etiketSutunu = new ColumnConstraints();
         etiketSutunu.setHgrow(Priority.ALWAYS);
         izgara.getColumnConstraints().add(etiketSutunu);
         return izgara;
+    }
+
+    // Giriş kutusunun altına, kutuyla eşleşen bir kaydırıcı koyar.
+    private VBox kaydiriciliKutu(int sira, double min, double max, double adim) {
+        Slider kaydirici = new Slider(min, max, min);
+        kaydirici.setBlockIncrement(adim);
+        kaydiricilar[sira] = kaydirici;
+        kaydirici.valueProperty().addListener((gozlenen, eski, yeni) -> {
+            double deger = Math.round(yeni.doubleValue() / adim) * adim;
+            if (sira == 5) {
+                ayarKutulari[sira].setText(String.valueOf(Math.round(deger * 100) / 100.0));
+            } else {
+                ayarKutulari[sira].setText(String.valueOf((int) Math.round(deger)));
+            }
+        });
+        ayarKutulari[sira].setOnAction(e -> {
+            try {
+                kaydirici.setValue(Double.parseDouble(ayarKutulari[sira].getText().trim().replace(',', '.')));
+            } catch (NumberFormatException ex) {
+                ayarKutulari[sira].setText(String.valueOf(kaydirici.getValue()));
+            }
+        });
+        return new VBox(2, ayarKutulari[sira], kaydirici);
     }
 
     private GridPane istatistikBolgesi() {
@@ -364,6 +421,14 @@ public class UygulamaFx extends Application {
 
     // Aynı ayar ve seed ile sabit ve akıllı simülasyonu ekranda göstermeden bitirir.
     private void karsilastir() {
+        if (sim.getAdimNo() > 0 && !sim.bittiMi()) {
+            Alert onay = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Karşılaştırma sonrası ekrandaki simülasyon sıfırlanacak. Devam edilsin mi?");
+            onay.setHeaderText(null);
+            if (onay.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+                return;
+            }
+        }
         Simulasyon sabit = new Simulasyon(ayarlar, kontrolcuOlustur("Sabit"));
         sabit.adim(ayarlar.getToplamAdim());
         Simulasyon akilli = new Simulasyon(ayarlar, kontrolcuOlustur("Akıllı"));
@@ -465,6 +530,9 @@ public class UygulamaFx extends Application {
         isikTipiKutusu.setDisable(oynuyor);
         for (int i = 0; i < ayarKutulari.length; i++) {
             ayarKutulari[i].setDisable(oynuyor);
+            if (kaydiricilar[i] != null) {
+                kaydiricilar[i].setDisable(oynuyor);
+            }
         }
     }
 
@@ -478,6 +546,9 @@ public class UygulamaFx extends Application {
         ayarKutulari[6].setText(String.valueOf(ayarlar.getMinParkSuresi()));
         ayarKutulari[7].setText(String.valueOf(ayarlar.getMaxParkSuresi()));
         ayarKutulari[8].setText(String.valueOf(ayarlar.getToplamAdim()));
+        kaydiricilar[2].setValue(ayarlar.getParkYeriSayisi());
+        kaydiricilar[3].setValue(ayarlar.getYesilSuresi());
+        kaydiricilar[5].setValue(ayarlar.getGelmeOlasiligi());
     }
 
     private void gunlugeYaz(AdimRaporu r) {
