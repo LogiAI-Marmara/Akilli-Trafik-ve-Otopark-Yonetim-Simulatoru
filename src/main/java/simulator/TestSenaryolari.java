@@ -18,6 +18,7 @@ import simulator.model.Simulasyon;
 import simulator.model.SimulasyonSonucu;
 import simulator.model.TrafikIsigi;
 import simulator.model.Yol;
+import simulator.model.YonlendirmeSistemi;
 import simulator.veri.VeritabaniYoneticisi;
 
 public class TestSenaryolari {
@@ -35,6 +36,8 @@ public class TestSenaryolari {
         test10Veritabani();
         test11AkilliKontrolcu();
         test12Ambulans();
+        test13Yonlendirme();
+        test14UcretCarpani();
     }
 
     private static void sonucYaz(String ad, boolean gecti) {
@@ -274,5 +277,43 @@ public class TestSenaryolari {
                 && ambulans.ucretHesapla(10) == 0
                 && ambulans.tipAdi().equals("Ambulans");
         sonucYaz("Test 12 - Ambulans", gecti);
+    }
+
+    // Test 13: Doluluk oranı en düşük otopark seçilir; hepsi doluyken null döner.
+    private static void test13Yonlendirme() {
+        Otopark yarisiDolu = new Otopark("Otopark 1", 2);
+        Otopark bos = new Otopark("Otopark 2", 4);
+        ArrayList<Otopark> liste = new ArrayList<Otopark>();
+        liste.add(yarisiDolu);
+        liste.add(bos);
+        YonlendirmeSistemi yonlendirme = new YonlendirmeSistemi();
+        boolean gecti = false;
+        try {
+            yarisiDolu.aracGir(new Otomobil(0, 10), 0);
+            boolean bosSecildi = yonlendirme.otoparkSec(liste) == bos;
+
+            yarisiDolu.aracGir(new Otomobil(0, 10), 0);
+            for (int i = 0; i < 4; i++) {
+                bos.aracGir(new Otomobil(0, 10), 0);
+            }
+            gecti = bosSecildi && yonlendirme.otoparkSec(liste) == null;
+        } catch (OtoparkDoluException e) {
+            gecti = false;
+        }
+        sonucYaz("Test 13 - Yönlendirme sistemi", gecti);
+    }
+
+    // Test 14: 10 adımlık otomobil için çarpan 1.5 ise ücret 150 TL olur.
+    private static void test14UcretCarpani() {
+        Otopark otopark = new Otopark("Otopark 1", 2, 1.5);
+        boolean gecti = false;
+        try {
+            otopark.aracGir(new Otomobil(0, 10), 0);
+            otopark.suresiDolanlariCikar(10);
+            gecti = otopark.getToplamGelir() == 150;
+        } catch (OtoparkDoluException e) {
+            gecti = false;
+        }
+        sonucYaz("Test 14 - Ücret çarpanı", gecti);
     }
 }

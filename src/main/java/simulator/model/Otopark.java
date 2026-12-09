@@ -6,9 +6,15 @@ public class Otopark {
     private String ad;
     private ArrayList<ParkYeri> yerler;
     private double toplamGelir;
+    private double ucretCarpani;
 
     public Otopark(String ad, int kapasite) {
+        this(ad, kapasite, 1.0);
+    }
+
+    public Otopark(String ad, int kapasite, double ucretCarpani) {
         this.ad = ad;
+        this.ucretCarpani = ucretCarpani;
         this.toplamGelir = 0;
         this.yerler = new ArrayList<ParkYeri>();
         for (int i = 0; i < kapasite; i++) {
@@ -38,7 +44,7 @@ public class Otopark {
             Arac a = yer.getArac();
             if (a != null && adim >= a.getParkGirisAdimi() + a.getParkSuresi()) {
                 yer.aracCikar();
-                double ucret = a.ucretHesapla(a.getParkSuresi());
+                double ucret = a.ucretHesapla(a.getParkSuresi()) * ucretCarpani;
                 a.setParkCikisAdimi(adim);
                 a.setOdenenUcret(ucret);
                 toplamGelir = toplamGelir + ucret;

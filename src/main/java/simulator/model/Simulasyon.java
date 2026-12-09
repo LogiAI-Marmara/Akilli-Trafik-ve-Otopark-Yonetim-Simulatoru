@@ -12,6 +12,7 @@ public class Simulasyon {
     private ArrayList<Kavsak> kavsaklar = new ArrayList<Kavsak>();
     private ArrayList<Otopark> otoparklar = new ArrayList<Otopark>();
     private ArrayList<Arac> parkEdenler = new ArrayList<Arac>();
+    private YonlendirmeSistemi yonlendirme = new YonlendirmeSistemi();
 
     private int gelenArac = 0;
     private int toplamGeriCevrilen = 0;
@@ -29,8 +30,13 @@ public class Simulasyon {
         random = new Random(ayarlar.getSeed());
         kavsaklar.add(new Kavsak("Kavşak 1", kontrolcu,
                 ayarlar.getGecisKapasitesi(), ayarlar.getGelmeOlasiligi()));
+        double[] carpanlar = {1.5, 1.0, 0.8, 0.8, 0.8};
         for (int i = 1; i <= ayarlar.getOtoparkSayisi(); i++) {
-            otoparklar.add(new Otopark("Otopark " + i, ayarlar.getParkYeriSayisi()));
+            double carpan = 1.0;
+            if (ayarlar.getOtoparkSayisi() > 1) {
+                carpan = carpanlar[i - 1];
+            }
+            otoparklar.add(new Otopark("Otopark " + i, ayarlar.getParkYeriSayisi(), carpan));
         }
     }
 
@@ -145,20 +151,18 @@ public class Simulasyon {
         gelenArac++;
     }
 
-    // Boş yeri olan ilk otoparka alır; yer yoksa false döner.
+    // YonlendirmeSistemi'nin seçtiği otoparka alır; yer yoksa false döner.
     private boolean otoparkaAl(Arac arac) {
-        for (int i = 0; i < otoparklar.size(); i++) {
-            Otopark otopark = otoparklar.get(i);
-            if (otopark.bosYerVarMi()) {
-                try {
-                    otopark.aracGir(arac, adimNo);
-                    return true;
-                } catch (OtoparkDoluException e) {
-                    return false;
-                }
-            }
+        Otopark otopark = yonlendirme.otoparkSec(otoparklar);
+        if (otopark == null) {
+            return false;
         }
-        return false;
+        try {
+            otopark.aracGir(arac, adimNo);
+            return true;
+        } catch (OtoparkDoluException e) {
+            return false;
+        }
     }
 
     private double anlikDoluluk() {
