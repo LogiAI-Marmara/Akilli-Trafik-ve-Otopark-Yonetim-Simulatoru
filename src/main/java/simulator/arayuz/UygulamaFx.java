@@ -1,0 +1,421 @@
+package simulator.arayuz;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Locale;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Application;
+import javafx.geometry.HPos;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import simulator.model.AdimRaporu;
+import simulator.model.Ayarlar;
+import simulator.model.Otopark;
+import simulator.model.Simulasyon;
+import simulator.model.SimulasyonSonucu;
+import simulator.veri.VeriErisimException;
+import simulator.veri.VeritabaniYoneticisi;
+
+public class UygulamaFx extends Application {
+    private static final Locale TR = Locale.forLanguageTag("tr-TR");
+    private static final String[] AYAR_ETIKETLERI = {
+        "Seed", "Otopark sayısı", "Park yeri", "Yeşil süresi", "Geçiş kapasitesi",
+        "Gelme olasılığı", "Min park süresi", "Max park süresi", "Toplam adım"
+    };
+    private static final String[] ISTATISTIK_ETIKETLERI = {
+        "Gelen araç", "Park eden", "Geri çevrilen", "Toplam gelir", "Ort. bekleme", "Anlık doluluk"
+    };
+
+    private VeritabaniYoneticisi vt;
+    private Simulasyon sim;
+    private Ayarlar ayarlar;
+    private Timeline zamanlayici;
+    private boolean oynuyor = false;
+    private String bitisMetni = null;
+
+    private KavsakGorunumu kavsakGorunumu = new KavsakGorunumu();
+    private OtoparkGorunumu otoparkGorunumu = new OtoparkGorunumu();
+    private GecmisGorunumu gecmisGorunumu;
+
+    private Label sagBaslik = new Label();
+    private Button birAdimButonu = new Button("1 Adım");
+    private Button onAdimButonu = new Button("10 Adım");
+    private Button oynatButonu = new Button("Oynat");
+    private Button sifirlaButonu = new Button("Sıfırla");
+    private Button uygulaButonu = new Button("Uygula");
+    private TextField[] ayarKutulari = new TextField[9];
+    private Label[] istatistikDegerleri = new Label[6];
+    private ListView<String> gunluk = new ListView<String>();
+
+    public void start(Stage sahne) {
+        try {
+            Path klasor = Paths.get(System.getProperty("user.home"), "AkilliTrafik");
+            Files.createDirectories(klasor);
+            vt = new VeritabaniYoneticisi(klasor.resolve("simulator.db").toString());
+            ayarlar = vt.sonAyarlariGetir();
+        } catch (Exception e) {
+            hataGoster("Veritabanı açılamadı: " + e.getMessage());
+            vt = null;
+        }
+        if (ayarlar == null) {
+            ayarlar = new Ayarlar();
+        }
+
+        gecmisGorunumu = new GecmisGorunumu(vt);
+        gecmisGorunumu.yenile();
+
+        zamanlayici = new Timeline(new KeyFrame(Duration.millis(500), e -> birAdim()));
+        zamanlayici.setCycleCount(Timeline.INDEFINITE);
+
+        BorderPane kok = new BorderPane();
+        kok.setTop(baslikCubugu());
+        kok.setCenter(sekmeler());
+
+        yeniSimulasyon(ayarlar);
+
+        Scene scene = new Scene(kok, 1280, 800);
+        scene.getStylesheets().add(getClass().getResource("/simulator/arayuz/stil.css").toExternalForm());
+        sahne.setTitle("Akıllı Trafik ve Otopark Simülatörü");
+        sahne.setMinWidth(1100);
+        sahne.setMinHeight(700);
+        sahne.setScene(scene);
+        sahne.show();
+    }
+
+    public void stop() {
+        zamanlayici.stop();
+        if (vt != null) {
+            vt.kapat();
+        }
+    }
+
+    // ---------- Pencere kurulumu ----------
+
+    private HBox baslikCubugu() {
+        Label ad = new Label("Akıllı Trafik ve Otopark Simülatörü");
+        ad.setId("baslik-yazisi");
+        sagBaslik.setId("baslik-bilgi");
+        Region bosluk = new Region();
+        HBox.setHgrow(bosluk, Priority.ALWAYS);
+
+        HBox cubuk = new HBox(ad, bosluk, sagBaslik);
+        cubuk.getStyleClass().add("baslik-cubugu");
+        cubuk.setMinHeight(48);
+        cubuk.setPrefHeight(48);
+        cubuk.setMaxHeight(48);
+        return cubuk;
+    }
+
+    private TabPane sekmeler() {
+        Tab simulasyonSekmesi = new Tab("Simülasyon", simulasyonSekmesi());
+        Tab gecmisSekmesi = new Tab("Geçmiş", gecmisGorunumu);
+        simulasyonSekmesi.setClosable(false);
+        gecmisSekmesi.setClosable(false);
+        return new TabPane(simulasyonSekmesi, gecmisSekmesi);
+    }
+
+    private BorderPane simulasyonSekmesi() {
+        VBox simAlani = new VBox();
+        kavsakGorunumu.setMinSize(0, 0);
+        otoparkGorunumu.setMinSize(0, 0);
+        kavsakGorunumu.prefHeightProperty().bind(simAlani.heightProperty().multiply(0.55));
+        otoparkGorunumu.prefHeightProperty().bind(simAlani.heightProperty().multiply(0.45));
+        simAlani.getChildren().addAll(kavsakGorunumu, otoparkGorunumu);
+
+        BorderPane sekme = new BorderPane();
+        sekme.setCenter(simAlani);
+        sekme.setRight(sagPanel());
+        sekme.setBottom(gunlukBolgesi());
+        return sekme;
+    }
+
+    private ScrollPane sagPanel() {
+        VBox icerik = new VBox(8);
+        icerik.getStyleClass().add("panel");
+        icerik.getChildren().addAll(
+                bolumBasligi("KONTROL"), kontrolBolgesi(),
+                bolumBasligi("AYARLAR"), ayarBolgesi(), uygulaButonu,
+                bolumBasligi("İSTATİSTİK"), istatistikBolgesi());
+
+        uygulaButonu.getStyleClass().add("buton-birincil");
+        uygulaButonu.setMaxWidth(Double.MAX_VALUE);
+        uygulaButonu.setOnAction(e -> ayarlariUygula());
+
+        ScrollPane kaydirma = new ScrollPane(icerik);
+        kaydirma.setFitToWidth(true);
+        kaydirma.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        kaydirma.setMinWidth(320);
+        kaydirma.setPrefWidth(320);
+        kaydirma.setMaxWidth(320);
+        return kaydirma;
+    }
+
+    private GridPane kontrolBolgesi() {
+        birAdimButonu.getStyleClass().add("buton-birincil");
+        onAdimButonu.getStyleClass().add("buton-birincil");
+        oynatButonu.getStyleClass().add("buton-vurgu");
+        sifirlaButonu.getStyleClass().add("buton-ikincil");
+        birAdimButonu.setOnAction(e -> birAdim());
+        onAdimButonu.setOnAction(e -> onAdim());
+        oynatButonu.setOnAction(e -> oynatDuraklat());
+        sifirlaButonu.setOnAction(e -> yeniSimulasyon(ayarlar));
+
+        GridPane izgara = new GridPane();
+        izgara.setHgap(8);
+        izgara.setVgap(8);
+        Button[] butonlar = {birAdimButonu, onAdimButonu, oynatButonu, sifirlaButonu};
+        for (int i = 0; i < butonlar.length; i++) {
+            butonlar[i].setMaxWidth(Double.MAX_VALUE);
+            izgara.add(butonlar[i], i % 2, i / 2);
+        }
+        ColumnConstraints yarim = new ColumnConstraints();
+        yarim.setPercentWidth(50);
+        izgara.getColumnConstraints().addAll(yarim, yarim);
+        return izgara;
+    }
+
+    private GridPane ayarBolgesi() {
+        GridPane izgara = new GridPane();
+        izgara.setHgap(8);
+        izgara.setVgap(0);
+        for (int i = 0; i < AYAR_ETIKETLERI.length; i++) {
+            ayarKutulari[i] = new TextField();
+            ayarKutulari[i].setPrefWidth(100);
+            izgara.add(new Label(AYAR_ETIKETLERI[i]), 0, i);
+            izgara.add(ayarKutulari[i], 1, i);
+        }
+        ColumnConstraints etiketSutunu = new ColumnConstraints();
+        etiketSutunu.setHgrow(Priority.ALWAYS);
+        izgara.getColumnConstraints().add(etiketSutunu);
+        return izgara;
+    }
+
+    private GridPane istatistikBolgesi() {
+        GridPane izgara = new GridPane();
+        izgara.setHgap(8);
+        izgara.setVgap(0);
+        for (int i = 0; i < ISTATISTIK_ETIKETLERI.length; i++) {
+            Label etiket = new Label(ISTATISTIK_ETIKETLERI[i]);
+            etiket.getStyleClass().add("istatistik-etiket");
+            istatistikDegerleri[i] = new Label();
+            istatistikDegerleri[i].getStyleClass().add("istatistik-deger");
+            izgara.add(etiket, 0, i);
+            izgara.add(istatistikDegerleri[i], 1, i);
+            GridPane.setHgrow(etiket, Priority.ALWAYS);
+            GridPane.setHalignment(istatistikDegerleri[i], HPos.RIGHT);
+        }
+        return izgara;
+    }
+
+    private VBox gunlukBolgesi() {
+        gunluk.getStyleClass().add("gunluk");
+        VBox.setVgrow(gunluk, Priority.ALWAYS);
+        VBox bolge = new VBox(8, bolumBasligi("OLAY GÜNLÜĞÜ"), gunluk);
+        bolge.setPadding(new Insets(8, 16, 8, 16));
+        bolge.setMinHeight(140);
+        bolge.setPrefHeight(140);
+        bolge.setMaxHeight(140);
+        return bolge;
+    }
+
+    private Label bolumBasligi(String metin) {
+        Label etiket = new Label(metin);
+        etiket.getStyleClass().add("bolum-basligi");
+        return etiket;
+    }
+
+    // ---------- Davranışlar (TASARIM 5.7) ----------
+
+    private void yeniSimulasyon(Ayarlar yeniAyarlar) {
+        zamanlayici.stop();
+        oynuyor = false;
+        bitisMetni = null;
+        ayarlar = yeniAyarlar;
+        sim = new Simulasyon(ayarlar);
+        gunluk.getItems().clear();
+        ayarKutulariniDoldur();
+        ekraniYenile();
+    }
+
+    private void birAdim() {
+        if (sim.bittiMi()) {
+            return;
+        }
+        gunlugeYaz(sim.adim());
+        adimSonrasi();
+    }
+
+    private void onAdim() {
+        ArrayList<AdimRaporu> raporlar = sim.adim(10);
+        for (int i = 0; i < raporlar.size(); i++) {
+            gunlugeYaz(raporlar.get(i));
+        }
+        adimSonrasi();
+    }
+
+    private void adimSonrasi() {
+        if (sim.bittiMi()) {
+            zamanlayici.stop();
+            oynuyor = false;
+            sonucuKaydet();
+        }
+        ekraniYenile();
+    }
+
+    private void oynatDuraklat() {
+        oynuyor = !oynuyor;
+        if (oynuyor) {
+            zamanlayici.play();
+        } else {
+            zamanlayici.stop();
+        }
+        butonlariGuncelle();
+    }
+
+    private void sonucuKaydet() {
+        bitisMetni = "Simülasyon bitti · kaydedildi";
+        if (vt == null) {
+            bitisMetni = "Simülasyon bitti · kaydedilemedi";
+            return;
+        }
+        try {
+            SimulasyonSonucu sonuc = sim.sonucuAl();
+            int id = vt.simulasyonKaydet(sonuc, ayarlar);
+            vt.parkKayitlariniKaydet(id, sim.getParkEdenler());
+            gecmisGorunumu.yenile();
+        } catch (VeriErisimException e) {
+            bitisMetni = "Simülasyon bitti · kaydedilemedi";
+            hataGoster(e.getMessage());
+        }
+    }
+
+    private void ayarlariUygula() {
+        Ayarlar yeni;
+        try {
+            yeni = new Ayarlar(
+                    Long.parseLong(ayarKutulari[0].getText().trim()),
+                    Integer.parseInt(ayarKutulari[1].getText().trim()),
+                    Integer.parseInt(ayarKutulari[2].getText().trim()),
+                    Integer.parseInt(ayarKutulari[3].getText().trim()),
+                    Integer.parseInt(ayarKutulari[4].getText().trim()),
+                    Double.parseDouble(ayarKutulari[5].getText().trim().replace(',', '.')),
+                    Integer.parseInt(ayarKutulari[6].getText().trim()),
+                    Integer.parseInt(ayarKutulari[7].getText().trim()),
+                    Integer.parseInt(ayarKutulari[8].getText().trim()));
+        } catch (NumberFormatException e) {
+            hataGoster("Ayar kutularına geçerli sayılar girin.");
+            return;
+        } catch (IllegalArgumentException e) {
+            hataGoster(e.getMessage());
+            return;
+        }
+        if (vt != null) {
+            try {
+                vt.ayarlariKaydet(yeni);
+            } catch (VeriErisimException e) {
+                hataGoster(e.getMessage());
+            }
+        }
+        yeniSimulasyon(yeni);
+    }
+
+    // ---------- Ekranı yenileme ----------
+
+    private void ekraniYenile() {
+        kavsakGorunumu.guncelle(sim.getKavsaklar().get(0));
+        otoparkGorunumu.guncelle(sim.getOtoparklar());
+        baslikYaz();
+        istatistikYaz();
+        butonlariGuncelle();
+    }
+
+    private void baslikYaz() {
+        if (bitisMetni != null) {
+            sagBaslik.setText(bitisMetni);
+            return;
+        }
+        int dakika = sim.getAdimNo() * 5;
+        String isik = sim.sonucuAl().getIsikTipi();
+        sagBaslik.setText(String.format("Adım %d/%d · %02d:%02d · Işık: %s",
+                sim.getAdimNo(), ayarlar.getToplamAdim(), dakika / 60, dakika % 60, isik));
+    }
+
+    private void istatistikYaz() {
+        SimulasyonSonucu s = sim.sonucuAl();
+        int dolu = 0;
+        int kapasite = 0;
+        ArrayList<Otopark> otoparklar = sim.getOtoparklar();
+        for (int i = 0; i < otoparklar.size(); i++) {
+            dolu += otoparklar.get(i).doluYerSayisi();
+            kapasite += otoparklar.get(i).getKapasite();
+        }
+        istatistikDegerleri[0].setText(String.valueOf(s.getGelenArac()));
+        istatistikDegerleri[1].setText(String.valueOf(s.getParkEden()));
+        istatistikDegerleri[2].setText(String.valueOf(s.getGeriCevrilen()));
+        istatistikDegerleri[3].setText(String.format(TR, "%,.0f TL", s.getToplamGelir()));
+        istatistikDegerleri[4].setText(String.format(TR, "%.1f adım", s.getOrtalamaBekleme()));
+        istatistikDegerleri[5].setText(String.format(TR, "%%%.0f", 100.0 * dolu / kapasite));
+    }
+
+    private void butonlariGuncelle() {
+        boolean bitti = sim.bittiMi();
+        birAdimButonu.setDisable(oynuyor || bitti);
+        onAdimButonu.setDisable(oynuyor || bitti);
+        oynatButonu.setDisable(bitti);
+        oynatButonu.setText(oynuyor ? "Duraklat" : "Oynat");
+        uygulaButonu.setDisable(oynuyor);
+        for (int i = 0; i < ayarKutulari.length; i++) {
+            ayarKutulari[i].setDisable(oynuyor);
+        }
+    }
+
+    private void ayarKutulariniDoldur() {
+        ayarKutulari[0].setText(String.valueOf(ayarlar.getSeed()));
+        ayarKutulari[1].setText(String.valueOf(ayarlar.getOtoparkSayisi()));
+        ayarKutulari[2].setText(String.valueOf(ayarlar.getParkYeriSayisi()));
+        ayarKutulari[3].setText(String.valueOf(ayarlar.getYesilSuresi()));
+        ayarKutulari[4].setText(String.valueOf(ayarlar.getGecisKapasitesi()));
+        ayarKutulari[5].setText(String.valueOf(ayarlar.getGelmeOlasiligi()));
+        ayarKutulari[6].setText(String.valueOf(ayarlar.getMinParkSuresi()));
+        ayarKutulari[7].setText(String.valueOf(ayarlar.getMaxParkSuresi()));
+        ayarKutulari[8].setText(String.valueOf(ayarlar.getToplamAdim()));
+    }
+
+    private void gunlugeYaz(AdimRaporu r) {
+        String satir = String.format(TR,
+                "Adım %d · %d geldi · %d geçti · %d park etti · %d geri çevrildi · %d çıktı (+%,.0f TL)",
+                r.getAdimNo(), r.getGelenler().size(), r.getGecenler().size(),
+                r.getParkEdenler().size(), r.getGeriCevrilenler().size(),
+                r.getCikanlar().size(), r.getBuAdimGelir());
+        gunluk.getItems().add(0, satir);
+        while (gunluk.getItems().size() > 500) {
+            gunluk.getItems().remove(gunluk.getItems().size() - 1);
+        }
+    }
+
+    private void hataGoster(String mesaj) {
+        Alert uyari = new Alert(Alert.AlertType.ERROR, mesaj);
+        uyari.setHeaderText(null);
+        uyari.showAndWait();
+    }
+}
