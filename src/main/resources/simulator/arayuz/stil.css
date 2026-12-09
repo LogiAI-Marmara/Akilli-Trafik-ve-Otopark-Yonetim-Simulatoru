@@ -151,6 +151,15 @@
     -fx-background-color: -renk-motosiklet;
 }
 
+.arac-ambulans {
+    -fx-fill: white;
+    -fx-stroke: -renk-isik-kirmizi;
+    -fx-stroke-width: 2;
+    -fx-background-color: white;
+    -fx-border-color: -renk-isik-kirmizi;
+    -fx-border-width: 2;
+}
+
 .arac-kamyon {
     -fx-fill: -renk-kamyon;
     -fx-background-color: -renk-kamyon;

@@ -20,10 +20,14 @@ public class Simulasyon {
     private double dolulukToplami = 0;
 
     public Simulasyon(Ayarlar ayarlar) {
+        this(ayarlar, new SabitKontrolcu(ayarlar.getYesilSuresi()));
+    }
+
+    public Simulasyon(Ayarlar ayarlar, IsikKontrolcusu kontrolcu) {
         this.ayarlar = ayarlar;
         Arac.sayaciSifirla();
         random = new Random(ayarlar.getSeed());
-        kavsaklar.add(new Kavsak("Kavşak 1", new SabitKontrolcu(ayarlar.getYesilSuresi()),
+        kavsaklar.add(new Kavsak("Kavşak 1", kontrolcu,
                 ayarlar.getGecisKapasitesi(), ayarlar.getGelmeOlasiligi()));
         for (int i = 1; i <= ayarlar.getOtoparkSayisi(); i++) {
             otoparklar.add(new Otopark("Otopark " + i, ayarlar.getParkYeriSayisi()));
@@ -127,7 +131,9 @@ public class Simulasyon {
         int parkSuresi = ayarlar.getMinParkSuresi()
                 + random.nextInt(ayarlar.getMaxParkSuresi() - ayarlar.getMinParkSuresi() + 1);
         Arac arac;
-        if (tipSecimi < 0.60) {
+        if (tipSecimi < 0.03) {
+            arac = new Ambulans(adimNo, parkSuresi);
+        } else if (tipSecimi < 0.60) {
             arac = new Otomobil(adimNo, parkSuresi);
         } else if (tipSecimi < 0.85) {
             arac = new Motosiklet(adimNo, parkSuresi);

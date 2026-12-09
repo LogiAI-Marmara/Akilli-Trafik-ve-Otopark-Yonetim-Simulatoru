@@ -13,6 +13,7 @@ import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
@@ -29,8 +30,11 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import simulator.model.AdimRaporu;
+import simulator.model.AkilliKontrolcu;
 import simulator.model.Ayarlar;
 import simulator.model.Otopark;
+import simulator.model.IsikKontrolcusu;
+import simulator.model.SabitKontrolcu;
 import simulator.model.Simulasyon;
 import simulator.model.SimulasyonSonucu;
 import simulator.veri.VeriErisimException;
@@ -62,7 +66,9 @@ public class UygulamaFx extends Application {
     private Button onAdimButonu = new Button("10 Adım");
     private Button oynatButonu = new Button("Oynat");
     private Button sifirlaButonu = new Button("Sıfırla");
+    private Button karsilastirButonu = new Button("Karşılaştır");
     private Button uygulaButonu = new Button("Uygula");
+    private ComboBox<String> isikTipiKutusu = new ComboBox<String>();
     private TextField[] ayarKutulari = new TextField[9];
     private Label[] istatistikDegerleri = new Label[6];
     private ListView<String> gunluk = new ListView<String>();
@@ -179,6 +185,9 @@ public class UygulamaFx extends Application {
         onAdimButonu.setOnAction(e -> onAdim());
         oynatButonu.setOnAction(e -> oynatDuraklat());
         sifirlaButonu.setOnAction(e -> yeniSimulasyon(ayarlar));
+        karsilastirButonu.getStyleClass().add("buton-ikincil");
+        karsilastirButonu.setMaxWidth(Double.MAX_VALUE);
+        karsilastirButonu.setOnAction(e -> karsilastir());
 
         GridPane izgara = new GridPane();
         izgara.setHgap(8);
@@ -188,6 +197,7 @@ public class UygulamaFx extends Application {
             butonlar[i].setMaxWidth(Double.MAX_VALUE);
             izgara.add(butonlar[i], i % 2, i / 2);
         }
+        izgara.add(karsilastirButonu, 0, 2, 2, 1);
         ColumnConstraints yarim = new ColumnConstraints();
         yarim.setPercentWidth(50);
         izgara.getColumnConstraints().addAll(yarim, yarim);
@@ -198,11 +208,17 @@ public class UygulamaFx extends Application {
         GridPane izgara = new GridPane();
         izgara.setHgap(8);
         izgara.setVgap(0);
+        isikTipiKutusu.getItems().addAll("Sabit", "Akıllı");
+        isikTipiKutusu.setValue("Sabit");
+        isikTipiKutusu.setMaxWidth(Double.MAX_VALUE);
+        isikTipiKutusu.setOnAction(e -> yeniSimulasyon(ayarlar));
+        izgara.add(new Label("Işık tipi"), 0, 0);
+        izgara.add(isikTipiKutusu, 1, 0);
         for (int i = 0; i < AYAR_ETIKETLERI.length; i++) {
             ayarKutulari[i] = new TextField();
             ayarKutulari[i].setPrefWidth(100);
-            izgara.add(new Label(AYAR_ETIKETLERI[i]), 0, i);
-            izgara.add(ayarKutulari[i], 1, i);
+            izgara.add(new Label(AYAR_ETIKETLERI[i]), 0, i + 1);
+            izgara.add(ayarKutulari[i], 1, i + 1);
         }
         ColumnConstraints etiketSutunu = new ColumnConstraints();
         etiketSutunu.setHgrow(Priority.ALWAYS);
@@ -251,7 +267,7 @@ public class UygulamaFx extends Application {
         oynuyor = false;
         bitisMetni = null;
         ayarlar = yeniAyarlar;
-        sim = new Simulasyon(ayarlar);
+        sim = new Simulasyon(ayarlar, kontrolcuOlustur(isikTipiKutusu.getValue()));
         gunluk.getItems().clear();
         ayarKutulariniDoldur();
         ekraniYenile();
@@ -339,6 +355,67 @@ public class UygulamaFx extends Application {
         yeniSimulasyon(yeni);
     }
 
+    private IsikKontrolcusu kontrolcuOlustur(String tip) {
+        if (tip.equals("Akıllı")) {
+            return new AkilliKontrolcu(3, 10);
+        }
+        return new SabitKontrolcu(ayarlar.getYesilSuresi());
+    }
+
+    // Aynı ayar ve seed ile sabit ve akıllı simülasyonu ekranda göstermeden bitirir.
+    private void karsilastir() {
+        Simulasyon sabit = new Simulasyon(ayarlar, kontrolcuOlustur("Sabit"));
+        sabit.adim(ayarlar.getToplamAdim());
+        Simulasyon akilli = new Simulasyon(ayarlar, kontrolcuOlustur("Akıllı"));
+        akilli.adim(ayarlar.getToplamAdim());
+        SimulasyonSonucu a = sabit.sonucuAl();
+        SimulasyonSonucu b = akilli.sonucuAl();
+
+        if (vt != null) {
+            try {
+                int idA = vt.simulasyonKaydet(a, ayarlar);
+                vt.parkKayitlariniKaydet(idA, sabit.getParkEdenler());
+                int idB = vt.simulasyonKaydet(b, ayarlar);
+                vt.parkKayitlariniKaydet(idB, akilli.getParkEdenler());
+                gecmisGorunumu.yenile();
+            } catch (VeriErisimException e) {
+                hataGoster(e.getMessage());
+            }
+        }
+
+        GridPane tablo = new GridPane();
+        tablo.setHgap(24);
+        tablo.setVgap(8);
+        String[] baslik = {"", "Sabit", "Akıllı"};
+        String[] satirlar = {"Gelen araç", "Park eden", "Geri çevrilen", "Toplam gelir", "Ort. bekleme", "Ort. doluluk"};
+        for (int i = 0; i < 3; i++) {
+            tablo.add(bolumBasligi(baslik[i]), i, 0);
+        }
+        for (int i = 0; i < satirlar.length; i++) {
+            tablo.add(new Label(satirlar[i]), 0, i + 1);
+            tablo.add(new Label(sonucDegeri(a, i)), 1, i + 1);
+            tablo.add(new Label(sonucDegeri(b, i)), 2, i + 1);
+        }
+
+        Alert pencere = new Alert(Alert.AlertType.INFORMATION);
+        pencere.setTitle("Karşılaştırma");
+        pencere.setHeaderText("Sabit ve akıllı ışık, aynı ayar ve seed");
+        pencere.getDialogPane().setContent(tablo);
+        pencere.showAndWait();
+        yeniSimulasyon(ayarlar);
+    }
+
+    private String sonucDegeri(SimulasyonSonucu s, int satir) {
+        switch (satir) {
+            case 0: return String.valueOf(s.getGelenArac());
+            case 1: return String.valueOf(s.getParkEden());
+            case 2: return String.valueOf(s.getGeriCevrilen());
+            case 3: return String.format(TR, "%,.0f TL", s.getToplamGelir());
+            case 4: return String.format(TR, "%.2f adım", s.getOrtalamaBekleme());
+            default: return String.format(TR, "%%%.0f", 100.0 * s.getOrtalamaDoluluk());
+        }
+    }
+
     // ---------- Ekranı yenileme ----------
 
     private void ekraniYenile() {
@@ -384,6 +461,8 @@ public class UygulamaFx extends Application {
         oynatButonu.setDisable(bitti);
         oynatButonu.setText(oynuyor ? "Duraklat" : "Oynat");
         uygulaButonu.setDisable(oynuyor);
+        karsilastirButonu.setDisable(oynuyor);
+        isikTipiKutusu.setDisable(oynuyor);
         for (int i = 0; i < ayarKutulari.length; i++) {
             ayarKutulari[i].setDisable(oynuyor);
         }
