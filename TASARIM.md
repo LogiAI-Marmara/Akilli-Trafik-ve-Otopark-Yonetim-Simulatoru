@@ -702,7 +702,14 @@ Bu kuralların içinde kalmak şartıyla; araç kutularının ve ışıkların t
    - `Karşılaştır` butonu: aynı ayarlar ve aynı seed ile bir sabit, bir akıllı simülasyon çalıştırır. Bunlar ekranda gösterilmeden sonuna kadar çalışır. Sonuçlar yan yana bir tabloda gösterilir ve ikisi de veritabanına kaydedilir.
    - Ambulans `arac-ambulans` sınıfıyla çizilir: beyaz zemin, kırmızı kenarlık. Kutunun içinde "A" yazar.
 
-**Değişen mevcut kod:** `Simulasyon` (tip seçimi, constructor, otopark seçimi), `Otopark` (ücret çarpanı), arayüz ve `stil.css` (`arac-ambulans`).
+**Değişen mevcut kod ve kimin değiştirdiği:**
+
+| Dosya | Değişiklik | Kim |
+|---|---|---|
+| `Simulasyon` | İkinci constructor; araç tipi seçimine ambulans | Kişi 3 |
+| `Simulasyon` | Otoparkların ücret çarpanlarıyla oluşturulması (madde 4); 5.2'nin 5. adımında otopark seçiminin `YonlendirmeSistemi` ile yapılması (madde 5) | **Kişi 2** — Kişi 3'ün K2 işi `main`'e girdikten sonra, güncel `main`'den açılan dalda. `Simulasyon`'da yalnızca bu iki noktaya dokunulur |
+| `Otopark` | Ücret çarpanı | Kişi 2 |
+| `UygulamaFx`, `stil.css` | Işık tipi seçimi, `Karşılaştır`, `arac-ambulans` | Kişi 3 |
 
 **Değişmeyen kod:** `Arac`, `Yol`, `Kavsak`, `TrafikIsigi` ve veritabanı şeması. Işık tipi zaten `isik_tipi` sütununda tutuluyor.
 
@@ -732,6 +739,10 @@ Model değişmez. Yalnızca `simulator.arayuz` paketi ve stil dosyaları değiş
 - **Grafik:** Kuyruk uzunluğunun ve otopark doluluğunun zaman içindeki değişimi `LineChart` ile gösterilir.
 
 *Serbest alan:* Bunların hepsi görsel tercihlerdir. Hangilerinin yapılacağına vakte göre karar verilir.
+
+**K2'den kalan küçük notlar** (K3'te ele alınacak; Kişi 3):
+- `Karşılaştır` butonuna basınca ekrandaki simülasyon uyarı vermeden sıfırlanıyor.
+- `stil.css`'teki `.arac-ambulans` kuralında renk değişken yerine doğrudan `white` yazılı; koyu tema eklendiğinde `-renk-yuzey` değişkenine çevrilmeli.
 
 ---
 
@@ -787,7 +798,7 @@ Her kişi kendi alanını modelden ekrana kadar yapar. Böylece sunumda herkes k
 | **K1 veri** | — | `VeritabaniYoneticisi`, `ParkKaydi`, `VeriErisimException` | — |
 | **K1 arayüz** | `KavsakGorunumu` (bölge B) | `OtoparkGorunumu` (bölge C), `GecmisGorunumu` (bölge H, I) | `UygulamaFx`, `Launcher`, bölge A, D, E, F, G; `stil.css`'in sahibi |
 | **K1 test** | 4, 5, 6 | 1, 2, 3, 10 | 7, 8, 9 |
-| **K2** | `AkilliKontrolcu`, `Ambulans` | Çoklu otopark, ücret çarpanı, `YonlendirmeSistemi` | İkinci constructor, karşılaştırma, ışık tipi seçimi |
+| **K2** | `AkilliKontrolcu`, `Ambulans` | Çoklu otopark, ücret çarpanı, `YonlendirmeSistemi`; bunların `Simulasyon`'a bağlanması (6.1'deki tablo) | İkinci constructor, karşılaştırma, ışık tipi seçimi |
 | **K3** | Araç animasyonu ve görünümü | Grafikler | Koyu tema, kaydırıcılar, genel görsel düzen |
 | **K4** | Çoklu kavşak çizimi | `kavsaklar` tablosu | Kavşak ekleme akışı |
 | **Canlıya alma** | Kendi işletim sisteminin paketi | Kendi işletim sisteminin paketi | Kendi işletim sisteminin paketi ve Release |
