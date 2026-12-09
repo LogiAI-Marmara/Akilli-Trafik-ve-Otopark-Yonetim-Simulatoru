@@ -1,10 +1,10 @@
 @font-face {
-    font-family: "Inter";
+    -fx-font-family: "Inter";
     src: url("fonts/Inter-Regular.ttf");
 }
 
 @font-face {
-    font-family: "Inter SemiBold";
+    -fx-font-family: "Inter SemiBold";
     src: url("fonts/Inter-SemiBold.ttf");
 }
 
@@ -30,30 +30,37 @@
 /* Yapı */
 .baslik-cubugu {
     -fx-background-color: -renk-ana;
-    -fx-padding: 8 16 8 16;
+    -fx-padding: 0 16 0 16;
     -fx-alignment: center-left;
 }
 
 .baslik-cubugu .label {
-    -fx-text-fill: -renk-yuzey;
+    -fx-text-fill: white;
+}
+
+#baslik-yazisi {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 18px;
 }
 
+#baslik-bilgi {
+    -fx-text-fill: -renk-vurgu;
+}
+
 .panel {
-    -fx-background-color: -renk-yuzey;
-    -fx-border-color: -renk-kenarlik;
-    -fx-border-width: 1px;
-    -fx-padding: 16px;
+    -fx-background-color: -renk-zemin;
+    -fx-padding: 8 16 8 16;
+    -fx-spacing: 8;
 }
 
 .kart {
     -fx-background-color: -renk-yuzey;
     -fx-border-color: -renk-kenarlik;
-    -fx-border-width: 1px;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
-    -fx-padding: 16px;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 16;
+    -fx-spacing: 8;
 }
 
 .bolum-basligi {
@@ -62,151 +69,131 @@
     -fx-text-fill: -renk-yazi-ikincil;
 }
 
+.tab-pane > .tab-header-area {
+    -fx-padding: 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: -renk-zemin;
+    -fx-background-radius: 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -renk-yuzey;
+}
+
 /* Butonlar */
-.buton-birincil {
-    -fx-background-color: -renk-ana;
-    -fx-text-fill: -renk-yuzey;
-    -fx-font-family: "Inter SemiBold";
-    -fx-background-radius: 4px;
-    -fx-border-radius: 4px;
+.buton-birincil, .buton-vurgu, .buton-ikincil {
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
     -fx-padding: 8 16 8 16;
     -fx-cursor: hand;
 }
 
+.buton-birincil {
+    -fx-background-color: -renk-ana;
+    -fx-text-fill: white;
+}
+
 .buton-birincil:hover {
-    -fx-background-color: derive(-renk-ana, -12%);
-}
-
-.buton-birincil:disabled {
-    -fx-opacity: 0.45;
-}
-
-.buton-birincil:focused {
-    -fx-border-color: -renk-vurgu;
-    -fx-border-width: 2px;
+    -fx-background-color: derive(-renk-ana, -20%);
 }
 
 .buton-vurgu {
     -fx-background-color: -renk-vurgu;
     -fx-text-fill: -renk-ana;
-    -fx-font-family: "Inter SemiBold";
-    -fx-background-radius: 4px;
-    -fx-border-radius: 4px;
-    -fx-padding: 8 16 8 16;
-    -fx-cursor: hand;
 }
 
 .buton-vurgu:hover {
-    -fx-background-color: derive(-renk-vurgu, -10%);
-}
-
-.buton-vurgu:disabled {
-    -fx-opacity: 0.45;
-}
-
-.buton-vurgu:focused {
-    -fx-border-color: -renk-ana;
-    -fx-border-width: 2px;
+    -fx-background-color: derive(-renk-vurgu, -15%);
 }
 
 .buton-ikincil {
     -fx-background-color: -renk-yuzey;
     -fx-text-fill: -renk-ana;
     -fx-border-color: -renk-ana;
-    -fx-border-width: 1px;
-    -fx-font-family: "Inter SemiBold";
-    -fx-background-radius: 4px;
-    -fx-border-radius: 4px;
-    -fx-padding: 8 16 8 16;
-    -fx-cursor: hand;
+    -fx-border-width: 1;
 }
 
 .buton-ikincil:hover {
-    -fx-background-color: derive(-renk-yuzey, -6%);
+    -fx-background-color: derive(-renk-yuzey, -8%);
 }
 
-.buton-ikincil:disabled {
+.buton-birincil:disabled, .buton-vurgu:disabled, .buton-ikincil:disabled {
     -fx-opacity: 0.45;
 }
 
-.buton-ikincil:focused {
+.buton-birincil:focused, .buton-vurgu:focused, .buton-ikincil:focused {
     -fx-border-color: -renk-vurgu;
-    -fx-border-width: 2px;
+    -fx-border-width: 2;
+}
+
+.text-field {
+    -fx-padding: 4 8 4 8;
+    -fx-background-color: -renk-yuzey;
+    -fx-border-color: -renk-kenarlik;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.text-field:focused {
+    -fx-border-color: -renk-ana;
 }
 
 /* Araçlar */
 .arac-otomobil {
+    -fx-fill: -renk-otomobil;
     -fx-background-color: -renk-otomobil;
-    -fx-text-fill: -renk-yuzey;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
-    -fx-background-radius: 4px;
 }
 
 .arac-motosiklet {
+    -fx-fill: -renk-motosiklet;
     -fx-background-color: -renk-motosiklet;
-    -fx-text-fill: -renk-yuzey;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
-    -fx-background-radius: 4px;
 }
 
 .arac-kamyon {
+    -fx-fill: -renk-kamyon;
     -fx-background-color: -renk-kamyon;
-    -fx-text-fill: -renk-yuzey;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
-    -fx-background-radius: 4px;
 }
 
 /* Kavşak */
 .yol {
     -fx-fill: -renk-yol;
+    -fx-background-color: -renk-yol;
 }
 
 .isik-yesil {
     -fx-fill: -renk-isik-yesil;
+    -fx-background-color: -renk-isik-yesil;
 }
 
 .isik-kirmizi {
     -fx-fill: -renk-isik-kirmizi;
+    -fx-background-color: -renk-isik-kirmizi;
 }
 
 .kuyruk-etiketi {
     -fx-text-fill: -renk-yazi-ikincil;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 12px;
 }
 
 /* Otopark */
 .park-yeri-bos {
-    -fx-background-color: -renk-zemin;
+    -fx-fill: transparent;
+    -fx-stroke: -renk-kenarlik;
+    -fx-background-color: transparent;
     -fx-border-color: -renk-kenarlik;
-    -fx-border-width: 1px;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
 }
 
-.doluluk-cubugu .bar {
-    -fx-background-color: -renk-ana;
-    -fx-background-radius: 4px;
-}
-
-.doluluk-cubugu .track {
-    -fx-background-color: -renk-zemin;
-    -fx-border-color: -renk-kenarlik;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
+.doluluk-cubugu {
+    -fx-accent: -renk-ana;
 }
 
 /* İstatistik */
 .istatistik-etiket {
     -fx-text-fill: -renk-yazi-ikincil;
-    -fx-font-size: 13px;
 }
 
 .istatistik-deger {
-    -fx-text-fill: -renk-ana;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 15px;
 }
@@ -215,6 +202,9 @@
 .gunluk {
     -fx-background-color: -renk-yuzey;
     -fx-border-color: -renk-kenarlik;
-    -fx-border-width: 1px;
     -fx-font-size: 12px;
+}
+
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: transparent;
 }

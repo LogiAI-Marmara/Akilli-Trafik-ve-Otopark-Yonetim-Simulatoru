@@ -100,6 +100,9 @@ public class GecmisGorunumu extends VBox {
 
     // Tabloyu veritabanından yeniden okur.
     public void yenile() {
+        if (vt == null) {
+            return;
+        }
         try {
             sonuclar = vt.gecmisiGetir();
         } catch (VeriErisimException e) {
