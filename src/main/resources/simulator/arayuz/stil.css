@@ -1,0 +1,210 @@
+@font-face {
+    -fx-font-family: "Inter";
+    src: url("fonts/Inter-Regular.ttf");
+}
+
+@font-face {
+    -fx-font-family: "Inter SemiBold";
+    src: url("fonts/Inter-SemiBold.ttf");
+}
+
+.root {
+    -renk-ana: #1F2A37;
+    -renk-zemin: #F4F6F8;
+    -renk-yuzey: #FFFFFF;
+    -renk-vurgu: #F2A900;
+    -renk-yazi-ikincil: #5B6B7B;
+    -renk-kenarlik: #DDE3E9;
+    -renk-yol: #CBD2D9;
+    -renk-isik-yesil: #2E9E5B;
+    -renk-isik-kirmizi: #D64545;
+    -renk-otomobil: #3B6EA8;
+    -renk-motosiklet: #2A9D8F;
+    -renk-kamyon: #8C5A2B;
+    -fx-font-family: "Inter";
+    -fx-font-size: 13px;
+    -fx-background-color: -renk-zemin;
+    -fx-text-fill: -renk-ana;
+}
+
+/* Yapı */
+.baslik-cubugu {
+    -fx-background-color: -renk-ana;
+    -fx-padding: 0 16 0 16;
+    -fx-alignment: center-left;
+}
+
+.baslik-cubugu .label {
+    -fx-text-fill: white;
+}
+
+#baslik-yazisi {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 18px;
+}
+
+#baslik-bilgi {
+    -fx-text-fill: -renk-vurgu;
+}
+
+.panel {
+    -fx-background-color: -renk-zemin;
+    -fx-padding: 8 16 8 16;
+    -fx-spacing: 8;
+}
+
+.kart {
+    -fx-background-color: -renk-yuzey;
+    -fx-border-color: -renk-kenarlik;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 16;
+    -fx-spacing: 8;
+}
+
+.bolum-basligi {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+    -fx-text-fill: -renk-yazi-ikincil;
+}
+
+.tab-pane > .tab-header-area {
+    -fx-padding: 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: -renk-zemin;
+    -fx-background-radius: 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -renk-yuzey;
+}
+
+/* Butonlar */
+.buton-birincil, .buton-vurgu, .buton-ikincil {
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.buton-birincil {
+    -fx-background-color: -renk-ana;
+    -fx-text-fill: white;
+}
+
+.buton-birincil:hover {
+    -fx-background-color: derive(-renk-ana, -20%);
+}
+
+.buton-vurgu {
+    -fx-background-color: -renk-vurgu;
+    -fx-text-fill: -renk-ana;
+}
+
+.buton-vurgu:hover {
+    -fx-background-color: derive(-renk-vurgu, -15%);
+}
+
+.buton-ikincil {
+    -fx-background-color: -renk-yuzey;
+    -fx-text-fill: -renk-ana;
+    -fx-border-color: -renk-ana;
+    -fx-border-width: 1;
+}
+
+.buton-ikincil:hover {
+    -fx-background-color: derive(-renk-yuzey, -8%);
+}
+
+.buton-birincil:disabled, .buton-vurgu:disabled, .buton-ikincil:disabled {
+    -fx-opacity: 0.45;
+}
+
+.buton-birincil:focused, .buton-vurgu:focused, .buton-ikincil:focused {
+    -fx-border-color: -renk-vurgu;
+    -fx-border-width: 2;
+}
+
+.text-field {
+    -fx-padding: 4 8 4 8;
+    -fx-background-color: -renk-yuzey;
+    -fx-border-color: -renk-kenarlik;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.text-field:focused {
+    -fx-border-color: -renk-ana;
+}
+
+/* Araçlar */
+.arac-otomobil {
+    -fx-fill: -renk-otomobil;
+    -fx-background-color: -renk-otomobil;
+}
+
+.arac-motosiklet {
+    -fx-fill: -renk-motosiklet;
+    -fx-background-color: -renk-motosiklet;
+}
+
+.arac-kamyon {
+    -fx-fill: -renk-kamyon;
+    -fx-background-color: -renk-kamyon;
+}
+
+/* Kavşak */
+.yol {
+    -fx-fill: -renk-yol;
+    -fx-background-color: -renk-yol;
+}
+
+.isik-yesil {
+    -fx-fill: -renk-isik-yesil;
+    -fx-background-color: -renk-isik-yesil;
+}
+
+.isik-kirmizi {
+    -fx-fill: -renk-isik-kirmizi;
+    -fx-background-color: -renk-isik-kirmizi;
+}
+
+.kuyruk-etiketi {
+    -fx-text-fill: -renk-yazi-ikincil;
+}
+
+/* Otopark */
+.park-yeri-bos {
+    -fx-fill: transparent;
+    -fx-stroke: -renk-kenarlik;
+    -fx-background-color: transparent;
+    -fx-border-color: -renk-kenarlik;
+}
+
+.doluluk-cubugu {
+    -fx-accent: -renk-ana;
+}
+
+/* İstatistik */
+.istatistik-etiket {
+    -fx-text-fill: -renk-yazi-ikincil;
+}
+
+.istatistik-deger {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 15px;
+}
+
+/* Günlük */
+.gunluk {
+    -fx-background-color: -renk-yuzey;
+    -fx-border-color: -renk-kenarlik;
+    -fx-font-size: 12px;
+}
+
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
