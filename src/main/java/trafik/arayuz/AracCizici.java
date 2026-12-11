@@ -1,0 +1,175 @@
+package trafik.arayuz;
+
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
+import trafik.model.Arac;
+import trafik.model.AracDurumu;
+import trafik.model.Nokta;
+
+/**
+ * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, ambulansın çakarı.
+ * Çizim aracın kendi koordinatında yapılır: orta nokta (0, 0), +x aracın önü, +y aracın sağı.
+ * Aracın uzunluğu modelden gelir; aşağıdaki ölçüler gövdenin içindeki parçalarındır.
+ */
+class AracCizici {
+    // ---- Renkler ----
+    private static final Color GOLGE = Color.web("#000000", 0.4);
+    private static final Color CAM = Color.web("#121821", 0.9);
+    private static final Color FAR = Color.web("#fff3c4");
+    private static final Color FAR_ISIGI = Color.web("#ffe6aa", 0.07);
+    private static final Color FREN = Color.web("#ff3b30");
+    private static final Color SINYAL = Color.web("#ffae1a");
+    private static final Color CAKAR_KIRMIZI = Color.web("#ff3b3b");
+    private static final Color CAKAR_MAVI = Color.web("#1f5bff");
+    /** Lambanın çevresine yayılan ışık, lambanın bu kadar saydam hâlidir. */
+    private static final double PARILTI_OPAKLIGI = 0.4;
+
+    // ---- Gövde ----
+    private static final double OTOMOBIL_GENISLIGI = 9;
+    private static final double AMBULANS_GENISLIGI = 10;
+    private static final double GOVDE_KOSESI = 4;
+    /** Gölge gövdenin bu kadar sağına ve arkasına düşer. */
+    private static final double GOLGE_KAYMASI = 1.5;
+    /** Tavan ve camlar gövde kenarından bu kadar içeridedir. */
+    private static final double IC_PAY = 1.5;
+    private static final double ON_CAM_GERISI = 7;
+    private static final double ON_CAM_KALINLIGI = 3.2;
+    private static final double ARKA_CAM_GERISI = 2.2;
+    private static final double ARKA_CAM_KALINLIGI = 2.2;
+
+    // ---- Işıklar ----
+    private static final double LAMBA_CAPI = 2;
+    /** Fren ve sinyal lambasının çevresindeki parıltının çapı. */
+    private static final double PARILTI_CAPI = 7;
+    /** Farların yola düşen ışığı: önde bu uzunlukta, iki yana bu kadar açılarak. */
+    private static final double FAR_ISIGI_BOYU = 30;
+    private static final double FAR_ISIGI_ACILMASI = 7;
+    /** Sinyal bu kadar saniyede bir yanıp söner. */
+    private static final double SINYAL_PERIYODU = 0.7;
+
+    // ---- Ambulans ----
+    /** Çakar kırmızı ile mavi arasında bu kadar saniyede bir döner. */
+    private static final double CAKAR_PERIYODU = 0.5;
+    private static final double CAKAR_ISIGI_YARICAPI = 26;
+    private static final double CAKAR_GENISLIGI = 3;
+    private static final double SERIT_KALINLIGI = 2;
+
+    void ciz(GraphicsContext g, Arac a, double zaman) {
+        Nokta m = a.getMerkez();
+        double l = a.getUzunluk();
+        double w = a.oncelikliMi() ? AMBULANS_GENISLIGI : OTOMOBIL_GENISLIGI;
+        boolean yolda = a.getDurum() == AracDurumu.YOLDA;
+
+        g.save();
+        g.translate(m.getX(), m.getY());
+        g.rotate(Math.toDegrees(a.getAci()));
+
+        if (yolda) {
+            farIsigiCiz(g, l, w);
+        }
+        if (a.oncelikliMi()) {
+            cakarIsigiCiz(g, zaman);
+        }
+        govdeCiz(g, Color.web(a.getRenk()), l, w);
+        if (yolda && a.isFrenliyor()) {
+            frenLambalariCiz(g, l, w);
+        }
+        int sinyal = a.sinyal();
+        if (sinyal != 0 && yanikMi(zaman, SINYAL_PERIYODU)) {
+            sinyalCiz(g, l, w, sinyal);
+        }
+        if (a.oncelikliMi()) {
+            ambulansIsaretleriCiz(g, l, w, zaman);
+        }
+        g.restore();
+    }
+
+    /** Periyodun ilk yarısında true: yanıp sönen ışıklar için. */
+    private static boolean yanikMi(double zaman, double periyot) {
+        return zaman % periyot < periyot / 2;
+    }
+
+    private void farIsigiCiz(GraphicsContext g, double l, double w) {
+        double on = l / 2;
+        g.setFill(FAR_ISIGI);
+        g.fillPolygon(new double[] {on, on + FAR_ISIGI_BOYU, on + FAR_ISIGI_BOYU, on},
+                new double[] {-w / 2 + IC_PAY, -w / 2 - FAR_ISIGI_ACILMASI, w / 2 + FAR_ISIGI_ACILMASI, w / 2 - IC_PAY}, 4);
+    }
+
+    private void cakarIsigiCiz(GraphicsContext g, double zaman) {
+        Color renk = yanikMi(zaman, CAKAR_PERIYODU) ? CAKAR_KIRMIZI : CAKAR_MAVI;
+        double r = CAKAR_ISIGI_YARICAPI;
+        g.setFill(new RadialGradient(0, 0, 0, 0, r, false, CycleMethod.NO_CYCLE,
+                new Stop(0, renk.deriveColor(0, 1, 1, PARILTI_OPAKLIGI)), new Stop(1, Color.TRANSPARENT)));
+        g.fillOval(-r, -r, 2 * r, 2 * r);
+    }
+
+    private void govdeCiz(GraphicsContext g, Color renk, double l, double w) {
+        double arka = -l / 2;
+        double on = l / 2;
+        g.setFill(GOLGE);
+        g.fillRoundRect(arka + GOLGE_KAYMASI, -w / 2 + GOLGE_KAYMASI, l, w, GOVDE_KOSESI, GOVDE_KOSESI);
+        g.setFill(renk);
+        g.fillRoundRect(arka, -w / 2, l, w, GOVDE_KOSESI, GOVDE_KOSESI);
+
+        // tavan: arka camdan ön cama kadar, gövdeden biraz açık renkte
+        double tavanBasi = arka + ARKA_CAM_GERISI + ARKA_CAM_KALINLIGI;
+        double tavanSonu = on - ON_CAM_GERISI;
+        g.setFill(renk.brighter().deriveColor(0, 0.9, 1, 0.55));
+        g.fillRect(tavanBasi, -w / 2 + IC_PAY, tavanSonu - tavanBasi, w - 2 * IC_PAY);
+
+        g.setFill(CAM);
+        g.fillRect(on - ON_CAM_GERISI, -w / 2 + IC_PAY, ON_CAM_KALINLIGI, w - 2 * IC_PAY);
+        g.fillRect(arka + ARKA_CAM_GERISI, -w / 2 + IC_PAY, ARKA_CAM_KALINLIGI, w - 2 * IC_PAY);
+
+        // iki far, ön tamponun iki köşesinde
+        g.setFill(FAR);
+        lamba(g, on - LAMBA_CAPI / 2, -w / 2 + LAMBA_CAPI / 2);
+        lamba(g, on - LAMBA_CAPI / 2, w / 2 - LAMBA_CAPI / 2);
+    }
+
+    private void frenLambalariCiz(GraphicsContext g, double l, double w) {
+        double arka = -l / 2;
+        for (double y : new double[] {-w / 2 + LAMBA_CAPI / 2, w / 2 - LAMBA_CAPI / 2}) {
+            g.setFill(FREN.deriveColor(0, 1, 1, PARILTI_OPAKLIGI));
+            parilti(g, arka, y);
+            g.setFill(FREN);
+            lamba(g, arka + LAMBA_CAPI / 2, y);
+        }
+    }
+
+    /** yon: +1 sağ, -1 sol. Lambalar o taraftaki ön ve arka köşede yanar. */
+    private void sinyalCiz(GraphicsContext g, double l, double w, int yon) {
+        double y = yon > 0 ? w / 2 - LAMBA_CAPI / 2 : -w / 2 + LAMBA_CAPI / 2;
+        for (double x : new double[] {l / 2 - LAMBA_CAPI / 2, -l / 2 + LAMBA_CAPI / 2}) {
+            g.setFill(SINYAL.deriveColor(0, 1, 1, PARILTI_OPAKLIGI));
+            parilti(g, x, y);
+            g.setFill(SINYAL);
+            lamba(g, x, y);
+        }
+    }
+
+    /** Ambulansın yanındaki kırmızı şerit ve tavandaki iki renkli çakar. */
+    private void ambulansIsaretleriCiz(GraphicsContext g, double l, double w, double zaman) {
+        g.setFill(HaritaCizici.KIRMIZI);
+        g.fillRect(-l / 2 + IC_PAY, -SERIT_KALINLIGI / 2, l - 2 * IC_PAY, SERIT_KALINLIGI);
+        boolean kirmizi = yanikMi(zaman, CAKAR_PERIYODU);
+        double yariGenislik = w / 2 - IC_PAY;
+        g.setFill(kirmizi ? CAKAR_KIRMIZI : CAKAR_MAVI);
+        g.fillRect(-CAKAR_GENISLIGI / 2, -yariGenislik, CAKAR_GENISLIGI, yariGenislik);
+        g.setFill(kirmizi ? CAKAR_MAVI : CAKAR_KIRMIZI);
+        g.fillRect(-CAKAR_GENISLIGI / 2, 0, CAKAR_GENISLIGI, yariGenislik);
+    }
+
+    /** Ortası (x, y) olan küçük yuvarlak lamba (renk önceden seçilir). */
+    private static void lamba(GraphicsContext g, double x, double y) {
+        g.fillOval(x - LAMBA_CAPI / 2, y - LAMBA_CAPI / 2, LAMBA_CAPI, LAMBA_CAPI);
+    }
+
+    private static void parilti(GraphicsContext g, double x, double y) {
+        g.fillOval(x - PARILTI_CAPI / 2, y - PARILTI_CAPI / 2, PARILTI_CAPI, PARILTI_CAPI);
+    }
+}

@@ -3,8 +3,8 @@ package trafik.arayuz;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Random;
 
+import javafx.geometry.Rectangle2D;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -15,9 +15,10 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
-import trafik.model.AracDurumu;
 import trafik.model.Arac;
+import trafik.model.AracDurumu;
 import trafik.model.Harita;
 import trafik.model.IsikRengi;
 import trafik.model.Kavsak;
@@ -30,34 +31,132 @@ import trafik.model.Yol;
 
 /**
  * Simülasyonu Canvas'a çizer. Model koordinatları (1140 x 740) pencereye sığacak şekilde ölçeklenir.
- * Binalar, ağaçlar ve gölet yalnızca süstür; modelde yoktur.
+ * Yollar, ışıklar, otoparklar, seçili aracın rotası ve yazılar burada; binalar ve park SehirSusleri'nde,
+ * araçlar AracCizici'de çizilir. Ölçüler modelden (şerit genişliği, otopark derinliği) türetilir.
  */
 public class HaritaCizici {
-    // Gece şehir paleti: koyu zemin, açık gri, tek vurgu amber
-    private static final Color ARKA = Color.web("#0d1116");
+    // ---- Renkler (gece şehir paleti: koyu zemin, açık gri, tek vurgu amber) ----
+    static final Color ARKA = Color.web("#0d1116");
+    static final Color AMBER = Color.web("#f2a93b");
+    static final Color KIRMIZI = Color.web("#e5534b");
     private static final Color ZEMIN = Color.web("#141a21");
     private static final Color KALDIRIM = Color.web("#222a33");
     private static final Color ASFALT = Color.web("#2b313a");
-    private static final Color AMBER = Color.web("#f2a93b");
     private static final Color YAZI = Color.web("#d5dbe3");
     private static final Color SOLUK_YAZI = Color.web("#8b97a5");
     private static final Color YESIL = Color.web("#4cc38a");
     private static final Color SARI = Color.web("#f2c94c");
-    private static final Color KIRMIZI = Color.web("#e5534b");
+    private static final Color ORTA_CIZGI = Color.web("#e0b450", 0.45);
+    private static final Color DURMA_CIZGISI = Color.web("#ffffff", 0.55);
+    private static final Color YAYA_GECIDI = Color.web("#ffffff", 0.16);
+    private static final Color PARK_CIZGISI = Color.web("#ffffff", 0.22);
+    private static final Color KAPALI_YOL = Color.web("#3a1618", 0.55);
+    private static final Color BARIYER_BEYAZ = Color.web("#f0f0f0");
+    private static final Color KAPALI_ZEMIN = Color.web("#1a0b0c", 0.9);
+    private static final Color KARARTMA = Color.web("#000000", 0.55);
+    private static final Color OTOPARK_ZEMINI = Color.web("#1d232c");
+    private static final Color ISIK_KUTUSU = Color.web("#0a0d11");
+    private static final Color ETIKET_ZEMINI = ARKA.deriveColor(0, 1, 1, 0.85);
+    private static final Color SOKAK_LAMBASI = AMBER.deriveColor(0, 1, 1, 0.11);
+    private static final Color SAYI_KUTUSU = ISIK_KUTUSU.deriveColor(0, 1, 1, 0.85);
+    private static final Color ROTA = AMBER.deriveColor(0, 1, 1, 0.9);
+    /** Trafik ışığının çevresine yayılan parıltı, lambanın bu kadar saydam hâlidir. */
+    private static final double ISIK_PARILTI_OPAKLIGI = 0.55;
+
+    // ---- Yazı tipleri ----
+    private static final Font ETIKET_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 10);
+    private static final Font SAYI_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 9);
+    private static final Font UST_BILGI_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 11);
+    private static final Font IPUCU_FONTU = Font.font("Segoe UI", 11);
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
 
+    // ---- Yol ölçüleri (iki şerit + iki yanda kaldırım) ----
+    private static final double ASFALT_GENISLIGI = 2 * Serit.GENISLIK;
+    private static final double KALDIRIM_KALINLIGI = 4;
+    static final double KALDIRIMLI_YOL_GENISLIGI = ASFALT_GENISLIGI + 2 * KALDIRIM_KALINLIGI;
+    /** Yol çizgilerinin şerit kenarına bıraktığı boşluk. */
+    private static final double CIZGI_KENAR_PAYI = 0.5;
+    private static final double ORTA_CIZGI_KALINLIGI = 1.2;
+    private static final double ORTA_CIZGI_KESIGI = 9;
+    private static final double ORTA_CIZGI_BOSLUGU = 7;
+    private static final double DURMA_CIZGISI_KALINLIGI = 2;
+    /** Yaya geçidi şeridin başlangıcından geriye, kavşağa doğru uzanır. */
+    private static final double YAYA_GECIDI_BOYU = 6;
+    private static final double YAYA_GECIDI_PAYI = 1.5;
+    private static final double YAYA_CIZGISI_ARALIGI = 4;
+    private static final double YAYA_CIZGISI_KALINLIGI = 2;
+    /** Kapalı yolun iki ucundaki bariyerler: uçtan uzaklık, parça sayısı ve kalınlık. */
+    private static final double BARIYER_UZAKLIGI = 6;
+    private static final int BARIYER_PARCASI = 6;
+    private static final double BARIYER_KALINLIGI = 4;
+    private static final double SOKAK_LAMBASI_YARICAPI = 75;
+
+    // ---- Işıklar ----
+    /** Işık, durma çizgisinin bu kadar gerisinde ve şerit kenarının bu kadar dışında (kaldırımda) durur. */
+    private static final double ISIK_GERISI = 2;
+    private static final double ISIK_KALDIRIMDA = 6;
+    private static final double ISIK_PARILTI_YARICAPI = 10;
+    private static final double ISIK_KUTUSU_YARICAPI = 4.2;
+    private static final double ISIK_LAMBA_YARICAPI = 2.9;
+    /** Bekleyen araç sayısı kutusu: ışığın gerisinde ve dışında. */
+    private static final double SAYI_GERISI = 16;
+    private static final double SAYI_KALDIRIMDA = 15;
+    private static final double SAYI_KUTU_ENI = 14;
+    private static final double SAYI_KUTU_BOYU = 12;
+    private static final double KUTU_KENAR_KALINLIGI = 1;
+
+    // ---- Otoparklar ----
+    private static final double OTOPARK_KENAR_KALINLIGI = 1.5;
+    private static final double YER_CIZGISI_KALINLIGI = 1;
+    /** Park yeri çizgileri yol tarafında ve dış kenarda bu kadar kısa kesilir. */
+    private static final double YER_CIZGISI_IC_PAYI = 5;
+    private static final double YER_CIZGISI_DIS_PAYI = 2;
+    /** Rezerve yer çerçevesi park yerinin kenarlarından bu kadar içeride. */
+    private static final double REZERVE_YAN_PAYI = 3;
+    private static final double REZERVE_DIS_PAYI = 4;
+    /** Otopark yazısı yatay otoparkta dış kenarın ötesinde, dikey otoparkta alanın önündedir. */
+    private static final double YAZI_UZAKLIGI = 15;
+    /** Dolu otopark aracı geri çevirince "DOLU!" yazısı bu kadar saniye görünür, yukarı kayarak söner. */
+    private static final double UYARI_SURESI = 2.5;
+    private static final double UYARI_UZAKLIGI = 20;
+    private static final double UYARI_KAYMA_HIZI = 6;
+    /** Doluluk bu oranı geçince otopark sarı, tam dolunca kırmızı görünür. */
+    private static final double DOLULUK_UYARI_ORANI = 0.7;
+
+    // ---- Seçili araç ve rotası ----
+    private static final double SECIM_HALKASI_YARICAPI = 15;
+    private static final double SECIM_HALKASI_KALINLIGI = 1.6;
+    private static final double ROTA_KALINLIGI = 2.4;
+    private static final double ROTA_KESIGI = 7;
+    private static final double ROTA_BOSLUGU = 6;
+    /** Rota çizgisinin akma hızı (birim/sn). */
+    private static final double ROTA_AKIS_HIZI = 24;
+    /** Hedefteki halka saniyede bu kadar kez büyüyüp söner. */
+    private static final double NABIZ_HIZI = 1.5;
+    private static final double NABIZ_EN_KUCUK = 6;
+    private static final double NABIZ_BUYUMESI = 5;
+    private static final double NABIZ_KALINLIGI = 2;
+    private static final double HEDEF_NOKTASI_YARICAPI = 3;
+
+    // ---- Yazı kutuları ----
+    private static final double ETIKET_YAN_PAYI = 6;
+    private static final double ETIKET_BOYU = 16;
+    /** Kapı etiketi kapıdan şehre giren şeridin bu kadar ilerisinde, yolun bu kadar solunda. */
+    private static final double KAPI_ETIKETI_ILERISI = 46;
+    private static final double KAPI_ETIKETI_SOLDA = 38;
+    /** Ekranın sol üst ve sol alt köşesindeki bilgi kutuları. */
+    private static final double KOSE_BOSLUGU = 12;
+    private static final double BILGI_YAN_PAYI = 10;
+    private static final double UST_BILGI_YUKSEKLIGI = 24;
+    private static final double IPUCU_YUKSEKLIGI = 22;
+
     private final Canvas canvas;
+    private final AracCizici aracCizici = new AracCizici();
+    private SehirSusleri susler;
+    private Harita susHaritasi;      // süsler bu harita için hazırlandı
     private double olcek = 1;
     private double kaymaX = 0;
     private double kaymaY = 0;
-
-    // süsler (harita değişince yeniden hazırlanır)
-    private Harita dekorHaritasi;
-    private final List<double[]> bloklar = new ArrayList<>();     // x, y, w, h
-    private final List<double[]> binalar = new ArrayList<>();     // x, y, w, h, ton
-    private final List<double[]> pencereler = new ArrayList<>();  // x, y, sıcak mı (1/0)
-    private final List<double[]> agaclar = new ArrayList<>();     // x, y, yarıçap
-    private double[] parkAlani;
 
     public HaritaCizici(Canvas canvas) {
         this.canvas = canvas;
@@ -76,8 +175,9 @@ public class HaritaCizici {
         g.fillRect(0, 0, w, h);
 
         Harita harita = sim.getHarita();
-        if (harita != dekorHaritasi) {
-            dekorHazirla(harita);
+        if (harita != susHaritasi) {
+            susler = new SehirSusleri(harita);
+            susHaritasi = harita;
         }
         olcek = Math.min(w / Harita.GENISLIK, h / Harita.YUKSEKLIK);
         kaymaX = (w - Harita.GENISLIK * olcek) / 2;
@@ -89,7 +189,7 @@ public class HaritaCizici {
         g.setFill(ZEMIN);
         g.fillRect(0, 0, Harita.GENISLIK, Harita.YUKSEKLIK);
 
-        zeminCiz(g);
+        susler.ciz(g);
         yollariCiz(g, harita);
         sokakLambalariCiz(g, harita);
         for (Otopark o : harita.getOtoparklar()) {
@@ -99,14 +199,14 @@ public class HaritaCizici {
             rotaCiz(g, harita, secili, zaman);
         }
         for (Arac a : sim.getAraclar()) {
-            aracCiz(g, a, zaman);
+            aracCizici.ciz(g, a, zaman);
         }
         if (secili != null && secili.getDurum() != AracDurumu.AYRILDI) {
             Nokta m = secili.getMerkez();
             g.setStroke(AMBER);
-            g.setLineWidth(1.6);
+            g.setLineWidth(SECIM_HALKASI_KALINLIGI);
             g.setLineDashes();
-            g.strokeOval(m.getX() - 15, m.getY() - 15, 30, 30);
+            cember(g, m, SECIM_HALKASI_YARICAPI);
         }
         isiklariCiz(g, harita, sim.isAkilliTrafik());
         kapiEtiketleriCiz(g, harita);
@@ -116,206 +216,39 @@ public class HaritaCizici {
         ipucuCiz(g, h);
     }
 
-    // ---------------- Süsler ----------------
-
-    /** Kavşak ızgarasından blokları çıkarır; bloklara bina, park bloğuna ağaç yerleştirir. */
-    private void dekorHazirla(Harita harita) {
-        dekorHaritasi = harita;
-        bloklar.clear();
-        binalar.clear();
-        pencereler.clear();
-        agaclar.clear();
-        parkAlani = null;
-
-        List<Double> xler = new ArrayList<>(List.of(0.0, Harita.GENISLIK));
-        List<Double> yler = new ArrayList<>(List.of(0.0, Harita.YUKSEKLIK));
-        for (Kavsak k : harita.getKavsaklar()) {
-            if (!xler.contains(k.getKonum().getX())) xler.add(k.getKonum().getX());
-            if (!yler.contains(k.getKonum().getY())) yler.add(k.getKonum().getY());
-        }
-        xler.sort(null);
-        yler.sort(null);
-
-        List<double[]> otoparkKutulari = new ArrayList<>();
-        for (Otopark o : harita.getOtoparklar()) {
-            otoparkKutulari.add(otoparkKutusu(o, 30));
-        }
-
-        Random r = new Random(7);
-        for (int i = 0; i + 1 < xler.size(); i++) {
-            for (int j = 0; j + 1 < yler.size(); j++) {
-                double x1 = xler.get(i) + (i == 0 ? 6 : 21);
-                double x2 = xler.get(i + 1) - (i + 2 == xler.size() ? 6 : 21);
-                double y1 = yler.get(j) + (j == 0 ? 6 : 21);
-                double y2 = yler.get(j + 1) - (j + 2 == yler.size() ? 6 : 21);
-                double[] blok = {x1, y1, x2 - x1, y2 - y1};
-                bloklar.add(blok);
-                // ortadaki blok (2. sütun, 2. satır arası) şehir parkı
-                if (i == 2 && j == 2) {
-                    parkAlani = blok;
-                    agacDik(r, blok);
-                } else {
-                    binaDik(r, blok, otoparkKutulari);
-                }
-            }
-        }
-    }
-
-    private void binaDik(Random r, double[] blok, List<double[]> engeller) {
-        double y = blok[1] + 3;
-        while (y < blok[1] + blok[3] - 18) {
-            double satirYuksekligi = Math.min(30 + r.nextInt(26), blok[1] + blok[3] - 3 - y);
-            double x = blok[0] + 3;
-            while (x < blok[0] + blok[2] - 18) {
-                double gen = Math.min(28 + r.nextInt(30), blok[0] + blok[2] - 3 - x);
-                double[] bina = {x + 2, y + 2, gen - 4, satirYuksekligi - 4, r.nextDouble()};
-                boolean cakisiyor = false;
-                for (double[] e : engeller) {
-                    if (bina[0] < e[0] + e[2] && bina[0] + bina[2] > e[0] && bina[1] < e[1] + e[3] && bina[1] + bina[3] > e[1]) {
-                        cakisiyor = true;
-                    }
-                }
-                if (!cakisiyor && bina[2] > 10 && bina[3] > 10) {
-                    binalar.add(bina);
-                    int pencereSayisi = r.nextInt(5);
-                    for (int p = 0; p < pencereSayisi; p++) {
-                        pencereler.add(new double[] {
-                            bina[0] + 3 + r.nextDouble() * (bina[2] - 7),
-                            bina[1] + 3 + r.nextDouble() * (bina[3] - 7),
-                            r.nextDouble() < 0.7 ? 1 : 0});
-                    }
-                }
-                x += gen;
-            }
-            y += satirYuksekligi;
-        }
-    }
-
-    private void agacDik(Random r, double[] blok) {
-        double cx = blok[0] + blok[2] / 2;
-        double cy = blok[1] + blok[3] / 2;
-        for (int i = 0; i < 70; i++) {
-            double x = blok[0] + 8 + r.nextDouble() * (blok[2] - 16);
-            double y = blok[1] + 8 + r.nextDouble() * (blok[3] - 16);
-            double dx = (x - cx) / 62;
-            double dy = (y - cy) / 40;
-            if (dx * dx + dy * dy > 1) {      // gölette ağaç olmaz
-                agaclar.add(new double[] {x, y, 5 + r.nextDouble() * 5});
-            }
-        }
-    }
-
-    /** Otoparkın kapladığı alanın kutusu (pay kadar genişletilmiş): x, y, w, h. */
-    private double[] otoparkKutusu(Otopark o, double pay) {
-        Nokta[] k = otoparkKoseleri(o);
-        double minX = k[0].getX(), maxX = minX, minY = k[0].getY(), maxY = minY;
-        for (Nokta n : k) {
-            minX = Math.min(minX, n.getX());
-            maxX = Math.max(maxX, n.getX());
-            minY = Math.min(minY, n.getY());
-            maxY = Math.max(maxY, n.getY());
-        }
-        return new double[] {minX - pay, minY - pay, maxX - minX + 2 * pay, maxY - minY + 2 * pay};
-    }
-
-    private Nokta[] otoparkKoseleri(Otopark o) {
-        Serit s = o.getSerit();
-        double bas = o.alanBaslangici();
-        double son = bas + o.getKapasite() * Otopark.YER_GENISLIGI;
-        double ic = Otopark.YOLA_UZAKLIK;
-        double dis = Otopark.YOLA_UZAKLIK + Otopark.DERINLIK;
-        return new Nokta[] {s.kenarNoktasi(bas, ic), s.kenarNoktasi(son, ic), s.kenarNoktasi(son, dis), s.kenarNoktasi(bas, dis)};
-    }
-
-    private void zeminCiz(GraphicsContext g) {
-        for (double[] b : bloklar) {
-            g.setFill(Color.web("#181f27"));
-            g.fillRoundRect(b[0], b[1], b[2], b[3], 10, 10);
-        }
-        if (parkAlani != null) {
-            double[] p = parkAlani;
-            g.setFill(Color.web("#14231b"));
-            g.fillRoundRect(p[0], p[1], p[2], p[3], 14, 14);
-            double cx = p[0] + p[2] / 2;
-            double cy = p[1] + p[3] / 2;
-            g.setFill(Color.web("#12283a"));
-            g.fillOval(cx - 55, cy - 33, 110, 66);
-            g.setStroke(Color.web("#1d3d55"));
-            g.setLineWidth(2);
-            g.strokeOval(cx - 55, cy - 33, 110, 66);
-            g.setFill(Color.web("#8b97a5", 0.5));
-            g.setFont(Font.font(10));
-            g.setTextAlign(TextAlignment.CENTER);
-            g.fillText("Şehir Parkı", cx, cy + 4);
-            for (double[] a : agaclar) {
-                g.setFill(Color.web("#000000", 0.3));
-                g.fillOval(a[0] - a[2] + 2, a[1] - a[2] + 2, a[2] * 2, a[2] * 2);
-                g.setFill(Color.web("#1c3a28"));
-                g.fillOval(a[0] - a[2], a[1] - a[2], a[2] * 2, a[2] * 2);
-                g.setFill(Color.web("#27503a"));
-                g.fillOval(a[0] - a[2] * 0.6, a[1] - a[2] * 0.7, a[2] * 1.1, a[2] * 1.1);
-            }
-        }
-        for (double[] b : binalar) {
-            g.setFill(Color.web("#000000", 0.35));
-            g.fillRect(b[0] + 3, b[1] + 3, b[2], b[3]);
-            Color ton = Color.web("#202833").interpolate(Color.web("#2e3947"), b[4]);
-            g.setFill(ton);
-            g.fillRect(b[0], b[1], b[2], b[3]);
-            g.setFill(ton.brighter().deriveColor(0, 1, 1, 0.25));
-            g.fillRect(b[0] + 2, b[1] + 2, b[2] - 4, b[3] - 4);
-        }
-        for (double[] p : pencereler) {
-            g.setFill(p[2] == 1 ? Color.web("#f2c46b", 0.75) : Color.web("#9fc3e8", 0.5));
-            g.fillRect(p[0], p[1], 2.2, 2.2);
-        }
-    }
-
     // ---------------- Yollar ----------------
 
     private void yollariCiz(GraphicsContext g, Harita harita) {
         g.setLineCap(StrokeLineCap.BUTT);
         g.setLineDashes();
-        // önce kaldırım, sonra asfalt: kenarda ince kaldırım şeridi kalır
-        for (Yol y : harita.getYollar()) {
-            cizgi(g, y.getA().getKonum(), y.getB().getKonum(), 36, KALDIRIM);
-        }
-        for (Kavsak k : harita.getKavsaklar()) {
-            g.setFill(KALDIRIM);
-            g.fillRect(k.getKonum().getX() - 18, k.getKonum().getY() - 18, 36, 36);
-        }
-        for (Yol y : harita.getYollar()) {
-            cizgi(g, y.getA().getKonum(), y.getB().getKonum(), 28, ASFALT);
-        }
-        for (Kavsak k : harita.getKavsaklar()) {
-            g.setFill(ASFALT);
-            g.fillRect(k.getKonum().getX() - 14, k.getKonum().getY() - 14, 28, 28);
-        }
-        // orta çizgi (kesikli), durma çizgileri, yaya geçitleri
+        // önce kaldırım, sonra üstüne daha dar asfalt: kenarda kaldırım görünür
+        yolZemini(g, harita, KALDIRIMLI_YOL_GENISLIGI, KALDIRIM);
+        yolZemini(g, harita, ASFALT_GENISLIGI, ASFALT);
+
+        g.setLineDashes(ORTA_CIZGI_KESIGI, ORTA_CIZGI_BOSLUGU);
         for (Yol y : harita.getYollar()) {
             Serit s = y.getGidis();
-            Nokta a = s.kenarNoktasi(0, -Serit.YOL_ORTASINA_UZAKLIK);
-            Nokta b = s.kenarNoktasi(s.getUzunluk(), -Serit.YOL_ORTASINA_UZAKLIK);
-            g.setLineDashes(9, 7);
-            cizgi(g, a, b, 1.2, Color.web("#e0b450", 0.45));
-            g.setLineDashes();
+            cizgi(g, yolOrtasi(s, 0), yolOrtasi(s, s.getUzunluk()), ORTA_CIZGI_KALINLIGI, ORTA_CIZGI);
         }
+        g.setLineDashes();
+
+        double seritYarisi = Serit.GENISLIK / 2 - CIZGI_KENAR_PAYI;
+        double asfaltYarisi = ASFALT_GENISLIGI / 2 - YAYA_CIZGISI_ARALIGI / 2;
         for (Kavsak k : harita.getKavsaklar()) {
             for (Serit s : k.getGelenSeritler()) {
-                Nokta sol = s.kenarNoktasi(s.getUzunluk() - 1, -Serit.YOL_ORTASINA_UZAKLIK + 0.5);
-                Nokta sag = s.kenarNoktasi(s.getUzunluk() - 1, Serit.YOL_ORTASINA_UZAKLIK - 0.5);
-                cizgi(g, sol, sag, 2, Color.web("#ffffff", 0.55));
+                double durma = s.getUzunluk() - DURMA_CIZGISI_KALINLIGI / 2;
+                cizgi(g, s.kenarNoktasi(durma, -seritYarisi), s.kenarNoktasi(durma, seritYarisi),
+                        DURMA_CIZGISI_KALINLIGI, DURMA_CIZGISI);
             }
+            // kavşaktan çıkan her kolda, şeridin başlangıcının gerisinde yaya geçidi (yolun tam genişliğinde)
             for (Serit s : k.getCikanSeritler()) {
-                // kavşaktan çıkan her kolda yaya geçidi (şeridin başlangıcından geriye doğru 7 birim)
-                for (double t = -12; t <= 12; t += 4) {
-                    Nokta p1 = s.kenarNoktasi(-7.5, t - Serit.YOL_ORTASINA_UZAKLIK);
-                    Nokta p2 = s.kenarNoktasi(-1.5, t - Serit.YOL_ORTASINA_UZAKLIK);
-                    cizgi(g, p1, p2, 2, Color.web("#ffffff", 0.16));
+                for (double t = -asfaltYarisi; t <= asfaltYarisi; t += YAYA_CIZGISI_ARALIGI) {
+                    double yan = t - Serit.YOL_ORTASINA_UZAKLIK;
+                    cizgi(g, s.kenarNoktasi(-YAYA_GECIDI_BOYU - YAYA_GECIDI_PAYI, yan), s.kenarNoktasi(-YAYA_GECIDI_PAYI, yan),
+                            YAYA_CIZGISI_KALINLIGI, YAYA_GECIDI);
                 }
             }
         }
-        // kapalı yollar
         for (Yol y : harita.getYollar()) {
             if (y.isKapali()) {
                 kapaliYolCiz(g, y);
@@ -323,70 +256,76 @@ public class HaritaCizici {
         }
     }
 
+    /** Bütün yolları verilen genişlikte, kavşakları da aynı genişlikte kare olarak boyar. */
+    private void yolZemini(GraphicsContext g, Harita harita, double genislik, Color renk) {
+        for (Yol y : harita.getYollar()) {
+            cizgi(g, y.getA().getKonum(), y.getB().getKonum(), genislik, renk);
+        }
+        g.setFill(renk);
+        for (Kavsak k : harita.getKavsaklar()) {
+            g.fillRect(k.getKonum().getX() - genislik / 2, k.getKonum().getY() - genislik / 2, genislik, genislik);
+        }
+    }
+
+    /** Şeridin başından mesafe kadar ilerideki yol ortası noktası (şeridin solundaki çizgi). */
+    private static Nokta yolOrtasi(Serit s, double mesafe) {
+        return s.kenarNoktasi(mesafe, -Serit.YOL_ORTASINA_UZAKLIK);
+    }
+
     private void kapaliYolCiz(GraphicsContext g, Yol y) {
         Serit s = y.getGidis();
-        cizgi(g, s.kenarNoktasi(0, -Serit.YOL_ORTASINA_UZAKLIK), s.kenarNoktasi(s.getUzunluk(), -Serit.YOL_ORTASINA_UZAKLIK),
-                28, Color.web("#3a1618", 0.55));
-        // iki uçta kırmızı-beyaz bariyer
-        for (double konum : new double[] {6, s.getUzunluk() - 6}) {
-            for (int i = 0; i < 6; i++) {
-                double t1 = -14 + i * 4.67 - Serit.YOL_ORTASINA_UZAKLIK;
-                Nokta p1 = s.kenarNoktasi(konum, t1);
-                Nokta p2 = s.kenarNoktasi(konum, t1 + 4.67);
-                cizgi(g, p1, p2, 4, i % 2 == 0 ? KIRMIZI : Color.web("#f0f0f0"));
+        cizgi(g, yolOrtasi(s, 0), yolOrtasi(s, s.getUzunluk()), ASFALT_GENISLIGI, KAPALI_YOL);
+        // iki uçta, yolu boydan boya kesen kırmızı-beyaz bariyer
+        double parca = ASFALT_GENISLIGI / BARIYER_PARCASI;
+        for (double konum : new double[] {BARIYER_UZAKLIGI, s.getUzunluk() - BARIYER_UZAKLIGI}) {
+            for (int i = 0; i < BARIYER_PARCASI; i++) {
+                double yan = -ASFALT_GENISLIGI / 2 + i * parca - Serit.YOL_ORTASINA_UZAKLIK;
+                cizgi(g, s.kenarNoktasi(konum, yan), s.kenarNoktasi(konum, yan + parca),
+                        BARIYER_KALINLIGI, i % 2 == 0 ? KIRMIZI : BARIYER_BEYAZ);
             }
         }
-        Nokta orta = s.kenarNoktasi(s.getUzunluk() / 2, -Serit.YOL_ORTASINA_UZAKLIK);
-        etiket(g, "KAPALI", orta.getX(), orta.getY(), KIRMIZI, Color.web("#1a0b0c", 0.9));
+        Nokta orta = yolOrtasi(s, s.getUzunluk() / 2);
+        etiket(g, "KAPALI", orta, KIRMIZI, KAPALI_ZEMIN);
     }
 
     private void sokakLambalariCiz(GraphicsContext g, Harita harita) {
         for (Kavsak k : harita.getKavsaklar()) {
-            double x = k.getKonum().getX();
-            double y = k.getKonum().getY();
-            g.setFill(new RadialGradient(0, 0, x, y, 75, false, CycleMethod.NO_CYCLE,
-                    new Stop(0, Color.web("#f2a93b", 0.11)), new Stop(1, Color.web("#f2a93b", 0))));
-            g.fillOval(x - 75, y - 75, 150, 150);
+            parilti(g, k.getKonum(), SOKAK_LAMBASI_YARICAPI, SOKAK_LAMBASI);
         }
     }
 
     // ---------------- Işıklar ----------------
 
     private void isiklariCiz(GraphicsContext g, Harita harita, boolean akilli) {
-        g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
-        g.setTextAlign(TextAlignment.CENTER);
-        g.setTextBaseline(VPos.CENTER);
+        double kaldirim = Serit.GENISLIK / 2;      // şerit ortasından kaldırıma uzaklık
         for (Kavsak k : harita.getKavsaklar()) {
             for (Serit s : k.getGelenSeritler()) {
-                Nokta p = s.kenarNoktasi(s.getUzunluk() - 2, Serit.YOL_ORTASINA_UZAKLIK + 6);
+                Nokta p = s.kenarNoktasi(s.getUzunluk() - ISIK_GERISI, kaldirim + ISIK_KALDIRIMDA);
                 Color renk = isikRengi(k.isikRengi(s));
-                g.setFill(new RadialGradient(0, 0, p.getX(), p.getY(), 10, false, CycleMethod.NO_CYCLE,
-                        new Stop(0, renk.deriveColor(0, 1, 1, 0.55)), new Stop(1, renk.deriveColor(0, 1, 1, 0))));
-                g.fillOval(p.getX() - 10, p.getY() - 10, 20, 20);
-                g.setFill(Color.web("#0a0d11"));
-                g.fillOval(p.getX() - 4.2, p.getY() - 4.2, 8.4, 8.4);
+                parilti(g, p, ISIK_PARILTI_YARICAPI, renk.deriveColor(0, 1, 1, ISIK_PARILTI_OPAKLIGI));
+                g.setFill(ISIK_KUTUSU);
+                daire(g, p, ISIK_KUTUSU_YARICAPI);
                 g.setFill(renk);
-                g.fillOval(p.getX() - 2.9, p.getY() - 2.9, 5.8, 5.8);
+                daire(g, p, ISIK_LAMBA_YARICAPI);
 
                 int bekleyen = s.bekleyenAracSayisi();
                 if (bekleyen > 0) {
-                    Nokta r = s.kenarNoktasi(s.getUzunluk() - 16, Serit.YOL_ORTASINA_UZAKLIK + 15);
-                    g.setFill(Color.web("#0a0d11", 0.85));
-                    g.fillRoundRect(r.getX() - 7, r.getY() - 6, 14, 12, 6, 6);
-                    g.setStroke(akilli ? AMBER : SOLUK_YAZI);
-                    g.setLineWidth(1);
-                    g.strokeRoundRect(r.getX() - 7, r.getY() - 6, 14, 12, 6, 6);
-                    g.setFill(YAZI);
-                    g.fillText(String.valueOf(bekleyen), r.getX(), r.getY() + 0.5);
+                    Nokta r = s.kenarNoktasi(s.getUzunluk() - SAYI_GERISI, kaldirim + SAYI_KALDIRIMDA);
+                    kutu(g, r.getX() - SAYI_KUTU_ENI / 2, r.getY() - SAYI_KUTU_BOYU / 2, SAYI_KUTU_ENI, SAYI_KUTU_BOYU,
+                            SAYI_KUTUSU, akilli ? AMBER : SOLUK_YAZI);
+                    ortaliYazi(g, String.valueOf(bekleyen), r, SAYI_FONTU, YAZI);
                 }
             }
         }
-        g.setTextBaseline(VPos.BASELINE);
     }
 
     private static Color isikRengi(IsikRengi r) {
-        if (r == IsikRengi.YESIL) return YESIL;
-        if (r == IsikRengi.SARI) return SARI;
+        if (r == IsikRengi.YESIL) {
+            return YESIL;
+        }
+        if (r == IsikRengi.SARI) {
+            return SARI;
+        }
         return KIRMIZI;
     }
 
@@ -394,149 +333,104 @@ public class HaritaCizici {
 
     private void otoparkCiz(GraphicsContext g, Otopark o, double sure) {
         Serit s = o.getSerit();
-        Nokta[] k = otoparkKoseleri(o);
+        double ic = Otopark.YOLA_UZAKLIK;                       // otoparkın yola bakan kenarı
+        double dis = Otopark.YOLA_UZAKLIK + Otopark.DERINLIK;   // otoparkın arka kenarı
         Color durumRengi = dolulukRengi(o);
 
-        // girişten otoparka giden kısa bağlantı yolu
-        Nokta g1 = s.kenarNoktasi(o.getKonum() - 7, Serit.YOL_ORTASINA_UZAKLIK);
-        Nokta g2 = s.kenarNoktasi(o.getKonum() + 7, Otopark.YOLA_UZAKLIK + 1);
+        // şeritten otoparka giden, bir şerit genişliğinde kısa bağlantı yolu
+        Nokta b1 = s.kenarNoktasi(o.getKonum() - Serit.GENISLIK / 2, Serit.GENISLIK / 2);
+        Nokta b2 = s.kenarNoktasi(o.getKonum() + Serit.GENISLIK / 2, ic + CIZGI_KENAR_PAYI);
         g.setFill(ASFALT);
-        g.fillRect(Math.min(g1.getX(), g2.getX()), Math.min(g1.getY(), g2.getY()),
-                Math.abs(g1.getX() - g2.getX()), Math.abs(g1.getY() - g2.getY()));
+        g.fillRect(Math.min(b1.getX(), b2.getX()), Math.min(b1.getY(), b2.getY()),
+                Math.abs(b1.getX() - b2.getX()), Math.abs(b1.getY() - b2.getY()));
 
-        double[] xs = {k[0].getX(), k[1].getX(), k[2].getX(), k[3].getX()};
-        double[] ys = {k[0].getY(), k[1].getY(), k[2].getY(), k[3].getY()};
-        g.setFill(Color.web("#1d232c"));
-        g.fillPolygon(xs, ys, 4);
-        g.setStroke(durumRengi);
-        g.setLineWidth(1.5);
-        g.setLineDashes();
-        g.strokePolygon(xs, ys, 4);
+        double bas = o.alanBaslangici();
+        double son = bas + o.getKapasite() * Otopark.YER_GENISLIGI;
+        dortgen(g, s, bas, son, ic, dis, OTOPARK_ZEMINI, durumRengi, OTOPARK_KENAR_KALINLIGI);
 
-        // park yeri çizgileri
+        // park yerlerini ayıran çizgiler
         for (int i = 1; i < o.getKapasite(); i++) {
-            double d = o.alanBaslangici() + i * Otopark.YER_GENISLIGI;
-            cizgi(g, s.kenarNoktasi(d, Otopark.YOLA_UZAKLIK + 5), s.kenarNoktasi(d, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK - 2),
-                    1, Color.web("#ffffff", 0.22));
+            double d = bas + i * Otopark.YER_GENISLIGI;
+            cizgi(g, s.kenarNoktasi(d, ic + YER_CIZGISI_IC_PAYI), s.kenarNoktasi(d, dis - YER_CIZGISI_DIS_PAYI),
+                    YER_CIZGISI_KALINLIGI, PARK_CIZGISI);
         }
         // rezerve yerler: sahibinin renginde kesikli çerçeve
+        g.setLineDashes(REZERVE_YAN_PAYI, REZERVE_YAN_PAYI);
         for (int i = 0; i < o.getKapasite(); i++) {
             if (o.rezerveMi(i)) {
-                double d = o.alanBaslangici() + i * Otopark.YER_GENISLIGI;
-                Nokta[] y = {
-                    s.kenarNoktasi(d + 3, Otopark.YOLA_UZAKLIK + 5), s.kenarNoktasi(d + Otopark.YER_GENISLIGI - 3, Otopark.YOLA_UZAKLIK + 5),
-                    s.kenarNoktasi(d + Otopark.YER_GENISLIGI - 3, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK - 4), s.kenarNoktasi(d + 3, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK - 4)};
-                g.setStroke(Color.web(o.getYer(i).getRenk()));
-                g.setLineWidth(1.4);
-                g.setLineDashes(3, 3);
-                g.strokePolygon(new double[] {y[0].getX(), y[1].getX(), y[2].getX(), y[3].getX()},
-                        new double[] {y[0].getY(), y[1].getY(), y[2].getY(), y[3].getY()}, 4);
-                g.setLineDashes();
+                double d = bas + i * Otopark.YER_GENISLIGI;
+                dortgen(g, s, d + REZERVE_YAN_PAYI, d + Otopark.YER_GENISLIGI - REZERVE_YAN_PAYI,
+                        ic + YER_CIZGISI_IC_PAYI, dis - REZERVE_DIS_PAYI, null, Color.web(o.getYer(i).getRenk()), OTOPARK_KENAR_KALINLIGI);
             }
         }
+        g.setLineDashes();
 
-        // etiket: ad ve doluluk/ücret; yatay otoparkta dış kenarın ötesinde, dikeyde otoparkın başında
-        Nokta e = s.yatayMi()
-                ? s.kenarNoktasi(o.getKonum(), Otopark.YOLA_UZAKLIK + Otopark.DERINLIK + 15)
-                : s.kenarNoktasi(o.alanBaslangici() - 14, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2);
+        Nokta yaziYeri = s.yatayMi()
+                ? s.kenarNoktasi(o.getKonum(), dis + YAZI_UZAKLIGI)
+                : s.kenarNoktasi(bas - YAZI_UZAKLIGI, (ic + dis) / 2);
         String yazi = o.getAd() + "   " + o.doluYerSayisi() + "/" + o.getKapasite() + "  ·  " + (int) o.guncelUcret() + " ₺";
-        etiket(g, yazi, e.getX(), e.getY(), durumRengi, Color.web("#0d1116", 0.85));
+        etiket(g, yazi, yaziYeri, durumRengi, ETIKET_ZEMINI);
 
-        Nokta orta = s.kenarNoktasi(o.getKonum(), Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2);
         if (o.isKapali()) {
-            g.setFill(Color.web("#000000", 0.55));
-            g.fillPolygon(xs, ys, 4);
-            etiket(g, "KAPALI", orta.getX(), orta.getY(), KIRMIZI, Color.web("#1a0b0c", 0.9));
+            dortgen(g, s, bas, son, ic, dis, KARARTMA, null, 0);
+            etiket(g, "KAPALI", s.kenarNoktasi(o.getKonum(), (ic + dis) / 2), KIRMIZI, KAPALI_ZEMIN);
         }
         double gecen = sure - o.getSonGeriCevirme();
-        if (gecen < 2.5) {
-            Nokta d = s.kenarNoktasi(o.getKonum(), -20 - gecen * 6);
-            g.setGlobalAlpha(1 - gecen / 2.5);
-            etiket(g, o.isKapali() ? "KAPALI!" : "DOLU!", d.getX(), d.getY(), Color.web("#ffffff"), KIRMIZI);
+        if (gecen < UYARI_SURESI) {
+            Nokta d = s.kenarNoktasi(o.getKonum(), -UYARI_UZAKLIGI - gecen * UYARI_KAYMA_HIZI);
+            g.setGlobalAlpha(1 - gecen / UYARI_SURESI);
+            etiket(g, o.isKapali() ? "KAPALI!" : "DOLU!", d, Color.WHITE, KIRMIZI);
             g.setGlobalAlpha(1);
         }
     }
 
+    /**
+     * Şeridin yanındaki dörtgeni çizer: şerit boyunca [bas, son], şeridin sağına doğru [ic, dis] aralığında.
+     * Dolgu ya da kenar rengi null ise o kısım çizilmez.
+     */
+    private static void dortgen(GraphicsContext g, Serit s, double bas, double son, double ic, double dis,
+                                Color dolgu, Color kenar, double kenarKalinligi) {
+        Nokta[] k = {s.kenarNoktasi(bas, ic), s.kenarNoktasi(son, ic), s.kenarNoktasi(son, dis), s.kenarNoktasi(bas, dis)};
+        double[] xs = {k[0].getX(), k[1].getX(), k[2].getX(), k[3].getX()};
+        double[] ys = {k[0].getY(), k[1].getY(), k[2].getY(), k[3].getY()};
+        if (dolgu != null) {
+            g.setFill(dolgu);
+            g.fillPolygon(xs, ys, 4);
+        }
+        if (kenar != null) {
+            g.setStroke(kenar);
+            g.setLineWidth(kenarKalinligi);
+            g.strokePolygon(xs, ys, 4);
+        }
+    }
+
+    /** Otoparkın kapladığı alanı içine alan kutu, her yandan pay kadar genişletilmiş (süsler binaları buradan uzak tutar). */
+    static Rectangle2D otoparkKutusu(Otopark o, double pay) {
+        Serit s = o.getSerit();
+        double bas = o.alanBaslangici();
+        double son = bas + o.getKapasite() * Otopark.YER_GENISLIGI;
+        Nokta a = s.kenarNoktasi(bas, Otopark.YOLA_UZAKLIK);
+        Nokta b = s.kenarNoktasi(son, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK);
+        double minX = Math.min(a.getX(), b.getX());
+        double minY = Math.min(a.getY(), b.getY());
+        return new Rectangle2D(minX - pay, minY - pay,
+                Math.abs(a.getX() - b.getX()) + 2 * pay, Math.abs(a.getY() - b.getY()) + 2 * pay);
+    }
+
     private static Color dolulukRengi(Otopark o) {
-        if (o.isKapali()) return SOLUK_YAZI;
-        double d = o.doluluk();
-        if (d >= 1) return KIRMIZI;
-        if (d >= 0.7) return SARI;
+        if (o.isKapali()) {
+            return SOLUK_YAZI;
+        }
+        if (o.doluluk() >= 1) {
+            return KIRMIZI;
+        }
+        if (o.doluluk() >= DOLULUK_UYARI_ORANI) {
+            return SARI;
+        }
         return YESIL;
     }
 
-    // ---------------- Araçlar ----------------
-
-    private void aracCiz(GraphicsContext g, Arac a, double zaman) {
-        Nokta m = a.getMerkez();
-        double l = a.getUzunluk();
-        double w = a.oncelikliMi() ? 10 : 9;
-        boolean yolda = a.getDurum() == AracDurumu.YOLDA;
-        Color renk = Color.web(a.getRenk());
-
-        g.save();
-        g.translate(m.getX(), m.getY());
-        g.rotate(Math.toDegrees(a.getAci()));
-
-        if (yolda) {
-            // farların yola düşen ışığı
-            g.setFill(Color.web("#ffe6aa", 0.07));
-            g.fillPolygon(new double[] {l / 2, l / 2 + 30, l / 2 + 30, l / 2},
-                    new double[] {-w / 2 + 1, -w / 2 - 7, w / 2 + 7, w / 2 - 1}, 4);
-        }
-        if (a.oncelikliMi()) {
-            boolean kirmizi = (zaman % 0.5) < 0.25;
-            Color cakar = kirmizi ? Color.web("#ff3b3b") : Color.web("#3b7bff");
-            g.setFill(new RadialGradient(0, 0, 0, 0, 26, false, CycleMethod.NO_CYCLE,
-                    new Stop(0, cakar.deriveColor(0, 1, 1, 0.45)), new Stop(1, cakar.deriveColor(0, 1, 1, 0))));
-            g.fillOval(-26, -26, 52, 52);
-        }
-        // gölge ve gövde
-        g.setFill(Color.web("#000000", 0.4));
-        g.fillRoundRect(-l / 2 + 1.5, -w / 2 + 1.5, l, w, 4, 4);
-        g.setFill(renk);
-        g.fillRoundRect(-l / 2, -w / 2, l, w, 4, 4);
-        // tavan, ön ve arka cam
-        g.setFill(renk.brighter().deriveColor(0, 0.9, 1, 0.55));
-        g.fillRoundRect(-l / 2 + 4.6, -w / 2 + 1.5, l - 11.6, w - 3, 2, 2);
-        g.setFill(Color.web("#121821", 0.9));
-        g.fillRoundRect(l / 2 - 7, -w / 2 + 1.2, 3.2, w - 2.4, 1.5, 1.5);
-        g.fillRoundRect(-l / 2 + 2.2, -w / 2 + 1.5, 2.2, w - 3, 1, 1);
-        // farlar
-        g.setFill(Color.web("#fff3c4"));
-        g.fillOval(l / 2 - 1.9, -w / 2 + 0.6, 1.8, 1.8);
-        g.fillOval(l / 2 - 1.9, w / 2 - 2.4, 1.8, 1.8);
-        // fren lambaları
-        if (yolda && a.isFrenliyor()) {
-            g.setFill(Color.web("#ff3b30", 0.35));
-            g.fillOval(-l / 2 - 4, -w / 2 - 2, 7, 6);
-            g.fillOval(-l / 2 - 4, w / 2 - 4, 7, 6);
-            g.setFill(Color.web("#ff3b30"));
-            g.fillRect(-l / 2 - 0.4, -w / 2 + 0.6, 1.4, 2.2);
-            g.fillRect(-l / 2 - 0.4, w / 2 - 2.8, 1.4, 2.2);
-        }
-        // sinyal (yanıp söner); yerel koordinatta +y aracın sağıdır
-        int sinyal = a.sinyal();
-        if (sinyal != 0 && (zaman % 0.7) < 0.35) {
-            double y = sinyal > 0 ? w / 2 - 1 : -w / 2 + 1;
-            g.setFill(Color.web("#ffae1a", 0.45));
-            g.fillOval(l / 2 - 5, y - 3.5, 7, 7);
-            g.fillOval(-l / 2 - 2, y - 3.5, 7, 7);
-            g.setFill(Color.web("#ffae1a"));
-            g.fillOval(l / 2 - 2.6, y - 1.1, 2.2, 2.2);
-            g.fillOval(-l / 2 + 0.4, y - 1.1, 2.2, 2.2);
-        }
-        if (a.oncelikliMi()) {
-            g.setFill(KIRMIZI);
-            g.fillRect(-l / 2 + 1.5, -1, l - 3, 2);
-            boolean kirmizi = (zaman % 0.5) < 0.25;
-            g.setFill(kirmizi ? Color.web("#ff3b3b") : Color.web("#1f5bff"));
-            g.fillRect(-1, -w / 2 + 1, 3, w / 2 - 1);
-            g.setFill(kirmizi ? Color.web("#1f5bff") : Color.web("#ff3b3b"));
-            g.fillRect(-1, 0, 3, w / 2 - 1);
-        }
-        g.restore();
-    }
+    // ---------------- Seçili aracın rotası ----------------
 
     /** Seçili aracın hedefine kadar kalan rotası: kayan kesikli çizgi ve hedefte nabız gibi atan halka. */
     private void rotaCiz(GraphicsContext g, Harita harita, Arac a, double zaman) {
@@ -573,20 +467,20 @@ public class HaritaCizici {
             xs[i] = noktalar.get(i).getX();
             ys[i] = noktalar.get(i).getY();
         }
-        g.setStroke(AMBER.deriveColor(0, 1, 1, 0.9));
-        g.setLineWidth(2.4);
-        g.setLineDashes(7, 6);
-        g.setLineDashOffset(-zaman * 24);
+        g.setStroke(ROTA);
+        g.setLineWidth(ROTA_KALINLIGI);
+        g.setLineDashes(ROTA_KESIGI, ROTA_BOSLUGU);
+        g.setLineDashOffset(-zaman * ROTA_AKIS_HIZI);
         g.strokePolyline(xs, ys, xs.length);
         g.setLineDashes();
         g.setLineDashOffset(0);
 
-        double nabiz = 6 + 5 * ((zaman * 1.5) % 1);
-        g.setStroke(AMBER.deriveColor(0, 1, 1, 1 - ((zaman * 1.5) % 1)));
-        g.setLineWidth(2);
-        g.strokeOval(hedef.getX() - nabiz, hedef.getY() - nabiz, nabiz * 2, nabiz * 2);
+        double nabiz = (zaman * NABIZ_HIZI) % 1;      // 0'dan 1'e büyür, sonra başa döner
+        g.setStroke(AMBER.deriveColor(0, 1, 1, 1 - nabiz));
+        g.setLineWidth(NABIZ_KALINLIGI);
+        cember(g, hedef, NABIZ_EN_KUCUK + NABIZ_BUYUMESI * nabiz);
         g.setFill(AMBER);
-        g.fillOval(hedef.getX() - 3, hedef.getY() - 3, 6, 6);
+        daire(g, hedef, HEDEF_NOKTASI_YARICAPI);
     }
 
     // ---------------- Yazılar ----------------
@@ -594,54 +488,90 @@ public class HaritaCizici {
     private void kapiEtiketleriCiz(GraphicsContext g, Harita harita) {
         for (SehirGirisi kapi : harita.getGirisler()) {
             Serit giden = kapi.getCikanSeritler().get(0);
-            Nokta p = giden.kenarNoktasi(46, -38);
-            etiket(g, kapi.getAd().toUpperCase(TURKCE) + " GİRİŞİ", p.getX(), p.getY(), AMBER, Color.web("#0d1116", 0.85));
+            Nokta p = giden.kenarNoktasi(KAPI_ETIKETI_ILERISI, -KAPI_ETIKETI_SOLDA);
+            etiket(g, kapi.getAd().toUpperCase(TURKCE) + " GİRİŞİ", p, AMBER, ETIKET_ZEMINI);
         }
-    }
-
-    /** Ortası (x, y) olan, arka planlı küçük yazı kutusu. */
-    private void etiket(GraphicsContext g, String yazi, double x, double y, Color yaziRengi, Color zemin) {
-        g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
-        double gen = yazi.length() * 5.6 + 12;
-        g.setFill(zemin);
-        g.fillRoundRect(x - gen / 2, y - 8, gen, 16, 8, 8);
-        g.setFill(yaziRengi);
-        g.setTextAlign(TextAlignment.CENTER);
-        g.setTextBaseline(VPos.CENTER);
-        g.fillText(yazi, x, y + 0.5);
-        g.setTextBaseline(VPos.BASELINE);
     }
 
     /** Sol üstte iki modun durumu (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
     private void ustBilgiCiz(GraphicsContext g, Simulasyon sim) {
         String yazi = "IŞIKLAR: " + (sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ")
                 + "     OTOPARK: " + (sim.isAkilliOtopark() ? "AKILLI" : "KLASİK");
-        g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
-        double gen = yazi.length() * 6.6 + 20;
-        g.setFill(Color.web("#0d1116", 0.85));
-        g.fillRoundRect(12, 10, gen, 24, 12, 12);
-        g.setFill(AMBER);
-        g.setTextAlign(TextAlignment.LEFT);
-        g.setTextBaseline(VPos.CENTER);
-        g.fillText(yazi, 22, 22.5);
-        g.setTextBaseline(VPos.BASELINE);
+        bilgiKutusu(g, yazi, KOSE_BOSLUGU, UST_BILGI_YUKSEKLIGI, UST_BILGI_FONTU, AMBER);
     }
 
     private void ipucuCiz(GraphicsContext g, double h) {
         String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: kapat / aç   ·   Yola tıkla: kapat / aç";
-        g.setFont(Font.font("Segoe UI", 11));
-        g.setFill(Color.web("#0d1116", 0.8));
-        g.fillRoundRect(12, h - 32, yazi.length() * 5.5 + 20, 22, 11, 11);
-        g.setFill(SOLUK_YAZI);
+        bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
+    }
+
+    /** Ekranın sol kenarında, üstü y olan, yazıya göre genişleyen kutu. */
+    private void bilgiKutusu(GraphicsContext g, String yazi, double y, double yukseklik, Font font, Color yaziRengi) {
+        double gen = yaziGenisligi(yazi, font) + 2 * BILGI_YAN_PAYI;
+        g.setFill(ETIKET_ZEMINI);
+        g.fillRoundRect(KOSE_BOSLUGU, y, gen, yukseklik, yukseklik / 2, yukseklik / 2);
+        g.setFont(font);
+        g.setFill(yaziRengi);
         g.setTextAlign(TextAlignment.LEFT);
         g.setTextBaseline(VPos.CENTER);
-        g.fillText(yazi, 22, h - 21);
+        g.fillText(yazi, KOSE_BOSLUGU + BILGI_YAN_PAYI, y + yukseklik / 2);
         g.setTextBaseline(VPos.BASELINE);
     }
+
+    /** Ortası p olan, arka planlı, yazıya göre genişleyen küçük yazı kutusu. */
+    private void etiket(GraphicsContext g, String yazi, Nokta p, Color yaziRengi, Color zemin) {
+        double gen = yaziGenisligi(yazi, ETIKET_FONTU) + 2 * ETIKET_YAN_PAYI;
+        kutu(g, p.getX() - gen / 2, p.getY() - ETIKET_BOYU / 2, gen, ETIKET_BOYU, zemin, null);
+        ortaliYazi(g, yazi, p, ETIKET_FONTU, yaziRengi);
+    }
+
+    /** Köşeleri yuvarlak kutu; kenar rengi null ise yalnızca içi boyanır. */
+    private static void kutu(GraphicsContext g, double x, double y, double gen, double yuk, Color dolgu, Color kenar) {
+        g.setFill(dolgu);
+        g.fillRoundRect(x, y, gen, yuk, yuk / 2, yuk / 2);
+        if (kenar != null) {
+            g.setStroke(kenar);
+            g.setLineWidth(KUTU_KENAR_KALINLIGI);
+            g.strokeRoundRect(x, y, gen, yuk, yuk / 2, yuk / 2);
+        }
+    }
+
+    private static void ortaliYazi(GraphicsContext g, String yazi, Nokta p, Font font, Color renk) {
+        g.setFont(font);
+        g.setFill(renk);
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextBaseline(VPos.CENTER);
+        g.fillText(yazi, p.getX(), p.getY());
+        g.setTextBaseline(VPos.BASELINE);
+    }
+
+    /** Yazının verilen yazı tipiyle ekranda kaplayacağı genişlik. */
+    private static double yaziGenisligi(String yazi, Font font) {
+        Text olcu = new Text(yazi);
+        olcu.setFont(font);
+        return olcu.getLayoutBounds().getWidth();
+    }
+
+    // ---------------- Küçük çizim yardımcıları ----------------
 
     private static void cizgi(GraphicsContext g, Nokta a, Nokta b, double kalinlik, Color renk) {
         g.setStroke(renk);
         g.setLineWidth(kalinlik);
         g.strokeLine(a.getX(), a.getY(), b.getX(), b.getY());
+    }
+
+    private static void daire(GraphicsContext g, Nokta m, double r) {
+        g.fillOval(m.getX() - r, m.getY() - r, 2 * r, 2 * r);
+    }
+
+    private static void cember(GraphicsContext g, Nokta m, double r) {
+        g.strokeOval(m.getX() - r, m.getY() - r, 2 * r, 2 * r);
+    }
+
+    /** Ortadan dışa doğru sönen ışık halkası. */
+    private static void parilti(GraphicsContext g, Nokta m, double r, Color renk) {
+        g.setFill(new RadialGradient(0, 0, m.getX(), m.getY(), r, false, CycleMethod.NO_CYCLE,
+                new Stop(0, renk), new Stop(1, Color.TRANSPARENT)));
+        daire(g, m, r);
     }
 }

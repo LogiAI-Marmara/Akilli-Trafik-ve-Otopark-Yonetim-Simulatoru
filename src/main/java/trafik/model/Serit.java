@@ -10,8 +10,10 @@ import java.util.List;
 public class Serit {
     /** Araçlar arasında bırakılan boşluk. */
     public static final double GUVENLI_MESAFE = 6;
-    /** Şerit ortası, yol ortasından bu kadar sağdadır. */
-    public static final double YOL_ORTASINA_UZAKLIK = 7;
+    /** Bir şeridin genişliği. Yol iki şeritten oluşur. */
+    public static final double GENISLIK = 14;
+    /** Şerit ortası, yol ortasından bu kadar sağdadır (şeridin yarısı). */
+    public static final double YOL_ORTASINA_UZAKLIK = GENISLIK / 2;
 
     private final Yol yol;
     private final Dugum baslangic;
