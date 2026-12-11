@@ -2,14 +2,19 @@ package trafik.model;
 
 /** Ambulans: daha uzun ve hızlıdır, park etmez; kavşaklar ona öncelik (yeşil) verir. */
 public class Ambulans extends Arac {
+    /** Ambulansın boyu; otomobilden uzundur. */
+    public static final double UZUNLUK = 22;
+    /** Ambulansın en yüksek hızı (birim/sn); otomobillerin hepsinden hızlıdır. */
+    public static final double MAX_HIZ = 100;
+    private static final String RENK = "#f4f4f2";
 
     public Ambulans(int id) {
-        super(id, "#f4f4f2", 22);
+        super(id, RENK, UZUNLUK);
     }
 
     @Override
     public double getMaxHiz() {
-        return 100;
+        return MAX_HIZ;
     }
 
     @Override

@@ -7,8 +7,11 @@ import java.util.List;
  * Yeşili en çok aracın beklediği yöne verir; kimse beklemiyorsa yeşili boşuna değiştirmez.
  */
 public class AkilliKontrol implements IsikKontrolcusu {
+    /** Yeşil en az bu kadar saniye yanar, araç gelmese de. */
     public static final double EN_AZ_YESIL = 3;
+    /** Yeşil en fazla bu kadar saniye yanar, araç gelmeye devam etse de. */
     public static final double EN_FAZLA_YESIL = 15;
+    /** Durma çizgisine bu kadar yakın araç varsa yeşil uzatılır. */
     public static final double YAKLASMA_MESAFESI = 80;
 
     @Override

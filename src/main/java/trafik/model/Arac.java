@@ -18,6 +18,8 @@ public abstract class Arac {
     public static final double PARK_KAYMA_SURESI = 0.8;
     /** Otopark girişine bu kadar yaklaşan araç girişe varmış sayılır (adımlar tam girişte bitmeyebilir). */
     public static final double OTOPARK_VARIS_PAYI = 0.5;
+    /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
+    public static final double SINYAL_MESAFESI = 90;
 
     private final int id;
     private final String renk;
@@ -212,16 +214,16 @@ public abstract class Arac {
         return o != null && o.getSerit() == serit && konum <= o.getKonum() + OTOPARK_VARIS_PAYI;
     }
 
-    /** Sinyal: kavşağa ya da otopark girişine 90 birim kala dönüş yönü (+1 sağ, -1 sol, 0 yok). */
+    /** Sinyal: kavşağa ya da otopark girişine SINYAL_MESAFESI kala dönüş yönü (+1 sağ, -1 sol, 0 yok). */
     public int sinyal() {
         if (durum != AracDurumu.YOLDA) {
             return 0;
         }
-        if (otoparkOnunde(hedefOtopark) && konum > hedefOtopark.getKonum() - 90) {
+        if (otoparkOnunde(hedefOtopark) && konum > hedefOtopark.getKonum() - SINYAL_MESAFESI) {
             return 1;
         }
         Serit sonraki = getSonrakiSerit();
-        if (sonraki != null && konum > serit.getUzunluk() - 90) {
+        if (sonraki != null && konum > serit.getUzunluk() - SINYAL_MESAFESI) {
             return serit.donusYonu(sonraki);
         }
         return 0;

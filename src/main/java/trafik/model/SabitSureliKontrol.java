@@ -2,6 +2,7 @@ package trafik.model;
 
 /** Klasik ışık: her gelen şerit sırayla sabit süre yeşil yanar, trafiğe bakılmaz. */
 public class SabitSureliKontrol implements IsikKontrolcusu {
+    /** Her şeridin yeşil süresi (sn). */
     public static final double YESIL_SURESI = 6;
 
     @Override

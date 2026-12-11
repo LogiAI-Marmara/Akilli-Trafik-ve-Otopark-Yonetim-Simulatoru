@@ -14,6 +14,8 @@ public class Serit {
     public static final double GENISLIK = 14;
     /** Şerit ortası, yol ortasından bu kadar sağdadır (şeridin yarısı). */
     public static final double YOL_ORTASINA_UZAKLIK = GENISLIK / 2;
+    /** İki şeridin yön çarpımı bundan büyükse geçiş dönüş sayılır (yaklaşık 30 dereceden keskin). */
+    public static final double DONUS_ESIGI = 0.5;
 
     private final Yol yol;
     private final Dugum baslangic;
@@ -154,8 +156,8 @@ public class Serit {
     /** Sonraki şeride geçerken dönüş: +1 sağa, -1 sola, 0 düz. */
     public int donusYonu(Serit sonraki) {
         double carpim = yonX * sonraki.yonY - yonY * sonraki.yonX;
-        if (carpim > 0.5) return 1;
-        if (carpim < -0.5) return -1;
+        if (carpim > DONUS_ESIGI) return 1;
+        if (carpim < -DONUS_ESIGI) return -1;
         return 0;
     }
 

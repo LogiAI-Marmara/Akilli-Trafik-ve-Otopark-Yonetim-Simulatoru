@@ -7,10 +7,13 @@ import java.util.Map;
 
 /** Şehrin haritası: kavşaklar, kapılar, yollar ve otoparklar. En kısa rotayı da bulur. */
 public class Harita {
+    /** Örnek şehrin genişliği ve yüksekliği (birim); arayüz haritayı buna göre ölçekler. */
     public static final double GENISLIK = 1140;
     public static final double YUKSEKLIK = 740;
     /** Akıllı trafikte şeritteki her araç rotanın maliyetine bu kadar eklenir. */
     public static final double YOGUNLUK_CEZASI = 40;
+    /** Tıklanan nokta bir yolun ortasına bu kadar yakınsa o yol seçilir. */
+    public static final double YOL_SECME_UZAKLIGI = 16;
 
     private final List<Kavsak> kavsaklar = new ArrayList<>();
     private final List<SehirGirisi> girisler = new ArrayList<>();
@@ -176,10 +179,10 @@ public class Harita {
         return toplam;
     }
 
-    /** Tıklanan noktaya 16 birimden yakın yol; yoksa null. */
+    /** Tıklanan noktaya YOL_SECME_UZAKLIGI'ndan yakın yol; yoksa null. */
     public Yol yolBul(Nokta p) {
         for (Yol y : yollar) {
-            if (y.noktayaUzaklik(p) < 16) {
+            if (y.noktayaUzaklik(p) < YOL_SECME_UZAKLIGI) {
                 return y;
             }
         }

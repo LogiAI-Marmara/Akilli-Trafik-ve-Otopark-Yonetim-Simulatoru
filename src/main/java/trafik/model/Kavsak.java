@@ -5,8 +5,12 @@ package trafik.model;
  * böylece kavşağın içinde araçların yolları kesişmez.
  */
 public class Kavsak extends Dugum {
+    /** Kavşak alanının yarı genişliği: şeritler kavşak merkezinden bu kadar önce biter. */
     public static final double YARICAP = 22;
+    /** Yeşilden sonra sarının yandığı süre (sn). */
     public static final double SARI_SURESI = 1.5;
+    /** Sarıda fren yapmayan araç, durma mesafesi kalan yolun bu kadar katından uzunsa geçer. */
+    public static final double SARIDA_GECME_KATSAYISI = 2;
 
     private IsikKontrolcusu kontrolcu;
     private int yesilIndeks = 0;   // gelenSeritler listesinde yeşil olan şeridin sırası
@@ -89,9 +93,10 @@ public class Kavsak extends Dugum {
         }
         if (renk == IsikRengi.SARI) {
             // Fren yapan araç durmaya karar vermiştir, geçmez. Fren yapmayan araç ise yalnızca açıkça
-            // duramayacaksa (durma mesafesi kalan yolun iki katından fazla) geçer; sınırda kalan araç durur.
+            // duramayacaksa (durma mesafesi kalan yolun SARIDA_GECME_KATSAYISI katından fazla) geçer;
+            // sınırda kalan araç durur.
             double kalan = gelen.getUzunluk() - arac.getKonum();
-            if (arac.isFrenliyor() || arac.durmaMesafesi() <= 2 * kalan) {
+            if (arac.isFrenliyor() || arac.durmaMesafesi() <= SARIDA_GECME_KATSAYISI * kalan) {
                 return false;
             }
         }

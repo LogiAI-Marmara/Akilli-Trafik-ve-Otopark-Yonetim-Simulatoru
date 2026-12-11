@@ -14,6 +14,19 @@ public class Simulasyon {
     public static final double PARK_ISTEME_ORANI = 0.65;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
+    /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn). */
+    public static final double PARK_SURESI_EN_AZ = 25;
+    public static final double PARK_SURESI_EN_FAZLA = 55;
+    /** Kayıttan yüklenen park etmiş araçların kalan süresi bu aralıktan seçilir (sn). */
+    public static final double YUKLENEN_PARK_SURESI_EN_AZ = 5;
+    public static final double YUKLENEN_PARK_SURESI_EN_FAZLA = 45;
+    /** Otoparktan çıkan araç, girişin arkasında bu kadar boş yol yoksa şeride çıkmaz (arkadan gelen araç için). */
+    public static final double CIKIS_PAYI = 40;
+    /** Sıkışma sayılması için aracın durma çizgisine en fazla bu kadar uzak olması gerekir. */
+    public static final double DURMA_CIZGISI_PAYI = 1;
+    /** Tıklanan noktaya bu kadar yakın araç seçilir. */
+    public static final double ARAC_SECME_UZAKLIGI = 12;
+    /** Panelde gösterilen son olay sayısı. */
     private static final int OLAY_SAYISI = 12;
 
     private final Harita harita;
@@ -249,7 +262,7 @@ public class Simulasyon {
      */
     private void sikismayiCoz(Arac a) {
         Serit s = a.getSerit();
-        if (a.getDurusSuresi() < SIKISMA_SURESI || a.getKonum() < s.getUzunluk() - 1
+        if (a.getDurusSuresi() < SIKISMA_SURESI || a.getKonum() < s.getUzunluk() - DURMA_CIZGISI_PAYI
                 || !(s.getBitis() instanceof Kavsak kavsak) || kavsak.isikRengi(s) != IsikRengi.YESIL) {
             return;
         }
@@ -321,7 +334,7 @@ public class Simulasyon {
     private void otoparkIslemleri(Arac a, double dt) {
         if (a.getDurum() == AracDurumu.PARKA_GIRIYOR) {
             if (a.kaymayiIlerlet(dt)) {
-                a.parkEt(25 + rastgele.nextDouble() * 30);
+                a.parkEt(rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
             if (a.parkSuresiniAzalt(dt)) {
@@ -330,9 +343,9 @@ public class Simulasyon {
         } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
             Otopark o = a.getHedefOtopark();
             Serit s = o.getSerit();
-            // şeritte yer varsa ve otopark önü boşsa (arkadan gelen araç için 40 birim pay) şeride çık
+            // şeritte yer varsa ve otopark önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) şeride çık
             if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
-                    && s.bosMu(o.getKonum() - a.getUzunluk() - 40, o.getKonum())) {
+                    && s.bosMu(o.getKonum() - a.getUzunluk() - CIKIS_PAYI, o.getKonum())) {
                 o.cik(a);
                 a.setHedefOtopark(null);
                 a.seriteGir(s, o.getKonum());
@@ -383,10 +396,10 @@ public class Simulasyon {
         this.yogunluk = yogunluk;
     }
 
-    /** Tıklanan noktaya en yakın araç (12 birim içinde); yoksa null. */
+    /** Tıklanan noktaya en yakın araç (ARAC_SECME_UZAKLIGI içinde); yoksa null. */
     public Arac aracBul(Nokta p) {
         Arac enYakin = null;
-        double enKisa = 12;
+        double enKisa = ARAC_SECME_UZAKLIGI;
         for (Arac a : araclar) {
             double d = a.getMerkez().uzaklik(p);
             if (d < enKisa) {
@@ -417,7 +430,7 @@ public class Simulasyon {
             } catch (OtoparkDoluHatasi hata) {
                 break;      // döngü kapasiteyi aşmadığı için olmaz
             }
-            a.parkEt(5 + rastgele.nextDouble() * 40);
+            a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
             araclar.add(a);
         }
         o.setGelir(gelir);
@@ -425,6 +438,11 @@ public class Simulasyon {
     }
 
     // ---------------- Yardımcılar ----------------
+
+    /** enAz ile enFazla arasında rastgele bir süre. */
+    private double rastgeleSure(double enAz, double enFazla) {
+        return enAz + rastgele.nextDouble() * (enFazla - enAz);
+    }
 
     private SehirGirisi rastgeleKapi(SehirGirisi haric) {
         List<SehirGirisi> kapilar = harita.getGirisler();

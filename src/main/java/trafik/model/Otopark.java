@@ -6,6 +6,7 @@ package trafik.model;
  * Yerler dizisine yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark {
+    /** Bir park yerinin şerit boyunca genişliği. */
     public static final double YER_GENISLIGI = 20;
     /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
     public static final double YOLA_UZAKLIK = 11;
@@ -18,7 +19,7 @@ public class Otopark {
     private final Arac[] yerler;
     private boolean kapali = false;
     private double gelir = 0;
-    private double sonGeriCevirme = -100;
+    private double sonGeriCevirme = Double.NEGATIVE_INFINITY;   // henüz hiç araç geri çevirmedi
 
     public Otopark(String ad, Serit serit, double konum, int kapasite, double tabanUcret) {
         if (kapasite <= 0) {
