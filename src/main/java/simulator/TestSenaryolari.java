@@ -3,6 +3,7 @@ package simulator;
 import java.io.File;
 import java.util.ArrayList;
 
+import simulator.model.AdimRaporu;
 import simulator.model.AkilliKontrolcu;
 import simulator.model.Ambulans;
 import simulator.model.Arac;
@@ -19,6 +20,7 @@ import simulator.model.SimulasyonSonucu;
 import simulator.model.TrafikIsigi;
 import simulator.model.Yol;
 import simulator.model.YonlendirmeSistemi;
+import simulator.veri.KavsakKaydi;
 import simulator.veri.VeritabaniYoneticisi;
 
 public class TestSenaryolari {
@@ -38,6 +40,10 @@ public class TestSenaryolari {
         test12Ambulans();
         test13Yonlendirme();
         test14UcretCarpani();
+        test15KavsakEkleme();
+        test16GecersizKavsakOlasiligi();
+        test17CokluKavsakAkisi();
+        test18KavsaklarTablosu();
     }
 
     private static void sonucYaz(String ad, boolean gecti) {
@@ -315,5 +321,116 @@ public class TestSenaryolari {
             gecti = false;
         }
         sonucYaz("Test 14 - Ücret çarpanı", gecti);
+    }
+
+    // Test 15: kavsakEkle ile eklenen kavşak listenin sonuna girer; ilk kavşak yerinde kalır.
+    private static void test15KavsakEkleme() {
+        Simulasyon sim = new Simulasyon(new Ayarlar());
+        Kavsak ilk = sim.getKavsaklar().get(0);
+        Kavsak yeni = new Kavsak("Kavşak 2", new SabitKontrolcu(5), 2, 0.3);
+        sim.kavsakEkle(yeni);
+        boolean gecti = sim.getKavsaklar().size() == 2
+                && sim.getKavsaklar().get(0) == ilk
+                && sim.getKavsaklar().get(1) == yeni
+                && yeni.getGelmeOlasiligi() == 0.3;
+        sonucYaz("Test 15 - Kavşak ekleme", gecti);
+    }
+
+    // Test 16: Gelme olasılığı 1.5 olan kavşak oluşturmak IllegalArgumentException fırlatır.
+    private static void test16GecersizKavsakOlasiligi() {
+        boolean gecti = false;
+        try {
+            new Kavsak("Kavşak 2", new SabitKontrolcu(5), 2, 1.5);
+        } catch (IllegalArgumentException e) {
+            gecti = true;
+        }
+        sonucYaz("Test 16 - Geçersiz kavşak olasılığı", gecti);
+    }
+
+    // Test 17: Kavşak 1'e araç gelmez (olasılık 0), Kavşak 2'ye her yönden her adımda bir araç gelir (olasılık 1).
+    // 10 adımda: 20 araç gelir; KG 1-5. adımlarda 1'er, DB 6-10. adımlarda 2'şer geçer, toplam 15.
+    // Sonda Kavşak 2'de KG kuyruğu 5, DB kuyruğu 0'dır. Geçenler ortak otoparka girer, yer yettiği için geri çevrilen yoktur.
+    private static void test17CokluKavsakAkisi() {
+        Ayarlar ayarlar = new Ayarlar(42, 1, 20, 5, 2, 0.0, 5, 30, 100);
+        Simulasyon sim = new Simulasyon(ayarlar);
+        Kavsak ikinci = new Kavsak("Kavşak 2", new SabitKontrolcu(5), 2, 1.0);
+        sim.kavsakEkle(ikinci);
+        Kavsak ilk = sim.getKavsaklar().get(0);
+
+        int gecen = 0;
+        int ambulans = 0;
+        boolean ilkKavsakBos = true;
+        ArrayList<AdimRaporu> raporlar = sim.adim(10);
+        for (int i = 0; i < raporlar.size(); i++) {
+            ArrayList<Arac> gecenler = raporlar.get(i).getGecenler();
+            gecen += gecenler.size();
+            for (int j = 0; j < gecenler.size(); j++) {
+                if (!gecenler.get(j).otoparkaGirerMi()) {
+                    ambulans++;
+                }
+            }
+        }
+        if (ilk.getKuzeyGuney().kuyrukUzunlugu() != 0 || ilk.getDoguBati().kuyrukUzunlugu() != 0) {
+            ilkKavsakBos = false;
+        }
+
+        boolean ortakOtopark = true;
+        for (int i = 0; i < sim.getParkEdenler().size(); i++) {
+            if (!"Otopark 1".equals(sim.getParkEdenler().get(i).getOtoparkAdi())) {
+                ortakOtopark = false;
+            }
+        }
+
+        boolean gecti = ilkKavsakBos
+                && sim.sonucuAl().getGelenArac() == 20
+                && gecen == 15
+                && ikinci.getKuzeyGuney().kuyrukUzunlugu() == 5
+                && ikinci.getDoguBati().kuyrukUzunlugu() == 0
+                && sim.getToplamGeriCevrilen() == 0
+                && sim.getParkEdenler().size() + ambulans == 15
+                && ortakOtopark;
+        sonucYaz("Test 17 - Çoklu kavşakta araç akışı", gecti);
+    }
+
+    // Test 18: kavsaklar tablosuna yazılan düzen aynı sırayla geri okunur; yeniden yazınca eski düzen silinir.
+    private static void test18KavsaklarTablosu() {
+        File dosya = null;
+        VeritabaniYoneticisi vt = null;
+        boolean gecti = false;
+        try {
+            dosya = File.createTempFile("simulator-test", ".db");
+            vt = new VeritabaniYoneticisi(dosya.getAbsolutePath());
+
+            ArrayList<Kavsak> kavsaklar = new ArrayList<Kavsak>();
+            kavsaklar.add(new Kavsak("Kavşak 2", new SabitKontrolcu(5), 2, 0.3));
+            kavsaklar.add(new Kavsak("Kavşak 3", new SabitKontrolcu(5), 2, 0.6));
+            vt.kavsaklariKaydet(kavsaklar);
+
+            ArrayList<KavsakKaydi> okunan = vt.kavsaklariGetir();
+            boolean ilkOkuma = okunan.size() == 2
+                    && okunan.get(0).getAd().equals("Kavşak 2")
+                    && okunan.get(0).getGelmeOlasiligi() == 0.3
+                    && okunan.get(0).getSira() == 1
+                    && okunan.get(1).getAd().equals("Kavşak 3")
+                    && okunan.get(1).getGelmeOlasiligi() == 0.6
+                    && okunan.get(1).getSira() == 2;
+
+            kavsaklar.remove(1);
+            vt.kavsaklariKaydet(kavsaklar);
+            boolean ikinciOkuma = vt.kavsaklariGetir().size() == 1;
+
+            vt.kavsaklariKaydet(new ArrayList<Kavsak>());
+            gecti = ilkOkuma && ikinciOkuma && vt.kavsaklariGetir().isEmpty();
+        } catch (Exception e) {
+            gecti = false;
+        } finally {
+            if (vt != null) {
+                vt.kapat();
+            }
+            if (dosya != null) {
+                dosya.delete();
+            }
+        }
+        sonucYaz("Test 18 - Kavşaklar tablosu", gecti);
     }
 }
