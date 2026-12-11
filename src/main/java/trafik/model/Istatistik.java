@@ -42,6 +42,7 @@ public class Istatistik {
         gelir += ucret;
     }
 
+    /** Park etmek isteyen araç park edemeden şehirden çıktı. */
     void parkBulunamadi() { parkBulamayan++; }
 
     void yenidenYonlendirildi() { yenidenYonlendirme++; }

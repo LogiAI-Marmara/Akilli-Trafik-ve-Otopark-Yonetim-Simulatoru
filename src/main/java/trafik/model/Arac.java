@@ -33,6 +33,7 @@ public abstract class Arac {
 
     private SehirGirisi hedefGiris;
     private Otopark hedefOtopark;    // gidilen otopark; park ederken ve çıkarken içinde bulunduğu otopark
+    private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
@@ -118,6 +119,7 @@ public abstract class Arac {
     /** Otopark girişinde şeritten ayrılıp park yerine kaymaya başlar. */
     void parkaGir() {
         serit.aracCikar(this);
+        parkEtmekIstiyor = false;
         durum = AracDurumu.PARKA_GIRIYOR;
         kayma = 0;
         hiz = 0;
@@ -157,6 +159,7 @@ public abstract class Arac {
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
     void setHedefGiris(SehirGirisi g) { hedefGiris = g; }
     void setHedefOtopark(Otopark o) { hedefOtopark = o; }
+    void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
     void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }
 
     // ---- Çizim için konum ve açı ----
@@ -237,6 +240,7 @@ public abstract class Arac {
     public List<Serit> getRota() { return rota; }
     public SehirGirisi getHedefGiris() { return hedefGiris; }
     public Otopark getHedefOtopark() { return hedefOtopark; }
+    public boolean isParkEtmekIstiyor() { return parkEtmekIstiyor; }
     public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }
     public double getBeklemeSuresi() { return beklemeSuresi; }
     public double getDurusSuresi() { return durusSuresi; }

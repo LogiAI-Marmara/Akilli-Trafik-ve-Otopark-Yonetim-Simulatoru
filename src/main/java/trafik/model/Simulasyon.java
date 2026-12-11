@@ -83,11 +83,10 @@ public class Simulasyon {
             return;
         }
         if (rastgele.nextDouble() < PARK_ISTEME_ORANI) {
-            Otopark o = otoparkYonetimi.otoparkSec(a);
-            a.setHedefOtopark(o);
-            if (o == null) {
-                istatistik.parkBulunamadi();
-                olayEkle(a + " park etmek istedi ama uygun otopark yok");
+            a.setParkEtmekIstiyor(true);
+            a.setHedefOtopark(otoparkYonetimi.otoparkSec(a));
+            if (a.getHedefOtopark() == null) {
+                olayEkle(a + " park etmek istiyor, uygun otopark yok, yolda arayacak");
             }
         }
         if (a.getHedefOtopark() == null) {
@@ -145,10 +144,17 @@ public class Simulasyon {
         } else if (a.getKonum() >= s.getUzunluk() && s.getBitis().gecisIzniVar(s, a)) {
             // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı
             if (s.getBitis() instanceof SehirGirisi) {
+                if (a.isParkEtmekIstiyor()) {
+                    istatistik.parkBulunamadi();
+                    olayEkle(a + " park yeri bulamadan şehirden çıktı");
+                }
                 a.sehirdenAyril();
                 istatistik.aracCikti(a);
             } else {
                 a.kavsaktanGec();
+                if (a.isParkEtmekIstiyor() && a.getHedefOtopark() == null) {
+                    yoldaOtoparkAra(a);
+                }
                 yonSec(a);
             }
         }
@@ -287,18 +293,29 @@ public class Simulasyon {
         }
     }
 
-    /** Araç eski otoparktan vazgeçer, yönetimden yenisini ister; yoksa şehirden çıkmaya karar verir. */
+    /**
+     * Araç eski otoparktan vazgeçer, yönetimden yenisini ister.
+     * Yoksa bir çıkış kapısına doğru yola devam eder ve kavşaklarda aramayı sürdürür.
+     */
     private void baskaOtoparkaYonlendir(Arac a, Otopark eski) {
         eski.rezervasyonIptal(a);
         a.otoparkDenendi(eski);
         Otopark yeni = otoparkYonetimi.otoparkSec(a);
         a.setHedefOtopark(yeni);
         if (yeni == null) {
-            istatistik.parkBulunamadi();
             a.setHedefGiris(rastgeleKapi(null));
-            olayEkle(a + " park yeri bulamadı, şehirden çıkıyor");
+            olayEkle(a + " uygun otopark bulamadı, yolda aramaya devam ediyor");
         }
         yonSec(a);
+    }
+
+    /** Park etmek isteyip hedefi olmayan araç kavşaktan geçerken yönetime yeniden sorar. */
+    private void yoldaOtoparkAra(Arac a) {
+        Otopark o = otoparkYonetimi.otoparkSec(a);
+        if (o != null) {
+            a.setHedefOtopark(o);
+            olayEkle(a + " yolda " + o.getAd() + " otoparkında yer buldu");
+        }
     }
 
     private void otoparkIslemleri(Arac a, double dt) {

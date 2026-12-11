@@ -144,9 +144,26 @@ class SimulasyonTest {
         Otomobil a = new Otomobil(1, "#fff", 60);
         a.seriteGir(h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0);
         sim.getAraclar().add(a);
+        a.setParkEtmekIstiyor(true);
         a.setHedefOtopark(sim.getOtoparkYonetimi().otoparkSec(a));
+        if (a.getHedefOtopark() == null) {
+            a.setHedefGiris((SehirGirisi) dugum(h, "Doğu"));
+        }
         sim.yonSec(a);
         return a;
+    }
+
+    /** Otoparkı hiç gelmeyecek araçların rezervasyonlarıyla doldurur; ilk rezervasyon sahibini döndürür. */
+    private static Arac doldur(Otopark o) {
+        Arac ilk = null;
+        for (int i = 0; o.bosYerSayisi() > 0; i++) {
+            Arac sahte = new Otomobil(1000 + i, "#000", 60);
+            o.rezerveEt(sahte);
+            if (ilk == null) {
+                ilk = sahte;
+            }
+        }
+        return ilk;
     }
 
     private static void parkEdeneKadarCalistir(Simulasyon sim, Arac a, double enFazla) {
@@ -204,6 +221,68 @@ class SimulasyonTest {
         assertNotNull(a.getHedefOtopark());
         assertNotSame(carsi, a.getHedefOtopark());
         assertTrue(a.getHedefOtopark().yerIndeksi(a) >= 0);
+    }
+
+    @Test
+    void akilliOtopark_yerYoksaParkIstegiKalir_kavsakta_yenidenSorar() {
+        Simulasyon sim = sehirKur(true);
+        Arac carsidakiSahte = null;
+        for (Otopark o : sim.getHarita().getOtoparklar()) {
+            Arac sahte = doldur(o);
+            if (o.getAd().equals("Çarşı")) {
+                carsidakiSahte = sahte;
+            }
+        }
+        Arac a = batidanParkEtmekIsteyenArac(sim);
+        assertNull(a.getHedefOtopark(), "bütün otoparklar dolu");
+        assertTrue(a.isParkEtmekIstiyor(), "park isteği kalır");
+        assertEquals(0, sim.getIstatistik().getParkBulamayan(), "araç hâlâ şehirde, bulamadı sayılmaz");
+
+        Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
+        carsi.rezervasyonIptal(carsidakiSahte);   // araç yoldayken bir yer boşalır
+        Serit ilkSerit = a.getSerit();
+        for (double t = 0; t < 60 && a.getSerit() == ilkSerit; t += DT) {
+            assertNull(a.getHedefOtopark(), "kavşağa gelene kadar yeniden sormaz");
+            sim.adim(DT);
+        }
+        assertSame(carsi, a.getHedefOtopark(), "ilk kavşakta yeniden sorar ve boşalan yeri bulur");
+        assertTrue(carsi.yerIndeksi(a) >= 0, "yer ona ayrılır");
+
+        parkEdeneKadarCalistir(sim, a, 120);
+        assertNotEquals(AracDurumu.YOLDA, a.getDurum());
+        assertFalse(a.isParkEtmekIstiyor(), "park edince istek biter");
+    }
+
+    @Test
+    void akilliOtopark_hedefiOlanArac_dahaYakinYerBosalsaDaHedefDegistirmez() {
+        Simulasyon sim = sehirKur(true);
+        Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
+        Arac sahte = doldur(carsi);
+        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Otopark secilen = a.getHedefOtopark();
+        assertNotSame(carsi, secilen);
+
+        carsi.rezervasyonIptal(sahte);            // en yakın otoparkta yer açıldı
+        for (double t = 0; t < 120 && a.getDurum() == AracDurumu.YOLDA; t += DT) {
+            sim.adim(DT);
+            assertSame(secilen, a.getHedefOtopark(), "hedefi varken kavşaklarda hedef değiştirmez");
+        }
+        assertNotEquals(AracDurumu.YOLDA, a.getDurum());
+        assertTrue(secilen.yerIndeksi(a) >= 0, "seçtiği otoparka park eder");
+    }
+
+    @Test
+    void parkEtmekIsteyenArac_yerBulamadanCikinca_bulamayanSayilir() {
+        Simulasyon sim = sehirKur(true);
+        for (Otopark o : sim.getHarita().getOtoparklar()) {
+            doldur(o);
+        }
+        Arac a = batidanParkEtmekIsteyenArac(sim);
+        for (double t = 0; t < 300 && a.getDurum() != AracDurumu.AYRILDI; t += DT) {
+            sim.adim(DT);
+        }
+        assertEquals(AracDurumu.AYRILDI, a.getDurum());
+        assertEquals(1, sim.getIstatistik().getParkBulamayan(), "şehirden çıkarken bir kez sayılır");
     }
 
     @Test
