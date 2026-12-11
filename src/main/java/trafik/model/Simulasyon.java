@@ -140,7 +140,7 @@ public class Simulasyon {
         a.ilerle(dt, boslukHesapla(a));
 
         Otopark o = a.getHedefOtopark();
-        if (o != null && o.getSerit() == s && a.getKonum() >= o.getKonum() - 0.5) {
+        if (a.otoparkOnunde(o) && a.getKonum() >= o.getKonum() - Arac.OTOPARK_VARIS_PAYI) {
             parkEtmeyiDene(a, o);
         } else if (a.getKonum() >= s.getUzunluk() && s.getBitis().gecisIzniVar(s, a)) {
             // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı
@@ -174,7 +174,7 @@ public class Simulasyon {
         }
 
         Otopark o = a.getHedefOtopark();
-        if (o != null && o.getSerit() == s && a.getKonum() <= o.getKonum()) {
+        if (a.otoparkOnunde(o)) {
             bosluk = Math.min(bosluk, o.getKonum() - a.getKonum());
         }
 
@@ -185,42 +185,36 @@ public class Simulasyon {
     }
 
     /**
-     * Araç şeridin sonunda hangi şeride geçeceğini seçer: hedefine giden en kısa rotanın ilk şeridi.
-     * Araç bir şeride girince ve yollar değişince çağrılır.
+     * Aracın rotasını hesaplar: hedefine (otoparka ya da kapıya) giden en kısa şerit dizisi.
+     * Araç kavşakta rotanın ilk şeridine geçer. Araç bir şeride girince ve yollar değişince çağrılır.
      */
     void yonSec(Arac a) {
         Serit s = a.getSerit();
-        a.setSonrakiSerit(null);
+        a.setRota(List.of());
         if (s.getBitis() instanceof SehirGirisi) {
             return;                                   // şeridin sonunda şehirden çıkacak
         }
         Otopark o = a.getHedefOtopark();
-        if (o != null && o.getSerit() == s && a.getKonum() <= o.getKonum()) {
+        if (a.otoparkOnunde(o)) {
             return;                                   // otopark bu şeritte, önünde
         }
-        if (o != null) {
-            List<Serit> rota = harita.rotaBul(s, o);
-            if (rota == null) {
-                baskaOtoparkaYonlendir(a, o);         // otoparka yol kalmadı (yol kapalı)
-            } else {
-                a.setSonrakiSerit(rota.get(0));
-            }
-            return;
-        }
-        List<Serit> rota = harita.rotaBul(s, a.getHedefGiris());
-        if (rota == null) {
-            // hedef kapıya yol kalmadı: yolu olan başka bir kapı seç
-            for (SehirGirisi g : harita.getGirisler()) {
-                rota = harita.rotaBul(s, g);
-                if (rota != null) {
-                    a.setHedefGiris(g);
-                    break;
-                }
-            }
-        }
+        List<Serit> rota = hedefeRota(a, s);
         if (rota != null) {
-            a.setSonrakiSerit(rota.get(0));
+            a.setRota(rota);
             return;
+        }
+        if (o != null) {
+            baskaOtoparkaYonlendir(a, o);             // otoparka yol kalmadı (yol kapalı)
+            return;
+        }
+        // hedef kapıya yol kalmadı: yolu olan başka bir kapı seç
+        for (SehirGirisi g : harita.getGirisler()) {
+            rota = harita.rotaBul(s, g);
+            if (rota != null) {
+                a.setHedefGiris(g);
+                a.setRota(rota);
+                return;
+            }
         }
         // hiçbir kapıya yol yok: açık herhangi bir yöne dön
         List<Serit> acik = new ArrayList<>();
@@ -230,14 +224,22 @@ public class Simulasyon {
             }
         }
         if (!acik.isEmpty()) {
-            a.setSonrakiSerit(acik.get(rastgele.nextInt(acik.size())));
+            a.setRota(List.of(acik.get(rastgele.nextInt(acik.size()))));
         }
+    }
+
+    /** Başlangıç şeridinin sonundan aracın hedefine (otoparkına, yoksa kapısına) en kısa rota; yol yoksa null. */
+    private List<Serit> hedefeRota(Arac a, Serit baslangic) {
+        if (a.getHedefOtopark() != null) {
+            return harita.rotaBul(baslangic, a.getHedefOtopark());
+        }
+        return harita.rotaBul(baslangic, a.getHedefGiris());
     }
 
     /**
      * Sıkışma çözümü: durma çizgisinde yeşil ışıkta SIKISMA_SURESI'nden uzun bekleyen araç, gideceği şerit
      * doluysa yer olan başka bir şeride döner (gerekirse U dönüşü). Yoksa bir bloğu çevreleyen dolu şeritler
-     * birbirini sonsuza kadar bekleyebilir. Yeni şeritte araç rotasını yeniden hesaplar.
+     * birbirini sonsuza kadar bekleyebilir. Rota, dönülen şeritten hedefe devam eder.
      */
     private void sikismayiCoz(Arac a) {
         Serit s = a.getSerit();
@@ -259,7 +261,13 @@ public class Simulasyon {
             }
         }
         if (secilen != null) {
-            a.setSonrakiSerit(secilen);
+            List<Serit> yeniRota = new ArrayList<>();
+            yeniRota.add(secilen);
+            List<Serit> devam = hedefeRota(a, secilen);
+            if (devam != null) {
+                yeniRota.addAll(devam);
+            }
+            a.setRota(yeniRota);
             olayEkle(a + " sıkıştı, " + secilen + " yönüne döndü");
         }
     }

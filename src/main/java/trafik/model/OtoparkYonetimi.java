@@ -40,11 +40,10 @@ public class OtoparkYonetimi {
 
     /** Aracın otoparka yol boyunca uzaklığı; ulaşılamıyorsa -1. */
     private double mesafe(Arac a, Otopark o) {
-        Serit s = a.getSerit();
-        if (s == o.getSerit() && a.getKonum() <= o.getKonum()) {
-            return o.getKonum() - a.getKonum();      // otopark zaten önünde
+        if (a.otoparkOnunde(o)) {
+            return Math.max(0, o.getKonum() - a.getKonum());
         }
-        List<Serit> rota = harita.rotaBul(s, o);
+        List<Serit> rota = harita.rotaBul(a.getSerit(), o);
         if (rota == null) {
             return -1;
         }

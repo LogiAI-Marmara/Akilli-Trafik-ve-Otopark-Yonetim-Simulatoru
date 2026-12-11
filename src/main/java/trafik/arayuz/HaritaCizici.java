@@ -196,7 +196,7 @@ public class HaritaCizici {
             otoparkCiz(g, o, sim.getSure());
         }
         if (secili != null) {
-            rotaCiz(g, harita, secili, zaman);
+            rotaCiz(g, secili, zaman);
         }
         for (Arac a : sim.getAraclar()) {
             aracCizici.ciz(g, a, zaman);
@@ -432,33 +432,24 @@ public class HaritaCizici {
 
     // ---------------- Seçili aracın rotası ----------------
 
-    /** Seçili aracın hedefine kadar kalan rotası: kayan kesikli çizgi ve hedefte nabız gibi atan halka. */
-    private void rotaCiz(GraphicsContext g, Harita harita, Arac a, double zaman) {
+    /**
+     * Seçili aracın izleyeceği rota (araçta saklanan rota): kayan kesikli çizgi ve hedefte nabız gibi atan halka.
+     * Hedef, rotanın son şeridindeki otopark ya da son şeridin sonu (şehir kapısı).
+     */
+    private void rotaCiz(GraphicsContext g, Arac a, double zaman) {
         if (a.getDurum() != AracDurumu.YOLDA) {
             return;
         }
         List<Nokta> noktalar = new ArrayList<>();
         noktalar.add(a.getMerkez());
-        Serit s = a.getSerit();
-        Otopark o = a.getHedefOtopark();
-        Nokta hedef;
-        if (o != null && o.getSerit() == s && a.getKonum() <= o.getKonum()) {
-            hedef = o.girisNoktasi(0);
-        } else {
-            noktalar.add(s.getBitisNoktasi());
-            List<Serit> rota = (o != null) ? harita.rotaBul(s, o) : harita.rotaBul(s, a.getHedefGiris());
-            if (rota == null) {
-                return;
-            }
-            for (int i = 0; i < rota.size(); i++) {
-                Serit r = rota.get(i);
-                noktalar.add(r.getBaslangicNoktasi());
-                if (i < rota.size() - 1 || o == null) {
-                    noktalar.add(r.getBitisNoktasi());
-                }
-            }
-            hedef = (o != null) ? o.girisNoktasi(0) : a.getHedefGiris().getKonum();
+        Serit son = a.getSerit();
+        for (Serit r : a.getRota()) {
+            noktalar.add(son.getBitisNoktasi());
+            noktalar.add(r.getBaslangicNoktasi());
+            son = r;
         }
+        Otopark o = a.getHedefOtopark();
+        Nokta hedef = (o != null && o.getSerit() == son) ? o.girisNoktasi(0) : son.getBitisNoktasi();
         noktalar.add(hedef);
 
         double[] xs = new double[noktalar.size()];
