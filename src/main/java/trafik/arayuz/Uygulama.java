@@ -1,0 +1,184 @@
+package trafik.arayuz;
+
+import javafx.animation.AnimationTimer;
+import javafx.application.Application;
+import javafx.scene.Cursor;
+import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
+import javafx.stage.Stage;
+import trafik.kayit.KayitHatasi;
+import trafik.kayit.KayitYoneticisi;
+import trafik.model.Arac;
+import trafik.model.Harita;
+import trafik.model.Nokta;
+import trafik.model.Otopark;
+import trafik.model.Simulasyon;
+import trafik.model.Yol;
+
+/**
+ * JavaFX uygulaması: pencereyi kurar, animasyon döngüsünü çalıştırır ve fare tıklamalarını modele iletir.
+ * Solda harita (Canvas), sağda kontrol paneli.
+ */
+public class Uygulama extends Application {
+    /** Bir simülasyon adımı en fazla bu kadar saniye olur; hız artınca bir karede birkaç adım atılır. */
+    private static final double EN_BUYUK_ADIM = 1.0 / 30;
+
+    private Simulasyon simulasyon;
+    private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
+    private HaritaCizici cizici;
+    private KontrolPaneli panel;
+    private Arac secili;
+    private boolean calisiyor = true;
+    private double hizCarpani = 1;
+
+    private long oncekiKare = 0;
+    private double gercekZaman = 0;      // yanıp sönen ışıklar için (duraklatınca da akar)
+    private double panelSayaci = 0;
+
+    @Override
+    public void start(Stage pencere) {
+        simulasyon = new Simulasyon();
+
+        Canvas canvas = new Canvas();
+        Pane haritaAlani = new Pane(canvas);
+        haritaAlani.setMinSize(400, 300);
+        canvas.widthProperty().bind(haritaAlani.widthProperty());
+        canvas.heightProperty().bind(haritaAlani.heightProperty());
+        cizici = new HaritaCizici(canvas);
+        canvas.setOnMouseClicked(e -> tiklandi(cizici.ekrandanHaritaya(e.getX(), e.getY())));
+        canvas.setOnMouseMoved(e -> {
+            Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
+            Harita harita = simulasyon.getHarita();
+            boolean tiklanabilir = simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yolBul(p) != null;
+            canvas.setCursor(tiklanabilir ? Cursor.HAND : Cursor.DEFAULT);
+        });
+
+        panel = new KontrolPaneli(this);
+        ScrollPane kaydirma = new ScrollPane(panel);
+        kaydirma.setFitToWidth(true);
+        kaydirma.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        kaydirma.getStyleClass().add("panel-kaydirma");
+        kaydirma.setMinWidth(350);
+
+        BorderPane kok = new BorderPane();
+        kok.setCenter(haritaAlani);
+        kok.setRight(kaydirma);
+
+        Scene sahne = new Scene(kok, 1500, 860);
+        sahne.getStylesheets().add(getClass().getResource("stil.css").toExternalForm());
+        pencere.setTitle("Akıllı Trafik ve Otopark Yönetim Simülatörü");
+        pencere.setScene(sahne);
+        pencere.setMinWidth(1000);
+        pencere.setMinHeight(640);
+        pencere.show();
+
+        new AnimationTimer() {
+            @Override
+            public void handle(long simdi) {
+                kare(simdi);
+            }
+        }.start();
+    }
+
+    /** Her ekran karesinde: simülasyonu ilerlet, haritayı çiz, paneli arada bir güncelle. */
+    private void kare(long simdi) {
+        double dt = (oncekiKare == 0) ? 0 : Math.min(0.1, (simdi - oncekiKare) / 1e9);
+        oncekiKare = simdi;
+        gercekZaman += dt;
+        if (calisiyor) {
+            double kalan = dt * hizCarpani;
+            while (kalan > 1e-9) {
+                double adim = Math.min(kalan, EN_BUYUK_ADIM);
+                simulasyon.adim(adim);
+                kalan -= adim;
+            }
+        }
+        cizici.ciz(simulasyon, secili, gercekZaman);
+        panelSayaci += dt;
+        if (panelSayaci > 0.2) {
+            panelSayaci = 0;
+            panel.guncelle(secili);
+        }
+    }
+
+    private void tiklandi(Nokta p) {
+        Arac a = simulasyon.aracBul(p);
+        if (a != null) {
+            secili = a;
+            return;
+        }
+        Otopark o = simulasyon.getHarita().otoparkBul(p);
+        if (o != null) {
+            simulasyon.otoparkDurumDegistir(o);
+            return;
+        }
+        Yol y = simulasyon.getHarita().yolBul(p);
+        if (y != null) {
+            simulasyon.yolDurumDegistir(y);
+            return;
+        }
+        secili = null;
+    }
+
+    // ---------------- Panelden gelen komutlar ----------------
+
+    public void baslatDurdur() {
+        calisiyor = !calisiyor;
+        panel.setCalisiyor(calisiyor);
+    }
+
+    /** Aynı ayarlarla (modlar, yoğunluk) boş bir şehirle yeniden başlar. */
+    public void yenidenBaslat() {
+        Simulasyon yeni = new Simulasyon();
+        yeni.setAkilliTrafik(simulasyon.isAkilliTrafik());
+        yeni.setAkilliOtopark(simulasyon.isAkilliOtopark());
+        yeni.setYogunluk(simulasyon.getYogunluk());
+        simulasyonuDegistir(yeni);
+    }
+
+    public void ambulansGonder() {
+        if (!simulasyon.ambulansGonder()) {
+            uyar(Alert.AlertType.INFORMATION, "Ambulans gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
+        }
+    }
+
+    public void kaydet() {
+        try {
+            kayit.kaydet(simulasyon);
+            panel.setKayitDurumu("Kaydedildi: " + kayit.getSonKayitTarihi() + "\n" + kayit.getDosya());
+        } catch (KayitHatasi e) {
+            uyar(Alert.AlertType.ERROR, "Kaydedilemedi", e.getMessage());
+        }
+    }
+
+    public void yukle() {
+        try {
+            simulasyonuDegistir(kayit.yukle());
+            panel.setKayitDurumu("Yüklendi: " + kayit.getSonKayitTarihi() + " tarihli kayıt");
+        } catch (KayitHatasi e) {
+            // çalışan simülasyon olduğu gibi kalır
+            uyar(Alert.AlertType.ERROR, "Kayıt yüklenemedi", e.getMessage());
+        }
+    }
+
+    private void simulasyonuDegistir(Simulasyon yeni) {
+        simulasyon = yeni;
+        secili = null;
+        panel.simulasyonDegisti();
+        panel.guncelle(null);
+    }
+
+    private void uyar(Alert.AlertType tur, String baslik, String mesaj) {
+        Alert alert = new Alert(tur, mesaj);
+        alert.setHeaderText(baslik);
+        alert.setTitle("Akıllı Trafik Simülatörü");
+        alert.show();
+    }
+
+    public Simulasyon getSimulasyon() { return simulasyon; }
+    public void setHizCarpani(double hizCarpani) { this.hizCarpani = hizCarpani; }
+}
