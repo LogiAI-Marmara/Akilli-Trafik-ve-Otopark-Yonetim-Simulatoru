@@ -21,6 +21,10 @@
     -renk-otomobil: #3B6EA8;
     -renk-motosiklet: #2A9D8F;
     -renk-kamyon: #8C5A2B;
+    -renk-grafik-1: #2F6FB0;
+    -renk-grafik-2: #C77700;
+    -renk-grafik-3: #7A4FB5;
+    -renk-grafik-4: #1F8A8A;
     -fx-font-family: "Inter";
     -fx-font-size: 13px;
     -fx-background-color: -renk-zemin;
@@ -217,3 +221,48 @@
 .scroll-pane, .scroll-pane > .viewport {
     -fx-background-color: transparent;
 }
+
+/* Grafik (JavaFX LineChart'ın kendi sınıfları) */
+.chart-plot-background {
+    -fx-background-color: -renk-yuzey;
+}
+
+.chart-vertical-grid-lines, .chart-horizontal-grid-lines {
+    -fx-stroke: -renk-kenarlik;
+}
+
+.chart-alternative-row-fill, .chart-alternative-column-fill {
+    -fx-fill: transparent;
+    -fx-stroke: transparent;
+}
+
+.chart-vertical-zero-line, .chart-horizontal-zero-line, .axis-tick-mark, .axis-minor-tick-mark {
+    -fx-stroke: -renk-yazi-ikincil;
+}
+
+.chart-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+    -fx-text-fill: -renk-ana;
+}
+
+.axis {
+    -fx-tick-label-fill: -renk-yazi-ikincil;
+}
+
+.axis-label, .chart-legend-item {
+    -fx-text-fill: -renk-yazi-ikincil;
+}
+
+.chart-legend {
+    -fx-background-color: transparent;
+}
+
+.default-color0.chart-series-line { -fx-stroke: -renk-grafik-1; -fx-stroke-width: 2; }
+.default-color1.chart-series-line { -fx-stroke: -renk-grafik-2; -fx-stroke-width: 2; }
+.default-color2.chart-series-line { -fx-stroke: -renk-grafik-3; -fx-stroke-width: 2; }
+.default-color3.chart-series-line { -fx-stroke: -renk-grafik-4; -fx-stroke-width: 2; }
+.default-color0.chart-line-symbol { -fx-background-color: -renk-grafik-1, -renk-yuzey; }
+.default-color1.chart-line-symbol { -fx-background-color: -renk-grafik-2, -renk-yuzey; }
+.default-color2.chart-line-symbol { -fx-background-color: -renk-grafik-3, -renk-yuzey; }
+.default-color3.chart-line-symbol { -fx-background-color: -renk-grafik-4, -renk-yuzey; }

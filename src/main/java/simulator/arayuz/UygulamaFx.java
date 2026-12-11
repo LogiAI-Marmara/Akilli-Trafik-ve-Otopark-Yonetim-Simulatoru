@@ -62,6 +62,7 @@ public class UygulamaFx extends Application {
 
     private KavsakGorunumu kavsakGorunumu = new KavsakGorunumu();
     private OtoparkGorunumu otoparkGorunumu = new OtoparkGorunumu();
+    private GrafikGorunumu grafikGorunumu = new GrafikGorunumu();
     private GecmisGorunumu gecmisGorunumu;
 
     private Label sagBaslik = new Label();
@@ -155,10 +156,12 @@ public class UygulamaFx extends Application {
 
     private TabPane sekmeler() {
         Tab simulasyonSekmesi = new Tab("Simülasyon", simulasyonSekmesi());
+        Tab grafikSekmesi = new Tab("Grafikler", grafikGorunumu);
         Tab gecmisSekmesi = new Tab("Geçmiş", gecmisGorunumu);
         simulasyonSekmesi.setClosable(false);
+        grafikSekmesi.setClosable(false);
         gecmisSekmesi.setClosable(false);
-        return new TabPane(simulasyonSekmesi, gecmisSekmesi);
+        return new TabPane(simulasyonSekmesi, grafikSekmesi, gecmisSekmesi);
     }
 
     private BorderPane simulasyonSekmesi() {
@@ -488,6 +491,7 @@ public class UygulamaFx extends Application {
     private void ekraniYenile() {
         kavsakGorunumu.guncelle(sim.getKavsaklar().get(0));
         otoparkGorunumu.guncelle(sim.getOtoparklar());
+        grafikGorunumu.guncelle(sim);
         baslikYaz();
         istatistikYaz();
         butonlariGuncelle();
