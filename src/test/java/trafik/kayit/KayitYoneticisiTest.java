@@ -1,0 +1,91 @@
+package trafik.kayit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import trafik.model.Istatistik;
+import trafik.model.Otopark;
+import trafik.model.Simulasyon;
+
+/** Kaydet/Yükle: kaydedilen her şey geri gelir; bozuk ya da olmayan dosya KayitHatasi verir. */
+class KayitYoneticisiTest {
+
+    @TempDir
+    Path klasor;
+
+    @Test
+    void kaydedilenDurum_aynenGeriYuklenir() throws KayitHatasi {
+        Simulasyon sim = new Simulasyon();
+        sim.setSure(125.5);
+        sim.setYogunluk(45);
+        sim.setAkilliTrafik(false);
+        sim.setAkilliOtopark(false);
+        sim.istatistigiYukle(new Istatistik(10, 8, 5, 1, 2, 300, 40, 8));
+        sim.yolDurumDegistir(sim.getHarita().yolBul("K6-K7"));
+        Otopark merkez = sim.getHarita().otoparkBul("Merkez");
+        sim.otoparkDurumunuYukle(merkez, 3, 120, false);
+        Otopark park = sim.getHarita().otoparkBul("Park");
+        sim.otoparkDurumDegistir(park);
+
+        KayitYoneticisi kayit = new KayitYoneticisi(klasor.resolve("alt/kayit.txt"));
+        kayit.kaydet(sim);
+        Simulasyon yuklenen = kayit.yukle();
+
+        assertEquals(125.5, yuklenen.getSure());
+        assertEquals(45, yuklenen.getYogunluk());
+        assertFalse(yuklenen.isAkilliTrafik());
+        assertFalse(yuklenen.isAkilliOtopark());
+        Istatistik i = yuklenen.getIstatistik();
+        assertEquals(10, i.getGiren());
+        assertEquals(8, i.getCikan());
+        assertEquals(5, i.getParkEden());
+        assertEquals(1, i.getParkBulamayan());
+        assertEquals(2, i.getYenidenYonlendirme());
+        assertEquals(300, i.getGelir());
+        assertEquals(5.0, i.ortalamaBekleme());
+        assertTrue(yuklenen.getHarita().yolBul("K6-K7").isKapali());
+        assertFalse(yuklenen.getHarita().yolBul("K5-K6").isKapali());
+        Otopark merkez2 = yuklenen.getHarita().otoparkBul("Merkez");
+        assertEquals(3, merkez2.parkEtmisAracSayisi());
+        assertEquals(120, merkez2.getGelir());
+        assertEquals(3, yuklenen.getAraclar().size(), "park etmiş araçlar simülasyona eklenir");
+        assertTrue(yuklenen.getHarita().otoparkBul("Park").isKapali());
+        assertFalse(merkez2.isKapali());
+    }
+
+    @Test
+    void dosyaYoksa_KayitHatasi() {
+        KayitYoneticisi kayit = new KayitYoneticisi(klasor.resolve("yok.txt"));
+        assertFalse(kayit.kayitVarMi());
+        KayitHatasi hata = assertThrows(KayitHatasi.class, kayit::yukle);
+        assertTrue(hata.getMessage().contains("Henüz kayıt yok"));
+    }
+
+    @Test
+    void sayiOlmayanDeger_satirNumarasiylaHataVerir() throws Exception {
+        Path dosya = klasor.resolve("bozuk.txt");
+        Files.write(dosya, List.of("# yorum", "sure=abc"), StandardCharsets.UTF_8);
+        KayitHatasi hata = assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle());
+        assertTrue(hata.getMessage().startsWith("Satır 2"), hata.getMessage());
+    }
+
+    @Test
+    void bilinmeyenOtopark_veEksikDeger_hataVerir() throws Exception {
+        Path dosya = klasor.resolve("bozuk.txt");
+        Files.write(dosya, List.of("otopark=Yok;1;0.0;false"), StandardCharsets.UTF_8);
+        assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle());
+
+        Files.write(dosya, List.of("istatistik=1;2;3"), StandardCharsets.UTF_8);
+        assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle());
+
+        Files.write(dosya, List.of("otopark=Merkez;99;0.0;false"), StandardCharsets.UTF_8);
+        assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle(), "kapasiteden fazla dolu yer");
+    }
+}

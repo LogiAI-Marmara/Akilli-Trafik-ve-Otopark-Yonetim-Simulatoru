@@ -1,0 +1,446 @@
+package trafik.model;
+
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Bütün modeli bir arada tutar ve adim(dt) ile zamanı ilerletir.
+ * Kullanıcının komutları (yol/otopark kapatma, mod değiştirme, ambulans) da buradan uygulanır.
+ */
+public class Simulasyon {
+    /** Yeni araçların park etmek isteme olasılığı. */
+    public static final double PARK_ISTEME_ORANI = 0.65;
+    /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
+    public static final double SIKISMA_SURESI = 15;
+    private static final int OLAY_SAYISI = 12;
+
+    private final Harita harita;
+    private final OtoparkYonetimi otoparkYonetimi;
+    private Istatistik istatistik = new Istatistik();
+    private final List<Arac> araclar = new ArrayList<>();
+    private final Random rastgele;
+    private final IsikKontrolcusu sabitKontrol = new SabitSureliKontrol();
+    private final IsikKontrolcusu akilliKontrol = new AkilliKontrol();
+    private final LinkedList<String> olaylar = new LinkedList<>();   // en yenisi başta
+
+    private boolean akilliTrafik;
+    private double sure = 0;
+    private double yogunluk = 30;      // dakikada şehre giren araç
+    private double uretimSayaci = 0;
+    private int sonrakiId = 1;
+
+    /** Örnek şehirle, her seferinde farklı rastgelelikle başlar. */
+    public Simulasyon() {
+        this(Harita.ornekSehir(new AkilliKontrol()), System.nanoTime());
+    }
+
+    /** Verilen harita ve rastgelelik tohumuyla başlar (testlerde aynı sonucu almak için). */
+    public Simulasyon(Harita harita, long tohum) {
+        this.harita = harita;
+        this.rastgele = new Random(tohum);
+        this.otoparkYonetimi = new OtoparkYonetimi(harita);
+        setAkilliTrafik(true);
+    }
+
+    /** Simülasyonu dt saniye ilerletir. TASARIM.md bölüm 4. */
+    public void adim(double dt) {
+        sure += dt;
+
+        uretimSayaci += dt * yogunluk / 60;
+        while (uretimSayaci >= 1) {
+            uretimSayaci -= 1;
+            aracUret();
+        }
+
+        for (Kavsak k : harita.getKavsaklar()) {
+            k.guncelle(dt);
+        }
+
+        for (Arac a : new ArrayList<>(araclar)) {
+            if (a.getDurum() == AracDurumu.YOLDA) {
+                yoldaIlerlet(a, dt);
+            } else {
+                otoparkIslemleri(a, dt);
+            }
+        }
+
+        for (int i = araclar.size() - 1; i >= 0; i--) {
+            if (araclar.get(i).getDurum() == AracDurumu.AYRILDI) {
+                araclar.remove(i);
+            }
+        }
+    }
+
+    // ---------------- Araç üretimi ----------------
+
+    /** Rastgele bir kapıdan yeni otomobil çıkarır; kapının yolu kapalıysa ya da girişte yer yoksa bu sefer çıkarmaz. */
+    private void aracUret() {
+        SehirGirisi giris = harita.getGirisler().get(rastgele.nextInt(harita.getGirisler().size()));
+        Otomobil a = new Otomobil(sonrakiId, rastgele);
+        if (!sehreSok(a, giris)) {
+            return;
+        }
+        if (rastgele.nextDouble() < PARK_ISTEME_ORANI) {
+            Otopark o = otoparkYonetimi.otoparkSec(a);
+            a.setHedefOtopark(o);
+            if (o == null) {
+                istatistik.parkBulunamadi();
+                olayEkle(a + " park etmek istedi ama uygun otopark yok");
+            }
+        }
+        if (a.getHedefOtopark() == null) {
+            a.setHedefGiris(rastgeleKapi(giris));
+        }
+        yonSec(a);
+    }
+
+    /** Aracı kapının şeridine koyar. Başarılıysa true. */
+    private boolean sehreSok(Arac a, SehirGirisi giris) {
+        Serit s = giris.getCikanSeritler().get(0);
+        if (s.isKapali() || !s.bosMu(-a.getUzunluk(), 0)) {
+            return false;
+        }
+        sonrakiId++;
+        a.seriteGir(s, 0);
+        araclar.add(a);
+        istatistik.aracGirdi();
+        return true;
+    }
+
+    /** Ambulansı rastgele bir kapıdan, ona en uzak kapıya gönderir. Gönderebildiyse true. */
+    public boolean ambulansGonder() {
+        List<SehirGirisi> kapilar = harita.getGirisler();
+        int ilk = rastgele.nextInt(kapilar.size());
+        for (int i = 0; i < kapilar.size(); i++) {
+            SehirGirisi giris = kapilar.get((ilk + i) % kapilar.size());
+            Ambulans a = new Ambulans(sonrakiId);
+            if (sehreSok(a, giris)) {
+                SehirGirisi hedef = giris;
+                for (SehirGirisi g : kapilar) {
+                    if (g.getKonum().uzaklik(giris.getKonum()) > hedef.getKonum().uzaklik(giris.getKonum())) {
+                        hedef = g;
+                    }
+                }
+                a.setHedefGiris(hedef);
+                yonSec(a);
+                olayEkle("Ambulans yola çıktı: " + giris.getAd() + " → " + hedef.getAd());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------------- Yoldaki araç ----------------
+
+    private void yoldaIlerlet(Arac a, double dt) {
+        Serit s = a.getSerit();
+        sikismayiCoz(a);
+        a.ilerle(dt, boslukHesapla(a));
+
+        Otopark o = a.getHedefOtopark();
+        if (o != null && o.getSerit() == s && a.getKonum() >= o.getKonum() - 0.5) {
+            parkEtmeyiDene(a, o);
+        } else if (a.getKonum() >= s.getUzunluk() && s.getBitis().gecisIzniVar(s, a)) {
+            // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı
+            if (s.getBitis() instanceof SehirGirisi) {
+                a.sehirdenAyril();
+                istatistik.aracCikti(a);
+            } else {
+                a.kavsaktanGec();
+                yonSec(a);
+            }
+        }
+    }
+
+    /**
+     * Aracın ön tamponunun bu adımda en fazla gidebileceği mesafe:
+     * öndeki araca (yoksa sonraki şeridin son aracına) güvenli mesafe kalana kadar, otopark girişine kadar,
+     * geçiş izni yoksa durma çizgisine kadar.
+     */
+    double boslukHesapla(Arac a) {
+        Serit s = a.getSerit();
+        double bosluk = Double.MAX_VALUE;
+
+        Arac on = s.ondekiArac(a);
+        if (on != null) {
+            bosluk = on.getKonum() - on.getUzunluk() - Serit.GUVENLI_MESAFE - a.getKonum();
+        } else if (a.getSonrakiSerit() != null && a.getSonrakiSerit().sonArac() != null) {
+            Serit sonraki = a.getSonrakiSerit();
+            Arac son = sonraki.sonArac();
+            bosluk = (s.getUzunluk() - a.getKonum()) + s.gecisUzunlugu(sonraki)
+                    + (son.getKonum() - son.getUzunluk()) - Serit.GUVENLI_MESAFE;
+        }
+
+        Otopark o = a.getHedefOtopark();
+        if (o != null && o.getSerit() == s && a.getKonum() <= o.getKonum()) {
+            bosluk = Math.min(bosluk, o.getKonum() - a.getKonum());
+        }
+
+        if (!s.getBitis().gecisIzniVar(s, a)) {
+            bosluk = Math.min(bosluk, s.getUzunluk() - a.getKonum());
+        }
+        return bosluk;
+    }
+
+    /**
+     * Araç şeridin sonunda hangi şeride geçeceğini seçer: hedefine giden en kısa rotanın ilk şeridi.
+     * Araç bir şeride girince ve yollar değişince çağrılır.
+     */
+    void yonSec(Arac a) {
+        Serit s = a.getSerit();
+        a.setSonrakiSerit(null);
+        if (s.getBitis() instanceof SehirGirisi) {
+            return;                                   // şeridin sonunda şehirden çıkacak
+        }
+        Otopark o = a.getHedefOtopark();
+        if (o != null && o.getSerit() == s && a.getKonum() <= o.getKonum()) {
+            return;                                   // otopark bu şeritte, önünde
+        }
+        if (o != null) {
+            List<Serit> rota = harita.rotaBul(s, o);
+            if (rota == null) {
+                baskaOtoparkaYonlendir(a, o);         // otoparka yol kalmadı (yol kapalı)
+            } else {
+                a.setSonrakiSerit(rota.get(0));
+            }
+            return;
+        }
+        List<Serit> rota = harita.rotaBul(s, a.getHedefGiris());
+        if (rota == null) {
+            // hedef kapıya yol kalmadı: yolu olan başka bir kapı seç
+            for (SehirGirisi g : harita.getGirisler()) {
+                rota = harita.rotaBul(s, g);
+                if (rota != null) {
+                    a.setHedefGiris(g);
+                    break;
+                }
+            }
+        }
+        if (rota != null) {
+            a.setSonrakiSerit(rota.get(0));
+            return;
+        }
+        // hiçbir kapıya yol yok: açık herhangi bir yöne dön
+        List<Serit> acik = new ArrayList<>();
+        for (Serit d : harita.devamSeritleri(s)) {
+            if (!d.isKapali()) {
+                acik.add(d);
+            }
+        }
+        if (!acik.isEmpty()) {
+            a.setSonrakiSerit(acik.get(rastgele.nextInt(acik.size())));
+        }
+    }
+
+    /**
+     * Sıkışma çözümü: durma çizgisinde yeşil ışıkta SIKISMA_SURESI'nden uzun bekleyen araç, gideceği şerit
+     * doluysa yer olan başka bir şeride döner (gerekirse U dönüşü). Yoksa bir bloğu çevreleyen dolu şeritler
+     * birbirini sonsuza kadar bekleyebilir. Yeni şeritte araç rotasını yeniden hesaplar.
+     */
+    private void sikismayiCoz(Arac a) {
+        Serit s = a.getSerit();
+        if (a.getDurusSuresi() < SIKISMA_SURESI || a.getKonum() < s.getUzunluk() - 1
+                || !(s.getBitis() instanceof Kavsak kavsak) || kavsak.isikRengi(s) != IsikRengi.YESIL) {
+            return;
+        }
+        Serit sonraki = a.getSonrakiSerit();
+        if (sonraki != null && sonraki.yerVarMi(a.getUzunluk())) {
+            return;
+        }
+        Serit secilen = null;
+        for (Serit d : kavsak.getCikanSeritler()) {
+            if (d != sonraki && !d.isKapali() && d.yerVarMi(a.getUzunluk())) {
+                // U dönüşünü yalnızca başka seçenek yoksa kullan
+                if (secilen == null || secilen.getBitis() == s.getBaslangic()) {
+                    secilen = d;
+                }
+            }
+        }
+        if (secilen != null) {
+            a.setSonrakiSerit(secilen);
+            olayEkle(a + " sıkıştı, " + secilen + " yönüne döndü");
+        }
+    }
+
+    // ---------------- Otopark ----------------
+
+    private void parkEtmeyiDene(Arac a, Otopark o) {
+        try {
+            double ucret = o.parkEt(a);
+            a.parkaGir();
+            istatistik.parkEdildi(ucret);
+        } catch (OtoparkDoluHatasi hata) {
+            o.geriCevirdi(sure);
+            istatistik.yenidenYonlendirildi();
+            olayEkle(hata.getMessage() + "! " + a + " başka otopark arıyor");
+            baskaOtoparkaYonlendir(a, o);
+        }
+    }
+
+    /** Araç eski otoparktan vazgeçer, yönetimden yenisini ister; yoksa şehirden çıkmaya karar verir. */
+    private void baskaOtoparkaYonlendir(Arac a, Otopark eski) {
+        eski.rezervasyonIptal(a);
+        a.otoparkDenendi(eski);
+        Otopark yeni = otoparkYonetimi.otoparkSec(a);
+        a.setHedefOtopark(yeni);
+        if (yeni == null) {
+            istatistik.parkBulunamadi();
+            a.setHedefGiris(rastgeleKapi(null));
+            olayEkle(a + " park yeri bulamadı, şehirden çıkıyor");
+        }
+        yonSec(a);
+    }
+
+    private void otoparkIslemleri(Arac a, double dt) {
+        if (a.getDurum() == AracDurumu.PARKA_GIRIYOR) {
+            if (a.kaymayiIlerlet(dt)) {
+                a.parkEt(25 + rastgele.nextDouble() * 30);
+            }
+        } else if (a.getDurum() == AracDurumu.PARKTA) {
+            if (a.parkSuresiniAzalt(dt)) {
+                a.parktanCikmayaBasla(rastgeleKapi(null));
+            }
+        } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
+            Otopark o = a.getHedefOtopark();
+            Serit s = o.getSerit();
+            // şeritte yer varsa ve otopark önü boşsa (arkadan gelen araç için 40 birim pay) şeride çık
+            if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
+                    && s.bosMu(o.getKonum() - a.getUzunluk() - 40, o.getKonum())) {
+                o.cik(a);
+                a.setHedefOtopark(null);
+                a.seriteGir(s, o.getKonum());
+                yonSec(a);
+            }
+        }
+    }
+
+    // ---------------- Kullanıcı komutları ----------------
+
+    /** Yolu kapatır ya da açar; bütün araçlar yön seçimini yeniler. */
+    public void yolDurumDegistir(Yol y) {
+        y.setKapali(!y.isKapali());
+        olayEkle(y.getAd() + " yolu " + (y.isKapali() ? "kapatıldı" : "açıldı"));
+        for (Arac a : araclar) {
+            if (a.getDurum() == AracDurumu.YOLDA) {
+                yonSec(a);
+            }
+        }
+    }
+
+    /** Otoparkı kapatır ya da açar; kapanınca oraya giden araçlar başka otoparka yönlendirilir. */
+    public void otoparkDurumDegistir(Otopark o) {
+        o.setKapali(!o.isKapali());
+        olayEkle(o.getAd() + " otoparkı " + (o.isKapali() ? "kapatıldı" : "açıldı"));
+        if (o.isKapali()) {
+            for (Arac a : new ArrayList<>(araclar)) {
+                if (a.getDurum() == AracDurumu.YOLDA && a.getHedefOtopark() == o) {
+                    baskaOtoparkaYonlendir(a, o);
+                }
+            }
+        }
+    }
+
+    public void setAkilliTrafik(boolean akilli) {
+        akilliTrafik = akilli;
+        for (Kavsak k : harita.getKavsaklar()) {
+            k.setKontrolcu(akilli ? akilliKontrol : sabitKontrol);
+        }
+        harita.setYogunlugaGoreRota(akilli);
+    }
+
+    public void setAkilliOtopark(boolean akilli) {
+        otoparkYonetimi.setAkilli(akilli);
+    }
+
+    public void setYogunluk(double yogunluk) {
+        this.yogunluk = yogunluk;
+    }
+
+    /** Tıklanan noktaya en yakın araç (12 birim içinde); yoksa null. */
+    public Arac aracBul(Nokta p) {
+        Arac enYakin = null;
+        double enKisa = 12;
+        for (Arac a : araclar) {
+            double d = a.getMerkez().uzaklik(p);
+            if (d < enKisa) {
+                enKisa = d;
+                enYakin = a;
+            }
+        }
+        return enYakin;
+    }
+
+    // ---------------- Kayıttan geri yükleme (KayitYoneticisi kullanır) ----------------
+
+    public void setSure(double sure) {
+        this.sure = sure;
+    }
+
+    public void istatistigiYukle(Istatistik istatistik) {
+        this.istatistik = istatistik;
+    }
+
+    /** Otoparkın kaydedilmiş durumunu kurar: 'dolu' kadar park etmiş otomobil yerleştirir (kalan park süresi rastgele). */
+    public void otoparkDurumunuYukle(Otopark o, int dolu, double gelir, boolean kapali) {
+        for (int i = 0; i < dolu && i < o.getKapasite(); i++) {
+            Otomobil a = new Otomobil(sonrakiId++, rastgele);
+            a.setHedefOtopark(o);
+            try {
+                o.parkEt(a);
+            } catch (OtoparkDoluHatasi hata) {
+                break;      // döngü kapasiteyi aşmadığı için olmaz
+            }
+            a.parkEt(5 + rastgele.nextDouble() * 40);
+            araclar.add(a);
+        }
+        o.setGelir(gelir);
+        o.setKapali(kapali);
+    }
+
+    // ---------------- Yardımcılar ----------------
+
+    private SehirGirisi rastgeleKapi(SehirGirisi haric) {
+        List<SehirGirisi> kapilar = harita.getGirisler();
+        SehirGirisi g;
+        do {
+            g = kapilar.get(rastgele.nextInt(kapilar.size()));
+        } while (g == haric);
+        return g;
+    }
+
+    private void olayEkle(String mesaj) {
+        olaylar.addFirst(saatYazisi(sure) + "  " + mesaj);
+        if (olaylar.size() > OLAY_SAYISI) {
+            olaylar.removeLast();
+        }
+    }
+
+    /** Saniyeyi "dd:ss" yazısına çevirir. */
+    public static String saatYazisi(double saniye) {
+        int s = (int) saniye;
+        return String.format("%02d:%02d", s / 60, s % 60);
+    }
+
+    /** Yolda neredeyse duran araç sayısı. */
+    public int bekleyenAracSayisi() {
+        int sayi = 0;
+        for (Arac a : araclar) {
+            if (a.getDurum() == AracDurumu.YOLDA && a.getHiz() < Arac.BEKLEME_HIZI) {
+                sayi++;
+            }
+        }
+        return sayi;
+    }
+
+    public Harita getHarita() { return harita; }
+    public Istatistik getIstatistik() { return istatistik; }
+    public List<Arac> getAraclar() { return araclar; }
+    public List<String> getOlaylar() { return olaylar; }
+    public double getSure() { return sure; }
+    public double getYogunluk() { return yogunluk; }
+    public boolean isAkilliTrafik() { return akilliTrafik; }
+    public boolean isAkilliOtopark() { return otoparkYonetimi.isAkilli(); }
+    public OtoparkYonetimi getOtoparkYonetimi() { return otoparkYonetimi; }
+}

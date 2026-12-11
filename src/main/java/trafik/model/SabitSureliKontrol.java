@@ -1,0 +1,21 @@
+package trafik.model;
+
+/** Klasik ışık: her gelen şerit sırayla sabit süre yeşil yanar, trafiğe bakılmaz. */
+public class SabitSureliKontrol implements IsikKontrolcusu {
+    public static final double YESIL_SURESI = 6;
+
+    @Override
+    public boolean yesilBitsinMi(Kavsak kavsak, double yesilSuresi) {
+        return yesilSuresi >= YESIL_SURESI;
+    }
+
+    @Override
+    public int sonrakiYesil(Kavsak kavsak) {
+        return (kavsak.getYesilIndeks() + 1) % kavsak.getGelenSeritler().size();
+    }
+
+    @Override
+    public String getAd() {
+        return "Sabit süreli";
+    }
+}

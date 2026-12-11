@@ -1,0 +1,236 @@
+package trafik.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Şehirdeki bir araç. Şerit üzerindeki yerini tek bir sayıyla tutar: konum = şeridin başından ön tampona mesafe.
+ * Ne kadar ilerleyebileceğini (bosluk) Simulasyon hesaplar; araç da kendi hız kuralına göre ilerler.
+ */
+public abstract class Arac {
+    /** Hızlanma (birim/sn²). */
+    public static final double IVME = 60;
+    /** Fren gücü (birim/sn²): durma mesafesi = hız² / (2 * FREN_IVMESI). */
+    public static final double FREN_IVMESI = 120;
+    /** Bu hızın altındaki araç "bekliyor" sayılır. */
+    public static final double BEKLEME_HIZI = 3;
+    /** Otoparka girme ya da çıkma kayması bu kadar saniye sürer. */
+    public static final double PARK_KAYMA_SURESI = 0.8;
+
+    private final int id;
+    private final String renk;
+    private final double uzunluk;
+
+    private AracDurumu durum = AracDurumu.YOLDA;
+    private Serit serit;
+    private double konum;
+    private double hiz;
+    private boolean frenliyor;
+    private Serit sonrakiSerit;
+
+    private SehirGirisi hedefGiris;
+    private Otopark hedefOtopark;    // gidilen otopark; park ederken ve çıkarken içinde bulunduğu otopark
+    private final List<Otopark> denenenOtoparklar = new ArrayList<>();
+
+    private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
+    private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
+    private double parkKalanSure;
+    private double kayma;            // otopark kaymasında ilerleme: 0 -> 1
+
+    // kavşak geçişi: konum negatifken araç bu eğri üzerinde çizilir
+    private Nokta gecisBaslangic;
+    private Nokta gecisKontrol;
+    private double gecisUzunlugu;
+
+    protected Arac(int id, String renk, double uzunluk) {
+        this.id = id;
+        this.renk = renk;
+        this.uzunluk = uzunluk;
+    }
+
+    /** Bu aracın çıkabileceği en yüksek hız (birim/sn). */
+    public abstract double getMaxHiz();
+
+    /** Ekranda görünen tür adı. */
+    public abstract String getTurAdi();
+
+    /** Kavşaklar öncelikli araca yeşil yakar. Normal araçlar öncelikli değildir. */
+    public boolean oncelikliMi() {
+        return false;
+    }
+
+    /**
+     * Aracı dt saniye ilerletir. bosluk: ön tamponun en fazla gidebileceği mesafe.
+     * Hedef hız, bu boşlukta durabileceği en yüksek hızdır (durma mesafesi formülünden: v = kök(2 * fren * boşluk)).
+     */
+    public void ilerle(double dt, double bosluk) {
+        bosluk = Math.max(0, bosluk);
+        double hedefHiz = Math.min(getMaxHiz(), Math.sqrt(2 * FREN_IVMESI * bosluk));
+        frenliyor = hedefHiz < hiz || hiz < BEKLEME_HIZI;
+        if (hiz < hedefHiz) {
+            hiz = Math.min(hedefHiz, hiz + IVME * dt);
+        } else {
+            hiz = hedefHiz;
+        }
+        konum += Math.min(hiz * dt, bosluk);
+        if (hiz < BEKLEME_HIZI) {
+            beklemeSuresi += dt;
+            durusSuresi += dt;
+        } else {
+            durusSuresi = 0;
+        }
+    }
+
+    /** Şu anki hızla tam fren yapınca durmak için gereken mesafe. */
+    public double durmaMesafesi() {
+        return hiz * hiz / (2 * FREN_IVMESI);
+    }
+
+    // ---- Durum değişiklikleri: yalnızca Simulasyon (aynı paket) çağırır ----
+
+    /** Aracı bir şeride, verilen konuma koyar (şehre girerken ya da otoparktan çıkarken). */
+    void seriteGir(Serit yeni, double yeniKonum) {
+        serit = yeni;
+        konum = yeniKonum;
+        hiz = 0;
+        durum = AracDurumu.YOLDA;
+        gecisBaslangic = null;
+        yeni.aracEkle(this);
+    }
+
+    /** Şeridin sonundan sonraki şeride geçer; kavşak içindeki eğriyi hatırlar. */
+    void kavsaktanGec() {
+        Serit eski = serit;
+        Serit yeni = sonrakiSerit;
+        gecisBaslangic = eski.getBitisNoktasi();
+        gecisKontrol = eski.gecisKontrolNoktasi(yeni);
+        gecisUzunlugu = eski.gecisUzunlugu(yeni);
+        double fazla = konum - eski.getUzunluk();
+        eski.aracCikar(this);
+        serit = yeni;
+        konum = fazla - gecisUzunlugu;
+        sonrakiSerit = null;
+        yeni.aracEkle(this);
+    }
+
+    /** Otopark girişinde şeritten ayrılıp park yerine kaymaya başlar. */
+    void parkaGir() {
+        serit.aracCikar(this);
+        durum = AracDurumu.PARKA_GIRIYOR;
+        kayma = 0;
+        hiz = 0;
+    }
+
+    void parkEt(double sure) {
+        durum = AracDurumu.PARKTA;
+        parkKalanSure = sure;
+    }
+
+    void parktanCikmayaBasla(SehirGirisi cikis) {
+        durum = AracDurumu.PARKTAN_CIKIYOR;
+        kayma = 0;
+        hedefGiris = cikis;
+    }
+
+    /** Kaymayı ilerletir; kayma bittiyse true. */
+    boolean kaymayiIlerlet(double dt) {
+        kayma = Math.min(1, kayma + dt / PARK_KAYMA_SURESI);
+        return kayma >= 1;
+    }
+
+    /** Park süresini azaltır; süre bittiyse true. */
+    boolean parkSuresiniAzalt(double dt) {
+        parkKalanSure -= dt;
+        return parkKalanSure <= 0;
+    }
+
+    void sehirdenAyril() {
+        if (serit != null) {
+            serit.aracCikar(this);
+        }
+        durum = AracDurumu.AYRILDI;
+    }
+
+    void setSonrakiSerit(Serit s) { sonrakiSerit = s; }
+    void setHedefGiris(SehirGirisi g) { hedefGiris = g; }
+    void setHedefOtopark(Otopark o) { hedefOtopark = o; }
+    void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }
+
+    // ---- Çizim için konum ve açı ----
+
+    /** Aracın gövde ortasının haritadaki yeri. */
+    public Nokta getMerkez() {
+        if (durum == AracDurumu.YOLDA) {
+            return yoldakiNokta(konum).arasinda(yoldakiNokta(konum - uzunluk), 0.5);
+        }
+        Nokta yerNoktasi = hedefOtopark.yerKonumu(hedefOtopark.yerIndeksi(this));
+        Nokta yolNoktasi = hedefOtopark.girisNoktasi(uzunluk);
+        if (durum == AracDurumu.PARKA_GIRIYOR) {
+            return yolNoktasi.arasinda(yerNoktasi, kayma);
+        }
+        if (durum == AracDurumu.PARKTAN_CIKIYOR) {
+            return yerNoktasi.arasinda(yolNoktasi, kayma);
+        }
+        return yerNoktasi;
+    }
+
+    /** Aracın burnunun baktığı yön (radyan). Yolda arka tampondan ön tampona doğru; otoparkta park yerine doğru. */
+    public double getAci() {
+        if (durum == AracDurumu.YOLDA) {
+            Nokta on = yoldakiNokta(konum);
+            Nokta arka = yoldakiNokta(konum - uzunluk);
+            return Math.atan2(on.getY() - arka.getY(), on.getX() - arka.getX());
+        }
+        Serit s = hedefOtopark.getSerit();
+        return Math.atan2(s.getYonX(), -s.getYonY());   // şeridin sağ yönü
+    }
+
+    /** Şerit üzerindeki k konumunun haritadaki yeri; k negatifse kavşak içindeki eğri ya da eski şerit. */
+    private Nokta yoldakiNokta(double k) {
+        if (k >= 0 || gecisBaslangic == null) {
+            return serit.konumHesapla(k);
+        }
+        if (k >= -gecisUzunlugu) {
+            return Nokta.egri(gecisBaslangic, gecisKontrol, serit.getBaslangicNoktasi(), 1 + k / gecisUzunlugu);
+        }
+        // eğrinin de gerisi: eski şeridin üzerinde, kavşağa girişten geriye doğru
+        double geri = -gecisUzunlugu - k;
+        return gecisBaslangic.arasinda(gecisKontrol, -geri / gecisBaslangic.uzaklik(gecisKontrol));
+    }
+
+    /** Sinyal: kavşağa ya da otopark girişine 90 birim kala dönüş yönü (+1 sağ, -1 sol, 0 yok). */
+    public int sinyal() {
+        if (durum != AracDurumu.YOLDA) {
+            return 0;
+        }
+        if (hedefOtopark != null && hedefOtopark.getSerit() == serit
+                && konum <= hedefOtopark.getKonum() && konum > hedefOtopark.getKonum() - 90) {
+            return 1;
+        }
+        if (sonrakiSerit != null && konum > serit.getUzunluk() - 90) {
+            return serit.donusYonu(sonrakiSerit);
+        }
+        return 0;
+    }
+
+    public int getId() { return id; }
+    public String getRenk() { return renk; }
+    public double getUzunluk() { return uzunluk; }
+    public AracDurumu getDurum() { return durum; }
+    public Serit getSerit() { return serit; }
+    public double getKonum() { return konum; }
+    public double getHiz() { return hiz; }
+    public boolean isFrenliyor() { return frenliyor; }
+    public Serit getSonrakiSerit() { return sonrakiSerit; }
+    public SehirGirisi getHedefGiris() { return hedefGiris; }
+    public Otopark getHedefOtopark() { return hedefOtopark; }
+    public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }
+    public double getBeklemeSuresi() { return beklemeSuresi; }
+    public double getDurusSuresi() { return durusSuresi; }
+    public double getParkKalanSure() { return parkKalanSure; }
+
+    @Override
+    public String toString() {
+        return getTurAdi() + " #" + id;
+    }
+}

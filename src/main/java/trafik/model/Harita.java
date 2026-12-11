@@ -1,0 +1,225 @@
+package trafik.model;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Şehrin haritası: kavşaklar, kapılar, yollar ve otoparklar. En kısa rotayı da bulur. */
+public class Harita {
+    public static final double GENISLIK = 1140;
+    public static final double YUKSEKLIK = 740;
+    /** Akıllı trafikte şeritteki her araç rotanın maliyetine bu kadar eklenir. */
+    public static final double YOGUNLUK_CEZASI = 40;
+
+    private final List<Kavsak> kavsaklar = new ArrayList<>();
+    private final List<SehirGirisi> girisler = new ArrayList<>();
+    private final List<Yol> yollar = new ArrayList<>();
+    private final List<Otopark> otoparklar = new ArrayList<>();
+    private boolean yogunlugaGoreRota = false;
+
+    public Kavsak kavsakEkle(String ad, double x, double y, IsikKontrolcusu kontrolcu) {
+        Kavsak k = new Kavsak(ad, new Nokta(x, y), kontrolcu);
+        kavsaklar.add(k);
+        return k;
+    }
+
+    public SehirGirisi girisEkle(String ad, double x, double y) {
+        SehirGirisi g = new SehirGirisi(ad, new Nokta(x, y));
+        girisler.add(g);
+        return g;
+    }
+
+    public Yol yolEkle(Dugum a, Dugum b) {
+        Yol y = new Yol(a, b);
+        yollar.add(y);
+        return y;
+    }
+
+    /** Şeridin ortasına otopark ekler. */
+    public Otopark otoparkEkle(String ad, Serit serit, int kapasite, double tabanUcret) {
+        Otopark o = new Otopark(ad, serit, serit.getUzunluk() / 2, kapasite, tabanUcret);
+        otoparklar.add(o);
+        return o;
+    }
+
+    /** TASARIM.md bölüm 2'deki şehir: 4x3 ızgara kavşak, 5 kapı, 4 otopark. */
+    public static Harita ornekSehir(IsikKontrolcusu kontrolcu) {
+        Harita h = new Harita();
+        double[] xler = {180, 440, 700, 960};
+        double[] yler = {130, 370, 610};
+        Kavsak[][] k = new Kavsak[3][4];
+        int no = 1;
+        for (int satir = 0; satir < 3; satir++) {
+            for (int sutun = 0; sutun < 4; sutun++) {
+                k[satir][sutun] = h.kavsakEkle("K" + no, xler[sutun], yler[satir], kontrolcu);
+                no++;
+            }
+        }
+        // yatay yollar, sonra dikey yollar
+        for (int satir = 0; satir < 3; satir++) {
+            for (int sutun = 0; sutun < 3; sutun++) {
+                h.yolEkle(k[satir][sutun], k[satir][sutun + 1]);
+            }
+        }
+        for (int satir = 0; satir < 2; satir++) {
+            for (int sutun = 0; sutun < 4; sutun++) {
+                h.yolEkle(k[satir][sutun], k[satir + 1][sutun]);
+            }
+        }
+        h.yolEkle(h.girisEkle("Batı", 0, 370), k[1][0]);
+        h.yolEkle(h.girisEkle("Kuzey", 440, 0), k[0][1]);
+        h.yolEkle(h.girisEkle("Kuzeydoğu", 960, 0), k[0][3]);
+        h.yolEkle(h.girisEkle("Doğu", 1140, 370), k[1][3]);
+        h.yolEkle(h.girisEkle("Güney", 700, 740), k[2][2]);
+
+        h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 20);   // K7 -> K6
+        h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 15);    // K5 -> K6
+        h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 25);  // K8 -> K12
+        h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 15);     // K3 -> K4
+        return h;
+    }
+
+    /** a'dan b'ye giden şerit; yoksa null. */
+    public Serit seritBul(Dugum a, Dugum b) {
+        for (Serit s : a.getCikanSeritler()) {
+            if (s.getBitis() == b) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** s şeridinin sonundan devam edilebilecek şeritler (U dönüşü hariç). Kapıda biten şeritten devam yoktur. */
+    public List<Serit> devamSeritleri(Serit s) {
+        List<Serit> sonuc = new ArrayList<>();
+        if (s.getBitis() instanceof SehirGirisi) {
+            return sonuc;
+        }
+        for (Serit d : s.getBitis().getCikanSeritler()) {
+            if (d.getBitis() != s.getBaslangic()) {
+                sonuc.add(d);
+            }
+        }
+        return sonuc;
+    }
+
+    /** Başlangıç şeridinin sonundan kapıya giden en kısa rota (kapıda biten şerit dahil); yoksa null. */
+    public List<Serit> rotaBul(Serit baslangic, SehirGirisi hedef) {
+        return enKisaRota(baslangic, null, hedef);
+    }
+
+    /** Başlangıç şeridinin sonundan otoparkın şeridine giden en kısa rota (otopark şeridi dahil); yoksa null. */
+    public List<Serit> rotaBul(Serit baslangic, Otopark hedef) {
+        return enKisaRota(baslangic, hedef.getSerit(), null);
+    }
+
+    /**
+     * Dijkstra: şeritleri düğüm sayarak en ucuz yolu bulur.
+     * Her turda henüz işlenmemişler içinde en düşük maliyetli şerit seçilir ve devam şeritlerinin maliyeti güncellenir.
+     * Hedefe (hedefSerit ya da hedefDugum'de biten şerit) ulaşınca 'onceki' bağlantılarından rota geri çıkarılır.
+     */
+    private List<Serit> enKisaRota(Serit baslangic, Serit hedefSerit, Dugum hedefDugum) {
+        Map<Serit, Double> maliyet = new HashMap<>();
+        Map<Serit, Serit> onceki = new HashMap<>();
+        List<Serit> islenecek = new ArrayList<>();
+        maliyet.put(baslangic, 0.0);
+        islenecek.add(baslangic);
+
+        while (!islenecek.isEmpty()) {
+            Serit s = islenecek.get(0);
+            for (Serit aday : islenecek) {
+                if (maliyet.get(aday) < maliyet.get(s)) {
+                    s = aday;
+                }
+            }
+            islenecek.remove(s);
+
+            if (s != baslangic && (s == hedefSerit || s.getBitis() == hedefDugum)) {
+                List<Serit> rota = new ArrayList<>();
+                for (Serit r = s; r != baslangic; r = onceki.get(r)) {
+                    rota.add(0, r);
+                }
+                return rota;
+            }
+            for (Serit d : devamSeritleri(s)) {
+                if (d.isKapali()) {
+                    continue;
+                }
+                double yeni = maliyet.get(s) + seritMaliyeti(d);
+                if (!maliyet.containsKey(d) || yeni < maliyet.get(d)) {
+                    maliyet.put(d, yeni);
+                    onceki.put(d, s);
+                    if (!islenecek.contains(d)) {
+                        islenecek.add(d);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private double seritMaliyeti(Serit s) {
+        double m = s.getUzunluk();
+        if (yogunlugaGoreRota) {
+            m += s.getAraclar().size() * YOGUNLUK_CEZASI;
+        }
+        return m;
+    }
+
+    /** Rotadaki şeritlerin toplam uzunluğu. */
+    public double rotaUzunlugu(List<Serit> rota) {
+        double toplam = 0;
+        for (Serit s : rota) {
+            toplam += s.getUzunluk();
+        }
+        return toplam;
+    }
+
+    /** Tıklanan noktaya 16 birimden yakın yol; yoksa null. */
+    public Yol yolBul(Nokta p) {
+        for (Yol y : yollar) {
+            if (y.noktayaUzaklik(p) < 16) {
+                return y;
+            }
+        }
+        return null;
+    }
+
+    /** Adı verilen yol (kayıt dosyasından okurken); yoksa null. */
+    public Yol yolBul(String ad) {
+        for (Yol y : yollar) {
+            if (y.getAd().equals(ad)) {
+                return y;
+            }
+        }
+        return null;
+    }
+
+    /** Tıklanan noktadaki otopark; yoksa null. */
+    public Otopark otoparkBul(Nokta p) {
+        for (Otopark o : otoparklar) {
+            if (o.icindeMi(p)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** Adı verilen otopark; yoksa null. */
+    public Otopark otoparkBul(String ad) {
+        for (Otopark o : otoparklar) {
+            if (o.getAd().equals(ad)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    public void setYogunlugaGoreRota(boolean b) { yogunlugaGoreRota = b; }
+    public boolean isYogunlugaGoreRota() { return yogunlugaGoreRota; }
+    public List<Kavsak> getKavsaklar() { return kavsaklar; }
+    public List<SehirGirisi> getGirisler() { return girisler; }
+    public List<Yol> getYollar() { return yollar; }
+    public List<Otopark> getOtoparklar() { return otoparklar; }
+}

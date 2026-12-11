@@ -1,0 +1,199 @@
+package trafik.model;
+
+/**
+ * Bir şeridin sağ kenarındaki otopark. Park yerleri şerit boyunca tek sıra dizilir.
+ * Bir yer ya boştur (null), ya rezervedir (içindeki araç henüz yolda), ya da doludur (araç park etmiş).
+ * Yerler dizisine yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
+ */
+public class Otopark {
+    public static final double YER_GENISLIGI = 20;
+    /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
+    public static final double YOLA_UZAKLIK = 11;
+    public static final double DERINLIK = 34;
+
+    private final String ad;
+    private final Serit serit;
+    private final double konum;          // girişin şerit üzerindeki yeri (otoparkın ortası)
+    private final double tabanUcret;
+    private final Arac[] yerler;
+    private boolean kapali = false;
+    private double gelir = 0;
+    private double sonGeriCevirme = -100;
+
+    public Otopark(String ad, Serit serit, double konum, int kapasite, double tabanUcret) {
+        if (kapasite <= 0) {
+            throw new IllegalArgumentException("Kapasite pozitif olmalı: " + kapasite);
+        }
+        this.ad = ad;
+        this.serit = serit;
+        this.konum = konum;
+        this.tabanUcret = tabanUcret;
+        this.yerler = new Arac[kapasite];
+    }
+
+    public int getKapasite() {
+        return yerler.length;
+    }
+
+    /** Dolu + rezerve yer sayısı. */
+    public int doluYerSayisi() {
+        int sayi = 0;
+        for (Arac a : yerler) {
+            if (a != null) {
+                sayi++;
+            }
+        }
+        return sayi;
+    }
+
+    /** Yalnızca park etmiş (ya da giren/çıkan) araç sayısı; rezervasyonlar hariç. */
+    public int parkEtmisAracSayisi() {
+        int sayi = 0;
+        for (Arac a : yerler) {
+            if (a != null && a.getDurum() != AracDurumu.YOLDA) {
+                sayi++;
+            }
+        }
+        return sayi;
+    }
+
+    public int bosYerSayisi() {
+        return yerler.length - doluYerSayisi();
+    }
+
+    public double doluluk() {
+        return (double) doluYerSayisi() / yerler.length;
+    }
+
+    /** Dinamik ücret: otopark doldukça artar (boşken taban ücret, tam doluyken iki katı). */
+    public double guncelUcret() {
+        return Math.round(tabanUcret * (1 + doluluk()));
+    }
+
+    /** Araca boş bir yer ayırır. Yer yoksa ya da otopark kapalıysa false. */
+    public boolean rezerveEt(Arac a) {
+        if (kapali) {
+            return false;
+        }
+        if (yerIndeksi(a) >= 0) {
+            return true;            // zaten bir yeri var
+        }
+        int bos = bosYerIndeksi();
+        if (bos < 0) {
+            return false;
+        }
+        yerler[bos] = a;
+        return true;
+    }
+
+    /** Aracın rezervasyonunu (park etmediyse) kaldırır. */
+    public void rezervasyonIptal(Arac a) {
+        int i = yerIndeksi(a);
+        if (i >= 0 && a.getDurum() == AracDurumu.YOLDA) {
+            yerler[i] = null;
+        }
+    }
+
+    /**
+     * Aracı park ettirir ve ücretini alır. Rezervasyonu varsa o yere, yoksa ilk boş yere.
+     * @return alınan ücret
+     * @throws OtoparkDoluHatasi otopark kapalıysa ya da boş yer yoksa
+     */
+    public double parkEt(Arac a) throws OtoparkDoluHatasi {
+        if (kapali) {
+            throw new OtoparkDoluHatasi(this, ad + " kapalı");
+        }
+        int yer = yerIndeksi(a);
+        if (yer < 0) {
+            yer = bosYerIndeksi();
+        }
+        if (yer < 0) {
+            throw new OtoparkDoluHatasi(this, ad + " dolu");
+        }
+        double ucret = guncelUcret();
+        yerler[yer] = a;
+        gelir += ucret;
+        return ucret;
+    }
+
+    /** Araç otoparktan ayrıldı: yeri boşalır. */
+    public void cik(Arac a) {
+        int i = yerIndeksi(a);
+        if (i >= 0) {
+            yerler[i] = null;
+        }
+    }
+
+    public int yerIndeksi(Arac a) {
+        for (int i = 0; i < yerler.length; i++) {
+            if (yerler[i] == a) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int bosYerIndeksi() {
+        for (int i = 0; i < yerler.length; i++) {
+            if (yerler[i] == null) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** i. yerdeki araç (boşsa null). */
+    public Arac getYer(int i) {
+        return yerler[i];
+    }
+
+    /** i. yer rezerve mi (sahibi henüz yolda)? */
+    public boolean rezerveMi(int i) {
+        return yerler[i] != null && yerler[i].getDurum() == AracDurumu.YOLDA;
+    }
+
+    /** Otopark alanının şerit boyunca başladığı konum. */
+    public double alanBaslangici() {
+        return konum - yerler.length * YER_GENISLIGI / 2;
+    }
+
+    /** i. park yerinin ortası. */
+    public Nokta yerKonumu(int i) {
+        return serit.kenarNoktasi(alanBaslangici() + (i + 0.5) * YER_GENISLIGI, YOLA_UZAKLIK + DERINLIK / 2);
+    }
+
+    /** Girişte bekleyen aracın gövde ortası (ön tamponu tam girişte). */
+    public Nokta girisNoktasi(double aracUzunlugu) {
+        return serit.konumHesapla(konum - aracUzunlugu / 2);
+    }
+
+    /** Nokta otopark alanının içinde mi? Noktayı şeridin yönüne ve sağına göre ölçeriz. */
+    public boolean icindeMi(Nokta p) {
+        Nokta bas = serit.getBaslangicNoktasi();
+        double dx = p.getX() - bas.getX();
+        double dy = p.getY() - bas.getY();
+        double ileri = dx * serit.getYonX() + dy * serit.getYonY();
+        double sag = -dx * serit.getYonY() + dy * serit.getYonX();
+        return ileri >= alanBaslangici() && ileri <= alanBaslangici() + yerler.length * YER_GENISLIGI
+                && sag >= YOLA_UZAKLIK && sag <= YOLA_UZAKLIK + DERINLIK;
+    }
+
+    void setKapali(boolean kapali) { this.kapali = kapali; }
+
+    /** Simülasyon saatine göre en son ne zaman bir aracı geri çevirdi (ekranda "DOLU" yazısı için). */
+    void geriCevirdi(double zaman) { sonGeriCevirme = zaman; }
+    public double getSonGeriCevirme() { return sonGeriCevirme; }
+
+    /** Kayıttan geri yüklerken geliri ayarlar. */
+    void setGelir(double gelir) { this.gelir = gelir; }
+
+    public String getAd() { return ad; }
+    public Serit getSerit() { return serit; }
+    public double getKonum() { return konum; }
+    public double getTabanUcret() { return tabanUcret; }
+    public boolean isKapali() { return kapali; }
+    public double getGelir() { return gelir; }
+
+    @Override
+    public String toString() { return ad; }
+}
