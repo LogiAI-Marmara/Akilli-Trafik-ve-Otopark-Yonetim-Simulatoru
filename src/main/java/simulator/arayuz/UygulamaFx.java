@@ -425,6 +425,7 @@ public class UygulamaFx extends Application {
             Alert onay = new Alert(Alert.AlertType.CONFIRMATION,
                     "Karşılaştırma sonrası ekrandaki simülasyon sıfırlanacak. Devam edilsin mi?");
             onay.setHeaderText(null);
+            temayiUygula(onay);
             if (onay.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
                 return;
             }
@@ -466,6 +467,7 @@ public class UygulamaFx extends Application {
         pencere.setTitle("Karşılaştırma");
         pencere.setHeaderText("Sabit ve akıllı ışık, aynı ayar ve seed");
         pencere.getDialogPane().setContent(tablo);
+        temayiUygula(pencere);
         pencere.showAndWait();
         yeniSimulasyon(ayarlar);
     }
@@ -566,6 +568,14 @@ public class UygulamaFx extends Application {
     private void hataGoster(String mesaj) {
         Alert uyari = new Alert(Alert.AlertType.ERROR, mesaj);
         uyari.setHeaderText(null);
+        temayiUygula(uyari);
         uyari.showAndWait();
+    }
+
+    // Diyaloglar ayrı bir pencerede açıldığı için ana sahnenin stil dosyalarını onlara da ekler.
+    private void temayiUygula(Alert diyalog) {
+        if (scene != null) {
+            diyalog.getDialogPane().getStylesheets().addAll(scene.getStylesheets());
+        }
     }
 }
