@@ -1,0 +1,30 @@
+/* stil.css'ten sonra yüklenir; aynı renk değişkenlerine koyu değerler verir. */
+.root {
+    -renk-ana: #E6EBF0;
+    -renk-zemin: #111820;
+    -renk-yuzey: #1B2530;
+    -renk-vurgu: #F2A900;
+    -renk-yazi-ikincil: #9AA9B8;
+    -renk-kenarlik: #2E3B49;
+    -renk-yol: #3A4654;
+    -renk-isik-yesil: #3DBE74;
+    -renk-isik-kirmizi: #E55B5B;
+    -renk-otomobil: #5B8FD0;
+    -renk-motosiklet: #3CB8A8;
+    -renk-kamyon: #B07A47;
+    -fx-base: #1B2530;
+    -fx-control-inner-background: #1B2530;
+}
+
+/* Açık temada koyu zemin olan başlık ve birincil buton, koyu temada açık renk yazıyla çakışmasın diye */
+.baslik-cubugu {
+    -fx-background-color: -renk-yuzey;
+}
+
+.buton-birincil {
+    -fx-background-color: #3A4A5C;
+}
+
+.buton-birincil:hover {
+    -fx-background-color: #4A5D72;
+}
