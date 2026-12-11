@@ -15,6 +15,7 @@ import java.util.ArrayList;
 
 import simulator.model.Arac;
 import simulator.model.Ayarlar;
+import simulator.model.Kavsak;
 import simulator.model.SimulasyonSonucu;
 
 public class VeritabaniYoneticisi {
@@ -78,6 +79,11 @@ public class VeritabaniYoneticisi {
                     + "min_park_suresi INTEGER NOT NULL, "
                     + "max_park_suresi INTEGER NOT NULL, "
                     + "toplam_adim INTEGER NOT NULL)");
+            st.execute("CREATE TABLE IF NOT EXISTS kavsaklar ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "ad TEXT NOT NULL, "
+                    + "gelme_olasiligi REAL NOT NULL, "
+                    + "sira INTEGER NOT NULL)");
         } finally {
             st.close();
         }
@@ -274,6 +280,62 @@ public class VeritabaniYoneticisi {
         } catch (SQLException e) {
             throw new VeriErisimException("Son ayarlar okunamadı.", e);
         }
+    }
+
+    // Kullanıcının eklediği kavşakları yazar. Eski düzen silinir; hepsi tek işlemde yazılır.
+    public void kavsaklariKaydet(ArrayList<Kavsak> kavsaklar) throws VeriErisimException {
+        try {
+            baglanti.setAutoCommit(false);
+            try {
+                Statement st = baglanti.createStatement();
+                try {
+                    st.executeUpdate("DELETE FROM kavsaklar");
+                } finally {
+                    st.close();
+                }
+                PreparedStatement ps = baglanti.prepareStatement(
+                        "INSERT INTO kavsaklar (ad, gelme_olasiligi, sira) VALUES (?, ?, ?)");
+                try {
+                    for (int i = 0; i < kavsaklar.size(); i++) {
+                        ps.setString(1, kavsaklar.get(i).getAd());
+                        ps.setDouble(2, kavsaklar.get(i).getGelmeOlasiligi());
+                        ps.setInt(3, i + 1);
+                        ps.executeUpdate();
+                    }
+                } finally {
+                    ps.close();
+                }
+                baglanti.commit();
+            } catch (SQLException e) {
+                baglanti.rollback();
+                throw e;
+            } finally {
+                baglanti.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new VeriErisimException("Kavşak düzeni kaydedilemedi.", e);
+        }
+    }
+
+    // Kayıtlı kavşakları sıra numarasına göre döndürür; kayıt yoksa liste boştur.
+    public ArrayList<KavsakKaydi> kavsaklariGetir() throws VeriErisimException {
+        ArrayList<KavsakKaydi> liste = new ArrayList<KavsakKaydi>();
+        try {
+            Statement st = baglanti.createStatement();
+            try {
+                ResultSet rs = st.executeQuery("SELECT ad, gelme_olasiligi, sira FROM kavsaklar ORDER BY sira");
+                while (rs.next()) {
+                    liste.add(new KavsakKaydi(rs.getString("ad"), rs.getDouble("gelme_olasiligi"),
+                            rs.getInt("sira")));
+                }
+                rs.close();
+            } finally {
+                st.close();
+            }
+        } catch (SQLException e) {
+            throw new VeriErisimException("Kavşak düzeni okunamadı.", e);
+        }
+        return liste;
     }
 
     public void kapat() {

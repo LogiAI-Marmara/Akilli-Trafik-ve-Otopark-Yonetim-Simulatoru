@@ -122,6 +122,11 @@ public class Simulasyon {
                 toplamGeriCevrilen, gelir, ortalamaBekleme, ortalamaDoluluk);
     }
 
+    // Kavşaklar listesine yeni ve bağımsız bir kavşak ekler. Araçlar ortak otoparklara gider.
+    public void kavsakEkle(Kavsak k) {
+        kavsaklar.add(k);
+    }
+
     public ArrayList<Kavsak> getKavsaklar() { return kavsaklar; }
     public ArrayList<Otopark> getOtoparklar() { return otoparklar; }
     public ArrayList<Arac> getParkEdenler() { return parkEdenler; }

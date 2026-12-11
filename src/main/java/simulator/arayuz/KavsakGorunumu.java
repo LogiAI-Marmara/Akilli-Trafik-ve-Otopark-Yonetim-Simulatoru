@@ -8,6 +8,7 @@ import javafx.animation.TranslateTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -32,7 +33,10 @@ public class KavsakGorunumu extends Pane {
     private static final double ARAC_ARALIGI = 6;
     private static final double ISIK_YARICAPI = 10;
 
+    private static final Locale TR = Locale.forLanguageTag("tr-TR");
+
     private Kavsak kavsak;
+    private boolean lejantGoster = false;
     private ArrayList<Arac> oncekiKgKuyruk = new ArrayList<Arac>();
     private ArrayList<Arac> oncekiDbKuyruk = new ArrayList<Arac>();
 
@@ -47,6 +51,12 @@ public class KavsakGorunumu extends Pane {
         };
         widthProperty().addListener(boyutDinleyici);
         heightProperty().addListener(boyutDinleyici);
+    }
+
+    // Araç tiplerini gösteren açıklama kutusunun bu görünümde çizilip çizilmeyeceğini belirler.
+    public void setLejantGoster(boolean goster) {
+        lejantGoster = goster;
+        ciz();
     }
 
     // Kavşağı güncel duruma göre baştan çizer ve bu adımda geçen araçları kaydırarak gösterir.
@@ -112,11 +122,14 @@ public class KavsakGorunumu extends Pane {
         kgKuyrugunuCiz(merkezX, merkezY);
         dbKuyrugunuCiz(merkezX, merkezY);
         etiketleriCiz(genislik, merkezX, merkezY);
-        lejantCiz(genislik);
+        if (lejantGoster) {
+            lejantCiz();
+        }
     }
 
     private void baslikCiz() {
-        Label baslik = new Label("KAVŞAK");
+        String olasilik = String.format(TR, "%.2f", kavsak.getGelmeOlasiligi());
+        Label baslik = new Label(kavsak.getAd().toUpperCase(TR) + " · GELME OLASILIĞI " + olasilik);
         baslik.getStyleClass().add("bolum-basligi");
         baslik.setLayoutX(KENAR_BOSLUGU);
         baslik.setLayoutY(8);
@@ -275,17 +288,17 @@ public class KavsakGorunumu extends Pane {
         getChildren().addAll(kgEtiketi, dbEtiketi, otoparkYonu);
     }
 
-    // Sağ üst köşeye araç tiplerini ve şekillerini gösteren açıklama kutusunu çizer.
-    private void lejantCiz(double genislik) {
-        VBox lejant = new VBox(4);
+    // Sol üst köşeye, başlığın altına araç tiplerini ve şekillerini gösteren açıklama kutusunu çizer.
+    private void lejantCiz() {
+        VBox lejant = new VBox(2);
         lejant.getChildren().addAll(
                 lejantSatiri("Otomobil"),
                 lejantSatiri("Motosiklet"),
                 lejantSatiri("Kamyon"),
                 lejantSatiri("Ambulans")
         );
-        lejant.setLayoutX(genislik - KENAR_BOSLUGU - 112);
-        lejant.setLayoutY(8);
+        lejant.setLayoutX(KENAR_BOSLUGU);
+        lejant.setLayoutY(BASLIK_ALANI);
         getChildren().add(lejant);
     }
 
@@ -295,7 +308,8 @@ public class KavsakGorunumu extends Pane {
         simge.setScaleY(0.75);
         Label etiket = new Label(tipAdi);
         etiket.getStyleClass().add("kuyruk-etiketi");
-        HBox satir = new HBox(6, simge, etiket);
+        // Group, küçültülmüş şeklin satırda da küçük yer kaplamasını sağlar.
+        HBox satir = new HBox(6, new Group(simge), etiket);
         satir.setAlignment(Pos.CENTER_LEFT);
         return satir;
     }

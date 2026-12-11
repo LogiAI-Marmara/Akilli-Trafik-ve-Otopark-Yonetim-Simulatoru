@@ -12,6 +12,9 @@ public class Kavsak {
     private double gelmeOlasiligi;
 
     public Kavsak(String ad, IsikKontrolcusu kontrolcu, int gecisKapasitesi, double gelmeOlasiligi) {
+        if (gelmeOlasiligi < 0.0 || gelmeOlasiligi > 1.0) {
+            throw new IllegalArgumentException("Gelme olasılığı 0.0 ile 1.0 arasında olmalı: " + gelmeOlasiligi);
+        }
         this.ad = ad;
         this.kuzeyGuney = new Yol("Kuzey-Güney");
         this.doguBati = new Yol("Doğu-Batı");

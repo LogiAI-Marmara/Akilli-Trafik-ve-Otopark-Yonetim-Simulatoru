@@ -23,6 +23,8 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -35,11 +37,13 @@ import javafx.util.Duration;
 import simulator.model.AdimRaporu;
 import simulator.model.AkilliKontrolcu;
 import simulator.model.Ayarlar;
+import simulator.model.Kavsak;
 import simulator.model.Otopark;
 import simulator.model.IsikKontrolcusu;
 import simulator.model.SabitKontrolcu;
 import simulator.model.Simulasyon;
 import simulator.model.SimulasyonSonucu;
+import simulator.veri.KavsakKaydi;
 import simulator.veri.VeriErisimException;
 import simulator.veri.VeritabaniYoneticisi;
 
@@ -49,6 +53,8 @@ public class UygulamaFx extends Application {
         "Seed", "Otopark sayısı", "Park yeri", "Yeşil süresi", "Geçiş kapasitesi",
         "Gelme olasılığı", "Min park süresi", "Max park süresi", "Toplam adım"
     };
+    private static final int EN_FAZLA_KAVSAK = 4;
+    private static final double KAVSAK_EN_AZ_GENISLIK = 440;
     private static final String[] ISTATISTIK_ETIKETLERI = {
         "Gelen araç", "Park eden", "Geri çevrilen", "Toplam gelir", "Ort. bekleme", "Anlık doluluk"
     };
@@ -60,7 +66,9 @@ public class UygulamaFx extends Application {
     private boolean oynuyor = false;
     private String bitisMetni = null;
 
-    private KavsakGorunumu kavsakGorunumu = new KavsakGorunumu();
+    private ArrayList<Double> ekKavsakOlasiliklari = new ArrayList<Double>();
+    private ArrayList<KavsakGorunumu> kavsakGorunumleri = new ArrayList<KavsakGorunumu>();
+    private HBox kavsakSirasi = new HBox(16);
     private OtoparkGorunumu otoparkGorunumu = new OtoparkGorunumu();
     private GrafikGorunumu grafikGorunumu = new GrafikGorunumu();
     private GecmisGorunumu gecmisGorunumu;
@@ -71,6 +79,8 @@ public class UygulamaFx extends Application {
     private Button oynatButonu = new Button("Oynat");
     private Button sifirlaButonu = new Button("Sıfırla");
     private Button karsilastirButonu = new Button("Karşılaştır");
+    private Button kavsakEkleButonu = new Button("Kavşak Ekle");
+    private Button kavsakKaldirButonu = new Button("Kavşağı Kaldır");
     private Button uygulaButonu = new Button("Uygula");
     private ComboBox<String> isikTipiKutusu = new ComboBox<String>();
     private TextField[] ayarKutulari = new TextField[9];
@@ -87,6 +97,13 @@ public class UygulamaFx extends Application {
             Files.createDirectories(klasor);
             vt = new VeritabaniYoneticisi(klasor.resolve("simulator.db").toString());
             ayarlar = vt.sonAyarlariGetir();
+            ArrayList<KavsakKaydi> kayitlar = vt.kavsaklariGetir();
+            for (int i = 0; i < kayitlar.size() && i < EN_FAZLA_KAVSAK - 1; i++) {
+                double olasilik = kayitlar.get(i).getGelmeOlasiligi();
+                if (olasilik >= 0.0 && olasilik <= 1.0) {
+                    ekKavsakOlasiliklari.add(olasilik);
+                }
+            }
         } catch (Exception e) {
             hataGoster("Veritabanı açılamadı: " + e.getMessage());
             vt = null;
@@ -166,11 +183,16 @@ public class UygulamaFx extends Application {
 
     private BorderPane simulasyonSekmesi() {
         VBox simAlani = new VBox();
-        kavsakGorunumu.setMinSize(0, 0);
+        // Kavşaklar yan yana dizilir; sığmazsa otopark kartlarındaki gibi yatay kaydırma çıkar.
+        ScrollPane kavsakAlani = new ScrollPane(kavsakSirasi);
+        kavsakAlani.setFitToWidth(true);
+        kavsakAlani.setFitToHeight(true);
+        kavsakAlani.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        kavsakAlani.setMinSize(0, 0);
         otoparkGorunumu.setMinSize(0, 0);
-        kavsakGorunumu.prefHeightProperty().bind(simAlani.heightProperty().multiply(0.55));
+        kavsakAlani.prefHeightProperty().bind(simAlani.heightProperty().multiply(0.55));
         otoparkGorunumu.prefHeightProperty().bind(simAlani.heightProperty().multiply(0.45));
-        simAlani.getChildren().addAll(kavsakGorunumu, otoparkGorunumu);
+        simAlani.getChildren().addAll(kavsakAlani, otoparkGorunumu);
 
         BorderPane sekme = new BorderPane();
         sekme.setCenter(simAlani);
@@ -212,6 +234,12 @@ public class UygulamaFx extends Application {
         karsilastirButonu.getStyleClass().add("buton-ikincil");
         karsilastirButonu.setMaxWidth(Double.MAX_VALUE);
         karsilastirButonu.setOnAction(e -> karsilastir());
+        kavsakEkleButonu.getStyleClass().add("buton-ikincil");
+        kavsakKaldirButonu.getStyleClass().add("buton-ikincil");
+        kavsakEkleButonu.setMaxWidth(Double.MAX_VALUE);
+        kavsakKaldirButonu.setMaxWidth(Double.MAX_VALUE);
+        kavsakEkleButonu.setOnAction(e -> kavsakEkle());
+        kavsakKaldirButonu.setOnAction(e -> kavsakKaldir());
 
         GridPane izgara = new GridPane();
         izgara.setHgap(8);
@@ -222,6 +250,8 @@ public class UygulamaFx extends Application {
             izgara.add(butonlar[i], i % 2, i / 2);
         }
         izgara.add(karsilastirButonu, 0, 2, 2, 1);
+        izgara.add(kavsakEkleButonu, 0, 3);
+        izgara.add(kavsakKaldirButonu, 1, 3);
         ColumnConstraints yarim = new ColumnConstraints();
         yarim.setPercentWidth(50);
         izgara.getColumnConstraints().addAll(yarim, yarim);
@@ -327,7 +357,7 @@ public class UygulamaFx extends Application {
         oynuyor = false;
         bitisMetni = null;
         ayarlar = yeniAyarlar;
-        sim = new Simulasyon(ayarlar, kontrolcuOlustur(isikTipiKutusu.getValue()));
+        sim = simulasyonOlustur(isikTipiKutusu.getValue());
         gunluk.getItems().clear();
         ayarKutulariniDoldur();
         ekraniYenile();
@@ -422,20 +452,93 @@ public class UygulamaFx extends Application {
         return new SabitKontrolcu(ayarlar.getYesilSuresi());
     }
 
+    // Ayarlardaki ilk kavşakla simülasyonu kurar, kullanıcının eklediği kavşakları sırayla ekler.
+    private Simulasyon simulasyonOlustur(String isikTipi) {
+        Simulasyon s = new Simulasyon(ayarlar, kontrolcuOlustur(isikTipi));
+        for (int i = 0; i < ekKavsakOlasiliklari.size(); i++) {
+            s.kavsakEkle(new Kavsak("Kavşak " + (i + 2), kontrolcuOlustur(isikTipi),
+                    ayarlar.getGecisKapasitesi(), ekKavsakOlasiliklari.get(i)));
+        }
+        return s;
+    }
+
+    // Yarıda kalmış bir simülasyon varsa sıfırlanmadan önce kullanıcıya sorar.
+    private boolean sifirlamaOnayi(String islem) {
+        if (sim.getAdimNo() == 0 || sim.bittiMi()) {
+            return true;
+        }
+        Alert onay = new Alert(Alert.AlertType.CONFIRMATION,
+                islem + " sonrası ekrandaki simülasyon sıfırlanacak. Devam edilsin mi?");
+        onay.setHeaderText(null);
+        temayiUygula(onay.getDialogPane());
+        onay.showAndWait();
+        return onay.getResult() == ButtonType.OK;
+    }
+
+    private void kavsakEkle() {
+        int yeniSira = sim.getKavsaklar().size() + 1;
+        TextInputDialog giris = new TextInputDialog(String.valueOf(ayarlar.getGelmeOlasiligi()));
+        giris.setTitle("Kavşak Ekle");
+        giris.setHeaderText("Kavşak " + yeniSira + " için araç gelme olasılığı (0.0 – 1.0)");
+        giris.setContentText("Gelme olasılığı:");
+        temayiUygula(giris.getDialogPane());
+        giris.showAndWait();
+        String metin = giris.getResult();
+        if (metin == null) {
+            return;
+        }
+        double olasilik;
+        try {
+            olasilik = Double.parseDouble(metin.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            hataGoster("Gelme olasılığı için 0.0 ile 1.0 arasında bir sayı girin.");
+            return;
+        }
+        if (olasilik < 0.0 || olasilik > 1.0) {
+            hataGoster("Gelme olasılığı 0.0 ile 1.0 arasında olmalı.");
+            return;
+        }
+        if (!sifirlamaOnayi("Kavşak eklendikten")) {
+            return;
+        }
+        ekKavsakOlasiliklari.add(olasilik);
+        yeniSimulasyon(ayarlar);
+        kavsakDuzeniniKaydet();
+    }
+
+    private void kavsakKaldir() {
+        if (ekKavsakOlasiliklari.isEmpty() || !sifirlamaOnayi("Kavşak kaldırıldıktan")) {
+            return;
+        }
+        ekKavsakOlasiliklari.remove(ekKavsakOlasiliklari.size() - 1);
+        yeniSimulasyon(ayarlar);
+        kavsakDuzeniniKaydet();
+    }
+
+    // İlk kavşak ayarlardan gelir; veritabanına yalnızca kullanıcının eklediği kavşaklar yazılır.
+    private void kavsakDuzeniniKaydet() {
+        if (vt == null) {
+            return;
+        }
+        ArrayList<Kavsak> eklenenler = new ArrayList<Kavsak>();
+        for (int i = 1; i < sim.getKavsaklar().size(); i++) {
+            eklenenler.add(sim.getKavsaklar().get(i));
+        }
+        try {
+            vt.kavsaklariKaydet(eklenenler);
+        } catch (VeriErisimException e) {
+            hataGoster(e.getMessage());
+        }
+    }
+
     // Aynı ayar ve seed ile sabit ve akıllı simülasyonu ekranda göstermeden bitirir.
     private void karsilastir() {
-        if (sim.getAdimNo() > 0 && !sim.bittiMi()) {
-            Alert onay = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Karşılaştırma sonrası ekrandaki simülasyon sıfırlanacak. Devam edilsin mi?");
-            onay.setHeaderText(null);
-            temayiUygula(onay);
-            if (onay.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
-                return;
-            }
+        if (!sifirlamaOnayi("Karşılaştırma")) {
+            return;
         }
-        Simulasyon sabit = new Simulasyon(ayarlar, kontrolcuOlustur("Sabit"));
+        Simulasyon sabit = simulasyonOlustur("Sabit");
         sabit.adim(ayarlar.getToplamAdim());
-        Simulasyon akilli = new Simulasyon(ayarlar, kontrolcuOlustur("Akıllı"));
+        Simulasyon akilli = simulasyonOlustur("Akıllı");
         akilli.adim(ayarlar.getToplamAdim());
         SimulasyonSonucu a = sabit.sonucuAl();
         SimulasyonSonucu b = akilli.sonucuAl();
@@ -470,7 +573,7 @@ public class UygulamaFx extends Application {
         pencere.setTitle("Karşılaştırma");
         pencere.setHeaderText("Sabit ve akıllı ışık, aynı ayar ve seed");
         pencere.getDialogPane().setContent(tablo);
-        temayiUygula(pencere);
+        temayiUygula(pencere.getDialogPane());
         pencere.showAndWait();
         yeniSimulasyon(ayarlar);
     }
@@ -489,12 +592,35 @@ public class UygulamaFx extends Application {
     // ---------- Ekranı yenileme ----------
 
     private void ekraniYenile() {
-        kavsakGorunumu.guncelle(sim.getKavsaklar().get(0));
+        ArrayList<Kavsak> kavsaklar = sim.getKavsaklar();
+        if (kavsakGorunumleri.size() != kavsaklar.size()) {
+            kavsakGorunumleriniKur(kavsaklar.size());
+        }
+        for (int i = 0; i < kavsaklar.size(); i++) {
+            kavsakGorunumleri.get(i).guncelle(kavsaklar.get(i));
+        }
         otoparkGorunumu.guncelle(sim.getOtoparklar());
         grafikGorunumu.guncelle(sim);
         baslikYaz();
         istatistikYaz();
         butonlariGuncelle();
+    }
+
+    // Kavşak sayısı kadar görünüm oluşturur; lejant yalnızca ilk kavşakta çizilir.
+    private void kavsakGorunumleriniKur(int sayi) {
+        while (kavsakGorunumleri.size() < sayi) {
+            KavsakGorunumu gorunum = new KavsakGorunumu();
+            gorunum.setMinWidth(KAVSAK_EN_AZ_GENISLIK);
+            gorunum.setPrefWidth(KAVSAK_EN_AZ_GENISLIK);
+            gorunum.setMinHeight(0);
+            HBox.setHgrow(gorunum, Priority.ALWAYS);
+            gorunum.setLejantGoster(kavsakGorunumleri.isEmpty());
+            kavsakGorunumleri.add(gorunum);
+        }
+        while (kavsakGorunumleri.size() > sayi) {
+            kavsakGorunumleri.remove(kavsakGorunumleri.size() - 1);
+        }
+        kavsakSirasi.getChildren().setAll(kavsakGorunumleri);
     }
 
     private void baslikYaz() {
@@ -533,6 +659,8 @@ public class UygulamaFx extends Application {
         oynatButonu.setText(oynuyor ? "Duraklat" : "Oynat");
         uygulaButonu.setDisable(oynuyor);
         karsilastirButonu.setDisable(oynuyor);
+        kavsakEkleButonu.setDisable(oynuyor || sim.getKavsaklar().size() >= EN_FAZLA_KAVSAK);
+        kavsakKaldirButonu.setDisable(oynuyor || ekKavsakOlasiliklari.isEmpty());
         isikTipiKutusu.setDisable(oynuyor);
         for (int i = 0; i < ayarKutulari.length; i++) {
             ayarKutulari[i].setDisable(oynuyor);
@@ -572,14 +700,14 @@ public class UygulamaFx extends Application {
     private void hataGoster(String mesaj) {
         Alert uyari = new Alert(Alert.AlertType.ERROR, mesaj);
         uyari.setHeaderText(null);
-        temayiUygula(uyari);
+        temayiUygula(uyari.getDialogPane());
         uyari.showAndWait();
     }
 
     // Diyaloglar ayrı bir pencerede açıldığı için ana sahnenin stil dosyalarını onlara da ekler.
-    private void temayiUygula(Alert diyalog) {
+    private void temayiUygula(DialogPane diyalog) {
         if (scene != null) {
-            diyalog.getDialogPane().getStylesheets().addAll(scene.getStylesheets());
+            diyalog.getStylesheets().addAll(scene.getStylesheets());
         }
     }
 }
