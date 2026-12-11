@@ -151,16 +151,19 @@ Akilli-Trafik-ve-Otopark-Yonetim-Simulatoru/
     │   ├── veri/
     │   │   ├── VeritabaniYoneticisi.java
     │   │   ├── ParkKaydi.java
+    │   │   ├── KavsakKaydi.java            (K4)
     │   │   └── VeriErisimException.java
     │   ├── arayuz/
     │   │   ├── Launcher.java
     │   │   ├── UygulamaFx.java
     │   │   ├── KavsakGorunumu.java
     │   │   ├── OtoparkGorunumu.java
+    │   │   ├── GrafikGorunumu.java         (K3)
     │   │   └── GecmisGorunumu.java
     │   └── TestSenaryolari.java
     └── resources/simulator/arayuz/
         ├── stil.css
+        ├── stil-koyu.css                   (K3)
         └── fonts/
             ├── Inter-Regular.ttf
             └── Inter-SemiBold.ttf
@@ -635,6 +638,7 @@ Kodda yalnızca bu sınıflar kullanılır. Yeni bir sınıf gerekirse önce `st
 | Butonlar | `buton-birincil`, `buton-vurgu`, `buton-ikincil` |
 | Araçlar | `arac-otomobil`, `arac-motosiklet`, `arac-kamyon` (K2'de `arac-ambulans`) |
 | Kavşak | `yol`, `isik-yesil`, `isik-kirmizi`, `kuyruk-etiketi` |
+| Grafik (K3) | Kod sınıf eklemez; `stil.css` JavaFX `LineChart`'ın kendi sınıflarını (`chart-plot-background`, `chart-title`, `axis`, `default-color0..3` vb.) `-renk-grafik-1..4` değişkenleriyle boyar |
 | Otopark | `park-yeri-bos`, `doluluk-cubugu` |
 | İstatistik | `istatistik-etiket`, `istatistik-deger` |
 | Günlük | `gunluk` |
@@ -740,9 +744,39 @@ Model değişmez. Yalnızca `simulator.arayuz` paketi ve stil dosyaları değiş
 
 *Serbest alan:* Bunların hepsi görsel tercihlerdir. Hangilerinin yapılacağına vakte göre karar verilir.
 
-**K2'den kalan küçük notlar** (K3'te ele alınacak; Kişi 3):
-- `Karşılaştır` butonuna basınca ekrandaki simülasyon uyarı vermeden sıfırlanıyor.
-- `stil.css`'teki `.arac-ambulans` kuralında renk değişken yerine doğrudan `white` yazılı; koyu tema eklendiğinde `-renk-yuzey` değişkenine çevrilmeli.
+**K2'den kalan küçük notlar** (ikisi de K3'te yapıldı):
+- ~~`Karşılaştır` butonuna basınca ekrandaki simülasyon uyarı vermeden sıfırlanıyor.~~ Yarıda kalmış bir simülasyon varsa önce onay sorulur.
+- ~~`.arac-ambulans` kuralında doğrudan `white` yazılı.~~ Artık `-renk-yuzey` kullanılır.
+
+### 7.1 K3'te yapılanlar
+
+Model değişmedi. Beş maddenin hepsi yapıldı.
+
+| Madde | Nerede | Not |
+|---|---|---|
+| Koyu tema | `stil-koyu.css`, `UygulamaFx` (başlıktaki `Koyu tema` / `Açık tema` butonu) | Koyu dosya `stil.css`'in üstüne eklenir ve aynı değişkenleri ezer. Diyaloglar (`Alert`, `TextInputDialog`) ayrı pencerede açıldığı için sahnenin stil dosyaları onların `DialogPane`'ine de eklenir; koyu tema diyaloglara da uygulanır |
+| Araç görünümü ve lejant | `KavsakGorunumu` | Otomobil yuvarlak köşeli dikdörtgen, Motosiklet daire, Kamyon uzun dikdörtgen, Ambulans elmas (`Polygon`); hepsinde tip harfi yazar. Lejant ilk kavşağın sol üstünde, başlığın altındadır |
+| Animasyon | `KavsakGorunumu` | Geçen araçlar `TranslateTransition` ile durma çizgisinden kavşak merkezine, oradan doğu kolunun ucuna (otopark yönü) kayar. Geçen araç, önceki ve yeni kuyruk karşılaştırılarak bulunur |
+| Kaydırıcılar | `UygulamaFx` | Park yeri, yeşil süresi ve gelme olasılığı kutularının altında `Slider` vardır; kutu ile kaydırıcı birbirini günceller |
+| Grafik | `GrafikGorunumu`, `UygulamaFx` ("Grafikler" sekmesi) | Aşağıda |
+
+#### `GrafikGorunumu` (extends `VBox`)
+```java
+public GrafikGorunumu()
+public void guncelle(Simulasyon s)   // o anki durumu grafiklere yeni nokta olarak ekler;
+                                     // farklı bir Simulasyon nesnesi gelirse eski çizgileri siler
+```
+- İki `LineChart` vardır. X ekseni adım numarasıdır.
+  - **Kuyruk uzunluğu:** Her kavşak için ayrı bir çizgi (KG + DB kuyruğunun toplamı). Kavşak bazında seçildi, çünkü toplam kuyrukta hangi kavşağın tıkandığı görünmez.
+  - **Otopark doluluğu:** Bütün otoparkların toplam doluluğu (%), 0–100 sabit eksen. İstatistikteki "Anlık doluluk" ile aynı ölçüdür.
+- `UygulamaFx.ekraniYenile()` her çağrıldığında `guncelle(sim)` çağrılır. Aynı adım iki kez eklenmez. `Sıfırla`, `Uygula`, ışık tipi değişimi ve kavşak ekleme/kaldırma yeni bir `Simulasyon` oluşturduğu için grafik kendiliğinden temizlenir.
+- Grafiğin geçmişi görünümde tutulur, çünkü model adım adım geçmiş saklamaz (K3'te model değişmez). Bu, "ekran durum tutmaz" kuralının tek istisnasıdır.
+- Renkler `stil.css` ve `stil-koyu.css`'teki `-renk-grafik-1..4` değişkenlerinden gelir.
+
+#### K3'te yapılmayan / sınırlı kalanlar
+- Animasyon araçları park yerine kadar götürmez; kavşak görünümünün doğu ucunda biter. Otopark kartı ayrı bir görünümdür.
+- Aynı adımda gelip hemen geçen araç (ör. yeşil yöne gelen ve kuyruğu boş bulan ambulans) önceki kuyrukta olmadığı için animasyonla gösterilmez. Bunu göstermek için modelin "bu adımda geçenler"i kavşak bazında vermesi gerekir.
+- `10 Adım` tek seferde `sim.adim(10)` çağırdığı için grafiğe 10 adımda bir nokta eklenir; ara adımlar çizgiyle birleştirilir.
 
 ---
 
@@ -757,6 +791,56 @@ Model değişmez. Yalnızca `simulator.arayuz` paketi ve stil dosyaları değiş
 - **Veritabanı:** Yeni tablo eklenir: `kavsaklar (id, ad, gelme_olasiligi, sira)`. Kullanıcının oluşturduğu kavşak düzeni bu tabloda saklanır ve açılışta geri yüklenir.
 
 *Serbest alan:* Kavşakların ekrandaki yerleşimi.
+
+### 8.1 K4'te yapılanlar
+
+**Model**
+- `Simulasyon.kavsakEkle(Kavsak k)`: kavşağı listenin sonuna ekler. 5.2'deki adım sırası değişmedi: yeni araç gelişi ve kavşak adımı listedeki her kavşak için sırayla yapılır, bütün kavşaklardan geçen araçlar 5. adımda `YonlendirmeSistemi`'nin seçtiği ortak otoparklara girer.
+- `Kavsak` constructor'ı gelme olasılığını kontrol eder: 0.0–1.0 dışındaysa `IllegalArgumentException`.
+
+**Veritabanı**
+```sql
+CREATE TABLE IF NOT EXISTS kavsaklar (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    ad               TEXT    NOT NULL,   -- "Kavşak 2", "Kavşak 3", ...
+    gelme_olasiligi  REAL    NOT NULL,
+    sira             INTEGER NOT NULL    -- 1'den başlar, ekleme sırası
+);
+```
+```java
+public void kavsaklariKaydet(ArrayList<Kavsak> kavsaklar) throws VeriErisimException
+// eski düzeni siler, verilenleri sira = 1, 2, ... ile yazar; tek işlemde
+public ArrayList<KavsakKaydi> kavsaklariGetir() throws VeriErisimException
+// sıraya göre; kayıt yoksa boş liste
+```
+`KavsakKaydi` (`simulator.veri`): `ad`, `gelmeOlasiligi`, `sira`; constructor ve getter'lar. `ParkKaydi` ile aynı yapıdadır.
+
+**Karar — tabloda yalnızca kullanıcının eklediği kavşaklar durur.** Kavşak 1, `Simulasyon` constructor'ında `Ayarlar`'dan oluşturulur ve gelme olasılığı zaten `ayarlar` tablosundadır. Aynı değerin iki tabloda tutulmaması için Kavşak 1 `kavsaklar` tablosuna yazılmaz.
+
+**Arayüz**
+- D bölgesinin dördüncü satırında iki buton: `Kavşak Ekle` ve `Kavşağı Kaldır` (ikincil buton). `Kavşak Ekle`, yeni kavşağın gelme olasılığını bir `TextInputDialog` ile sorar (varsayılan: ayarlardaki değer). Geçersiz giriş `Alert` ile gösterilir. `Kavşağı Kaldır` en son ekleneni kaldırır; eklenen kavşak yoksa pasiftir.
+- Kavşak eklemek ya da kaldırmak simülasyonu **baştan başlatır** (yarıdaysa önce onay sorulur) ve düzeni hemen `kavsaklariKaydet` ile yazar. Çalışan simülasyona kavşak eklenmez; böylece kaydedilen her sonuç tek bir kavşak düzenine aittir ve aynı seed aynı sonucu verir.
+- Açılışta `kavsaklariGetir()` ile düzen okunur. `UygulamaFx`, kavşakların gelme olasılıklarını bir listede tutar ve her yeni `Simulasyon`'u (ekrandaki, `Sıfırla`, `Uygula` ve `Karşılaştır`'ın iki simülasyonu) bu listeyle kurar. Bu yüzden Karşılaştır da bütün kavşaklarla çalışır.
+- Eklenen kavşaklar ışık tipi, yeşil süresi ve geçiş kapasitesini ayarlardan alır; yalnızca gelme olasılığı kendinedir.
+- En fazla **4 kavşak** eklenebilir (Kavşak 1 dahil). Daha fazlası ekranda okunmaz hale geliyordu.
+- **Yerleşim:** Her kavşak ayrı bir `KavsakGorunumu` ile çizilir. `UygulamaFx`, bunları B bölgesinde yatay bir `HBox` içinde yan yana dizer. Her biri en az 440 px genişliktedir. Sığmazlarsa, otopark kartlarında olduğu gibi yatay kaydırma çıkar (1280 px pencerede 2 kavşak yan yana sığar). Kavşak başlığında adı ve gelme olasılığı yazar (`KAVŞAK 2 · GELME OLASILIĞI 0,30`). Lejant yalnızca ilk kavşakta çizilir (`setLejantGoster(boolean)`).
+- **Tasarımdan sapma:** 8. bölüm "`KavsakGorunumu` birden fazla kavşağı yan yana çizecek şekilde düzenlenir" diyordu. Bunun yerine `KavsakGorunumu` tek kavşak çizmeye devam eder ve birden fazla örneği yan yana konur. Böylece `guncelle(Kavsak k)` imzası değişmedi ve her kavşağın animasyon durumu kendi görünümünde kalır. Eklenen tek `public` metot `setLejantGoster(boolean)`'dır.
+- **İstatistik ve grafik:** İstatistik bölgesindeki (F) değerler bütün kavşakların toplamıdır (gelen araç, ortalama bekleme vb.), çünkü otoparklar ortaktır ve sonuç tek bir `SimulasyonSonucu`'dur. Kuyruklar Grafikler sekmesinde kavşak bazında ayrı çizgilerle gösterilir.
+
+**Yeni testler (5.10'a ek)**
+
+| # | Test | Beklenen |
+|---|---|---|
+| 15 | Kavşak ekleme | `kavsakEkle` sonrası listede 2 kavşak var; ilk kavşak yerinde, yeni kavşak sonda |
+| 16 | Geçersiz kavşak olasılığı | Gelme olasılığı 1.5 olan `Kavsak` → `IllegalArgumentException` |
+| 17 | Çoklu kavşakta araç akışı | Kavşak 1 olasılık 0.0, Kavşak 2 olasılık 1.0, yeşil 5, kapasite 2, 10 adım: 20 araç gelir, Kavşak 1 boş kalır, 15 araç geçer, Kavşak 2'de KG kuyruğu 5 / DB 0, geri çevrilen yok, park edenler "Otopark 1"de |
+| 18 | Kavşaklar tablosu | Yazılan 2 kavşak aynı ad, olasılık ve sırayla okunur; 1 kavşakla yeniden yazınca 1, boş listeyle yazınca 0 kayıt kalır |
+
+K3 modele dokunmadığı için K3'e ait model testi yoktur.
+
+**K4'te yapılmayanlar**
+- `simulasyonlar` tablosunda kavşak sayısı ve olasılıkları tutulmuyor. Geçmiş sekmesinde farklı kavşak düzenleriyle yapılmış çalışmalar ayırt edilemez. Bunun için şemaya bir sütun eklemek gerekir (10.3'e göre ekip kararı).
+- Kavşaklar birbirine bağlı değildir (bir kavşaktan çıkan araç diğerine gitmez); 8. bölümdeki "bağımsız kavşak" tanımına uygun olarak hepsi doğrudan ortak otoparklara gider.
 
 ---
 
