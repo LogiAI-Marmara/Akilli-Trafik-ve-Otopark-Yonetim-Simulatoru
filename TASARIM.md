@@ -1,0 +1,230 @@
+# TASARIM — Akıllı Trafik ve Otopark Yönetim Simülatörü
+
+Bu belge projenin tasarımıdır. Kod bu belgeye uyar; tasarım değişirse önce bu belge güncellenir.
+
+## 1. Ne simüle ediliyor?
+
+Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşak, onları birbirine bağlayan çift yönlü yollar,
+şehrin kenarında 5 giriş/çıkış kapısı ve yol kenarında 4 otopark.
+
+- Araçlar kapılardan şehre girer. Bir kısmı (%65) park etmek ister, geri kalanı şehirden geçip başka bir kapıdan çıkar.
+- Araçlar şeritte sağdan gider, öndeki araca ve kırmızı ışığa göre yavaşlar ve durur.
+- Her kavşağa gelmeden önce hedefine giden en kısa yolu hesaplar ve yön seçer (sinyal verir).
+- Park etmek isteyen araç otoparka girer, bir süre park eder, sonra çıkıp şehri terk eder.
+- Ambulans düğmeyle gönderilir; önündeki kavşakların ışıkları ona yeşil yanar.
+
+İki "akıllı" sistem vardır; ikisi de kullanıcı tarafından açılıp kapatılır, böylece fark ekranda görülür:
+
+| Sistem | Klasik mod | Akıllı mod |
+|---|---|---|
+| Trafik ışıkları | Her yön sırayla 6 sn yeşil (sabit süre) | Bekleyen aracı en çok olan yöne yeşil; kimse beklemiyorsa yeşil uzar, yeşil yön boşalınca erken biter |
+| Rota | En kısa yol (uzunluk) | En kısa yol + yoğunluk cezası (şeritteki her araç maliyeti artırır), araçlar sıkışık yoldan kaçar |
+| Otopark | Araç en yakın otoparka gider; doluysa kapıdan döner, sıradakini dener | Merkezi yönetim boş yeri olan en yakın otoparkta araca yer **rezerve eder**; araç boşuna dolaşmaz |
+
+Her iki modda da: ambulansa öncelik, otopark ücretinin doluluğa göre artması (dinamik ücret).
+
+## 2. Harita
+
+Mantıksal harita boyutu 1140 x 740 birimdir (ekranda pencereye sığacak şekilde ölçeklenir).
+
+```
+            Kuzey                         KuzeyDogu
+              |                              |
+   K1 ------- K2 ------- K3 ------- K4 ----(O4: K3->K4 seridi)
+   |          |          |          |
+Bati- K5 --- K6 ------- K7 ------- K8 ---- Dogu
+   |  (O2: K5->K6)  (O1: K7->K6)    |  (O3: K8->K12)
+   K9 ------- K10 ------ K11 ------ K12
+                          |
+                        Guney
+```
+
+- Kavşaklar: x = 180, 440, 700, 960; y = 130, 370, 610. Kavşak kutusunun yarı genişliği 22 birim.
+- Kapılar (SehirGirisi): Bati (0,370) - K5, Kuzey (440,0) - K2, KuzeyDogu (960,0) - K4, Dogu (1140,370) - K8, Guney (700,740) - K11.
+- Yollar: komşu kavşaklar arası 17 yol + 5 kapı yolu = 22 yol, her biri 2 şerit (44 şerit).
+- Otoparklar bir şeridin sağ kenarına bağlıdır; yalnızca o şeritten girilir ve o şeride çıkılır:
+
+| Ad | Şerit | Kapasite | Taban ücret |
+|---|---|---|---|
+| O1 Merkez | K7 -> K6 | 8 | 20 TL |
+| O2 Carsi | K5 -> K6 | 6 | 15 TL |
+| O3 Hastane | K8 -> K12 | 8 | 25 TL |
+| O4 Park | K3 -> K4 | 6 | 15 TL |
+
+- Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); diğer bloklarda binalar vardır. Bunlar yalnızca süstür, modelde yoktur.
+
+### Geometri
+- Şerit, yolun ortasından 7 birim sağa kaydırılmış düz bir çizgidir. Sağ taraf, ilerleme yönü `(dx, dy)` iken `(-dy, dx)` yönüdür (ekranda y aşağı doğru büyür).
+- Şerit kavşak tarafında kavşak yarıçapı kadar kısaltılır; kapı tarafında kısaltılmaz.
+- Araç şerit üzerindeki konumunu tek bir sayıyla tutar: şeridin başından itibaren ön tamponunun mesafesi (`konum`).
+- **Kavşaktan geçiş:** Araç sonraki şeride `konum = -gecisUzunlugu` ile geçer. Konum negatifken araç, eski şeridin bitiş noktasından yeni şeridin başlangıç noktasına
+  ikinci dereceden Bezier eğrisiyle çizilir. Kontrol noktası iki şeridin doğrularının kesiştiği köşedir (ızgarada: yatay şeritten geliyorsa `(bitis.x, baslangic.y)`, dikeyden geliyorsa `(baslangic.x, bitis.y)`). Düz gidişte eğri düz çizgi olur.
+
+## 3. Sınıflar ve sorumlulukları
+
+Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (dosyaya kaydetme), `trafik.arayuz` (JavaFX ekranı).
+
+### trafik.model
+
+| Sınıf | Tür | Sorumluluk |
+|---|---|---|
+| `Nokta` | sınıf | x, y koordinatı; uzaklık, iki nokta arası ara nokta, Bezier eğrisi noktası |
+| `Dugum` | **abstract** | Haritadaki bir düğüm: ad, konum, gelen ve çıkan şeritler. Soyut metotlar: `getYaricap()`, `gecisIzniVar(Serit gelen, Arac arac)` |
+| `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Işık kontrolcüsünü kullanır, ambulansa öncelik verir |
+| `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
+| `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu |
+| `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), boşluk sorguları |
+| `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
+| `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
+| `Ambulans` | Arac'tan türer | Hızlı, park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar |
+| `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
+| `IsikRengi` | enum | YESIL, SARI, KIRMIZI |
+| `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
+| `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
+| `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
+| `Otopark` | sınıf | Park yerleri dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
+| `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
+| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon) |
+| `Harita` | sınıf | Düğümler, yollar, otoparklar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
+| `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan, yeniden yönlendirme, gelir, ortalama bekleme |
+| `Simulasyon` | sınıf | Bütün modeli bir arada tutar ve `adim(dt)` ile ilerletir; araç üretir, kullanıcı komutlarını uygular, olay günlüğü tutar |
+
+### trafik.kayit
+
+| Sınıf | Sorumluluk |
+|---|---|
+| `KayitYoneticisi` | Simülasyonun durumunu metin dosyasına yazar ve dosyadan geri kurar |
+| `KayitHatasi` | Exception'dan türer; dosya yok, okunamıyor ya da bozuksa fırlatılır |
+
+### trafik.arayuz
+
+| Sınıf | Sorumluluk |
+|---|---|
+| `Baslat` | `main` metodu; JavaFX'i başlatır (tek jar paketinde ana sınıf budur) |
+| `Uygulama` | `Application`'dan türer; pencere, üst çubuk, animasyon döngüsü (`AnimationTimer`), fare tıklamaları |
+| `HaritaCizici` | Canvas üzerine haritayı, ışıkları, otoparkları, araçları ve seçili aracın rotasını çizer |
+| `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü, seçili araç bilgisi |
+
+## 4. Bir simülasyon adımında olanlar — `Simulasyon.adim(dt)`
+
+Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'lik parçalar halinde `adim` çağırır.
+
+1. `sure += dt`.
+2. **Araç üretimi:** `uretimSayaci += dt * yogunluk / 60`. Sayaç 1'i geçtikçe rastgele bir kapıda (yolu açık ve girişi boşsa) yeni Otomobil doğar.
+   %65 ihtimalle park etmek ister: `OtoparkYonetimi.otoparkSec` hedef otopark seçer. Seçilemezse ya da park istemiyorsa hedefi başka bir kapıdır.
+3. **Işıklar:** her `Kavsak.guncelle(dt)`:
+   - Gelen şeritlerden birinde ambulans varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
+   - Yoksa YESIL fazında `kontrolcu.yesilBitsinMi(...)` true ise SARI'ya geçilir; SARI 1,5 sn sürer, sonra `kontrolcu.sonrakiYesil(...)` yeşil olur.
+4. **Araçlar:** her araç durumuna göre:
+   - **YOLDA:** `bosluk` hesaplanır = aracın ön tamponunun gidebileceği en uzak mesafe:
+     - öndeki aracın arka tamponuna kadar, 6 birim güvenlik payı bırakarak (öndeki yoksa ve sonraki şerit belliyse, sonraki şeritteki son araca bakılır);
+     - hedef otopark bu şeritteyse otopark girişine kadar;
+     - şeridin sonundaki düğüm `gecisIzniVar` vermiyorsa şerit sonuna (durma çizgisi) kadar.
+     Sonra `arac.ilerle(dt, bosluk)`:
+     `hedefHiz = min(maxHiz, sqrt(2 * 120 * bosluk))` (durma mesafesi formülü: bu hızla gidersem bosluk içinde durabilirim).
+     Hız hedefin altındaysa 60 birim/sn² ivmeyle artar, üstündeyse hemen hedefe iner. Araç bosluk'tan fazla ilerleyemez.
+     Hız 3'ün altındaysa bekleme süresine eklenir.
+   - Otopark girişine vardıysa `Otopark.parkEt` denenir: başarılıysa ücret alınır, durum PARKA_GIRIYOR olur.
+     `OtoparkDoluHatasi` yakalanırsa araç bu otoparkı "denendi" listesine ekler, yönetimden yeni otopark ister (yoksa çıkışa yönelir), olay günlüğüne yazılır.
+   - Şerit sonunu geçtiyse: sonu SehirGirisi ise araç şehirden ayrılır (istatistiğe bekleme süresi eklenir); Kavsak ise önceden seçilmiş sonraki şeride geçer ve yeni şerit için tekrar `yonSec` yapılır.
+   - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.
+   - **PARKTA:** park süresi (25-55 sn) dolunca hedef olarak rastgele bir kapı seçer, PARKTAN_CIKIYOR olur.
+   - **PARKTAN_CIKIYOR:** 0,8 sn'de geri geri yola kayar; şeritte otopark önü boşsa yerini boşaltıp şeride girer, YOLDA olur.
+5. AYRILDI durumundaki araçlar listeden silinir.
+
+### Yön seçimi — `Simulasyon.yonSec(arac)`
+Araç bir şeride girdiğinde (ve yol kapanınca/açılınca) çağrılır:
+- Şerit bir kapıda bitiyorsa sonraki şerit yoktur (araç çıkacak).
+- Hedef otopark bu şeritte ve araç henüz geçmediyse sonraki şerit yoktur (araç park edecek).
+- Değilse `Harita.rotaBul` ile hedefe en kısa rota bulunur, ilk şeridi `sonrakiSerit` olur.
+- Otoparka rota yoksa (yol kapalı) araç o otoparktan vazgeçip yenisini ister. Kapıya rota yoksa açık rastgele bir devam şeridi seçilir.
+
+### En kısa rota — `Harita.rotaBul` (Dijkstra)
+Graf düğümleri **şeritlerdir**; bir şeritten, bittiği düğümden çıkan şeritlere geçilir (U dönüşü hariç, kapalı şeritler hariç).
+Maliyet = şerit uzunluğu (+ akıllı trafikte şeritteki araç sayısı x 40). En küçük toplam maliyetli şerit seçilip komşuları güncellenir;
+hedef şeride ulaşınca `onceki` bağlantılarından geriye doğru rota çıkarılır. Rota yoksa `null` döner.
+
+### Kavşağa giriş izni — `Kavsak.gecisIzniVar(gelen, arac)`
+- Işık YESIL ve sonraki şerit açık ve sonraki şeridin girişi tıkalı değil (son araç girişte durmuyor) ise izin var.
+- Işık SARI ise yalnızca araç durma mesafesi içinde duramayacaksa izin var (`hiz² / (2*120) > kalan mesafe`).
+- `SehirGirisi.gecisIzniVar` her zaman true (araç şehirden çıkar).
+
+### Akıllı ışık — `AkilliKontrol`
+- `yesilBitsinMi`: en az 3 sn yeşil kalır. Başka yönde bekleyen yoksa yeşil devam eder. 15 sn'yi geçtiyse biter. Yeşil şeritte kavşağa son 80 birimde yaklaşan araç kalmadıysa erken biter.
+- `sonrakiYesil`: bekleyen aracı en çok olan şerit; eşitlikte sıradaki.
+
+## 5. Veri saklama
+
+`KayitYoneticisi` simülasyonu `kullanıcı klasörü/.akilli-trafik/kayit.txt` dosyasına düz metin olarak yazar (paketlenmiş .exe'de de yazılabilir bir yer).
+Her satır `anahtar=deger`:
+
+```
+# Akilli Trafik ve Otopark Simulatoru kayit dosyasi
+kayitTarihi=2026-12-11 23:40
+sure=312.5
+yogunluk=30.0
+akilliTrafik=true
+akilliOtopark=true
+istatistik=giren;cikan;parkEden;parkBulamayan;yenidenYonlendirme;gelir;toplamBekleme;beklemeOlculen
+kapaliYol=K6-K7
+otopark=O1 Merkez;5;240.0;false      (ad;dolu yer;gelir;kapali)
+```
+
+- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın doluluğu, geliri ve açık/kapalı durumu yazılır. Yoldaki araçlar kaydedilmez.
+- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, her otoparka kayıttaki kadar park etmiş araç yerleştirilir (kalan park süresi rastgele).
+- Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
+
+## 6. Ekran ve etkileşimler
+
+Pencere iki bölümdür: solda harita (Canvas, pencereye göre ölçeklenir), sağda kontrol paneli. Gece şehir teması:
+iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi sodyum lambası amberi. Trafik ışığı ve doluluk renkleri işlevseldir (yeşil/sarı/kırmızı).
+
+**Haritada görünenler**
+- Asfalt yollar, kesikli orta çizgi, durma çizgileri; kapalı yolda kırmızı-beyaz bariyer ve "KAPALI".
+- Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
+- Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
+- Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, kırmızı şeritli, mavi-kırmızı çakarlı.
+- Dolu otoparka gelen araçta kısa süreli "DOLU" yazısı (klasik modda).
+- Seçili aracın etrafında halka ve hedefine kadar kesikli rota çizgisi.
+
+**Kontrol paneli**
+- Başlat/Duraklat, Yeniden başlat, Ambulans gönder, Kaydet, Yükle.
+- Simülasyon hızı (0,5x-4x), trafik yoğunluğu (araç/dk, 5-60).
+- Trafik modu: Sabit süreli / Akıllı. Otopark modu: Klasik / Akıllı.
+- İstatistikler: şehirdeki araç, şu an bekleyen araç, ortalama bekleme, park eden, park bulamayan, dolu otoparktan dönen, toplam gelir.
+- Son 2 dakikada bekleyen araç sayısı grafiği (LineChart).
+- Otopark listesi: doluluk çubukları ve ücretler.
+- Seçili araç bilgisi; olay günlüğü (son olaylar).
+
+**Fare**
+- Araca tıkla: seç (rota ve bilgileri görünür).
+- Otoparka tıkla: kapat/aç (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
+- Yola tıkla: kapat/aç (bütün araçlar yön seçimini yeniler).
+
+## 7. Hocanın 10 kriteri nerede?
+
+| # | Kriter | Nerede |
+|---|---|---|
+| 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
+| 2 | En az 3 class | 25 sınıf/arayüz/enum (bkz. bölüm 3) |
+| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `Ambulans` extends `Arac`; `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
+| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans` `getMaxHiz`, `getTurAdi`; `Ambulans.oncelikliMi`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `Harita.rotaBul(Serit, SehirGirisi)` ve `rotaBul(Serit, Otopark)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
+| 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
+| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi) |
+| 7 | Interface | `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
+| 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
+| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas), `KontrolPaneli` |
+| 10 | Hata yakalama | `OtoparkDoluHatasi`: `Otopark.parkEt` fırlatır, `Simulasyon` yakalar ve aracı yönlendirir. `KayitHatasi`: `KayitYoneticisi` IOException/NumberFormatException'ı sarar, `Uygulama` yakalayıp uyarı gösterir |
+
+## 8. Testler
+
+`src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
+otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota ve yol kapama,
+sabit ve akıllı ışık kararları, ambulans önceliği, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme,
+kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
+
+## 9. Derleme, çalıştırma, paketleme
+
+- Java 21, JavaFX 21, Maven. `mvn test`, `mvn javafx:run`.
+- `mvn package` tek jar üretir (`target/akilli-trafik.jar`, JavaFX Windows kütüphaneleri dahil; ana sınıf `trafik.arayuz.Baslat`).
+- Windows paketi: `paketle.bat` JDK 21'in `jpackage` aracıyla `--type app-image` üretir: `paket/AkilliTrafik/AkilliTrafik.exe`. Paket çıktıları commit'lenmez.
