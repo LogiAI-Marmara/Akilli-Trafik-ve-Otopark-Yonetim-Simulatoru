@@ -142,12 +142,12 @@ class SimulasyonTest {
     private Arac batidanParkEtmekIsteyenArac(Simulasyon sim) {
         Harita h = sim.getHarita();
         Otomobil a = new Otomobil(1, "#fff", 60);
-        a.seriteGir(h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0);
+        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
         sim.getAraclar().add(a);
         a.setParkEtmekIstiyor(true);
         a.setHedefOtopark(sim.getOtoparkYonetimi().otoparkSec(a));
         if (a.getHedefOtopark() == null) {
-            a.setHedefGiris((SehirGirisi) dugum(h, "Doğu"));
+            a.setHedefGiris((SehirGirisi) dugum(h, "Doğu 2"));
         }
         sim.yonSec(a);
         return a;
@@ -287,7 +287,7 @@ class SimulasyonTest {
             }
         }
         Otomobil a = new Otomobil(1, "#fff", 60);
-        a.seriteGir(h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0);
+        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
         OtoparkYonetimi yonetim = sim.getOtoparkYonetimi();
         assertNull(yonetim.otoparkSec(a, Simulasyon.YOLDA_ARAMA_MESAFESI), "boş yer yalnızca uzakta");
         assertTrue(park.yerIndeksi(a) < 0, "uzaktaki yer ayrılmaz");
@@ -316,7 +316,7 @@ class SimulasyonTest {
     void yolKapaninca_aracYonunuYeniler() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu"));
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
         assertEquals("K5->K6", a.getSonrakiSerit().toString());
 
         sim.yolDurumDegistir(h.yolBul("K5-K6"));
@@ -330,12 +330,12 @@ class SimulasyonTest {
         Harita h = sim.getHarita();
         Otopark carsi = h.otoparkBul("Çarşı");                  // K5 -> K6 şeridinin ortasında
         Serit k5k6 = carsi.getSerit();
-        Arac a = aracKoy(sim, k5k6, 0, (SehirGirisi) dugum(h, "Doğu"));
+        Arac a = aracKoy(sim, k5k6, 0, (SehirGirisi) dugum(h, "Doğu 2"));
         assertTrue(a.otoparkOnunde(carsi));
         assertFalse(a.otoparkOnunde(h.otoparkBul("Merkez")), "başka şeritteki otopark önünde değil");
         assertFalse(a.otoparkOnunde(null));
 
-        Arac gecmis = aracKoy(sim, k5k6, carsi.getKonum() + 20, (SehirGirisi) dugum(h, "Doğu"));
+        Arac gecmis = aracKoy(sim, k5k6, carsi.getKonum() + 20, (SehirGirisi) dugum(h, "Doğu 2"));
         assertFalse(gecmis.otoparkOnunde(carsi), "otoparkı geçmiş araç için otopark önünde değil");
     }
 
@@ -343,8 +343,8 @@ class SimulasyonTest {
     void aracRotasiniSaklar_kavsaktaRotaninIlkSeridineGecer() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
-        Serit bas = h.seritBul(dugum(h, "Batı"), dugum(h, "K5"));
-        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu");
+        Serit bas = h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5"));
+        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 2");
         Arac a = aracKoy(sim, bas, 0, dogu);
         assertEquals(h.rotaBul(bas, dogu), a.getRota(), "araç hesaplanan en kısa rotayı saklar");
         assertSame(a.getRota().get(0), a.getSonrakiSerit());
@@ -361,7 +361,7 @@ class SimulasyonTest {
     void yolKapaninca_saklananRotadaKapaliSeritKalmaz() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu"));
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
         Yol kapanan = a.getRota().get(1).getYol();
         sim.yolDurumDegistir(kapanan);
         assertFalse(a.getRota().isEmpty());
@@ -499,10 +499,10 @@ class SimulasyonTest {
         // Kural: aynı şeritten önce giren araç başka yöne dönse de, arka tamponu kavşaktan çıkana kadar arkadaki onu takip eder.
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Serit giris = h.seritBul(dugum(h, "Batı"), dugum(h, "K5"));
-        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey"));
+        Serit giris = h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5"));
+        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey 2"));
         Arac arkadaki = aracKoy(sim, giris, giris.getUzunluk() - 1 - oncu.getUzunluk() - Serit.GUVENLI_MESAFE,
-                (SehirGirisi) dugum(h, "Doğu"));
+                (SehirGirisi) dugum(h, "Doğu 2"));
         assertNotSame(oncu.getSonrakiSerit(), arkadaki.getSonrakiSerit(), "farklı yönlere dönerler");
         for (double t = 0; t < 10; t += DT) {
             sim.adim(DT);

@@ -5,7 +5,7 @@ Bu belge projenin tasarımıdır. Kod bu belgeye uyar; tasarım değişirse önc
 ## 1. Ne simüle ediliyor?
 
 Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşak, onları birbirine bağlayan çift yönlü yollar,
-şehrin kenarında 5 giriş/çıkış kapısı ve yol kenarında 4 otopark.
+şehrin kenarında 14 giriş/çıkış kapısı (kenara varan her yolda bir tane) ve yol kenarında 4 otopark.
 
 - Araçlar kapılardan şehre girer. Bir kısmı (%65) park etmek ister, geri kalanı şehirden geçip başka bir kapıdan çıkar.
 - Araçlar şeritte sağdan gider, öndeki araca ve kırmızı ışığa göre yavaşlar ve durur.
@@ -28,20 +28,21 @@ Her iki modda da: ambulansa öncelik, otopark ücretinin doluluğa göre artmas�
 Mantıksal harita boyutu 1140 x 740 birimdir (ekranda pencereye sığacak şekilde ölçeklenir).
 
 ```
-            Kuzey                         KuzeyDogu
-              |                              |
-   K1 ------- K2 ------- K3 ------- K4 ----(O4: K3->K4 seridi)
-   |          |          |          |
-Bati- K5 --- K6 ------- K7 ------- K8 ---- Dogu
-   |  (O2: K5->K6)  (O1: K7->K6)    |  (O3: K8->K12)
-   K9 ------- K10 ------ K11 ------ K12
-                          |
-                        Guney
+        Kuzey 1    Kuzey 2    Kuzey 3    Kuzey 4
+           |          |          |          |
+Batı 1 -- K1 ------- K2 ------- K3 ------- K4 -- Doğu 1     (O4: K3->K4 şeridi)
+           |          |          |          |
+Batı 2 -- K5 ------- K6 ------- K7 ------- K8 -- Doğu 2
+           |  (O2: K5->K6)  (O1: K7->K6)    |  (O3: K8->K12)
+Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
+           |          |          |          |
+        Güney 1    Güney 2    Güney 3    Güney 4
 ```
 
 - Kavşaklar: x = 180, 440, 700, 960; y = 130, 370, 610. Kavşak kutusunun yarı genişliği 22 birim.
-- Kapılar (SehirGirisi): Bati (0,370) - K5, Kuzey (440,0) - K2, KuzeyDogu (960,0) - K4, Dogu (1140,370) - K8, Guney (700,740) - K11.
-- Yollar: komşu kavşaklar arası 17 yol + 5 kapı yolu = 22 yol, her biri 2 şerit (44 şerit).
+- Kapılar (SehirGirisi): şehrin kenarına varan her yol bir kapıyla dışarı açılır. Kuzey 1-4 (y = 0) ve Güney 1-4 (y = 740) her sütunda,
+  Batı 1-3 (x = 0) ve Doğu 1-3 (x = 1140) her satırda; `Harita.ornekSehir` bunları iki döngüyle kurar.
+- Yollar: komşu kavşaklar arası 17 yol + 14 kapı yolu = 31 yol, her biri 2 şerit (62 şerit).
 - Otoparklar bir şeridin sağ kenarına bağlıdır; yalnızca o şeritten girilir ve o şeride çıkılır:
 
 | Ad | Şerit | Kapasite | Taban ücret |

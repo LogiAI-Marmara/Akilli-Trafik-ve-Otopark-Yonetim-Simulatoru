@@ -46,7 +46,7 @@ public class Harita {
         return o;
     }
 
-    /** TASARIM.md bölüm 2'deki şehir: 4x3 ızgara kavşak, 5 kapı, 4 otopark. */
+    /** TASARIM.md bölüm 2'deki şehir: 4x3 ızgara kavşak, 14 kapı, 4 otopark. */
     public static Harita ornekSehir(IsikKontrolcusu kontrolcu) {
         Harita h = new Harita();
         double[] xler = {180, 440, 700, 960};
@@ -70,11 +70,15 @@ public class Harita {
                 h.yolEkle(k[satir][sutun], k[satir + 1][sutun]);
             }
         }
-        h.yolEkle(h.girisEkle("Batı", 0, 370), k[1][0]);
-        h.yolEkle(h.girisEkle("Kuzey", 440, 0), k[0][1]);
-        h.yolEkle(h.girisEkle("Kuzeydoğu", 960, 0), k[0][3]);
-        h.yolEkle(h.girisEkle("Doğu", 1140, 370), k[1][3]);
-        h.yolEkle(h.girisEkle("Güney", 700, 740), k[2][2]);
+        // şehrin kenarına varan her yol bir kapıyla dışarı açılır: kuzey ve güneyde her sütun, batı ve doğuda her satır
+        for (int sutun = 0; sutun < 4; sutun++) {
+            h.yolEkle(h.girisEkle("Kuzey " + (sutun + 1), xler[sutun], 0), k[0][sutun]);
+            h.yolEkle(h.girisEkle("Güney " + (sutun + 1), xler[sutun], YUKSEKLIK), k[2][sutun]);
+        }
+        for (int satir = 0; satir < 3; satir++) {
+            h.yolEkle(h.girisEkle("Batı " + (satir + 1), 0, yler[satir]), k[satir][0]);
+            h.yolEkle(h.girisEkle("Doğu " + (satir + 1), GENISLIK, yler[satir]), k[satir][3]);
+        }
 
         h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 20);   // K7 -> K6
         h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 15);    // K5 -> K6
