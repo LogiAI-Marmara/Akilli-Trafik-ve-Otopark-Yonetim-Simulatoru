@@ -82,6 +82,7 @@ public class Serit {
         araclar.remove(a);
     }
 
+
     /** a'nın hemen önündeki araç; a en öndeyse null. */
     public Arac ondekiArac(Arac a) {
         int i = araclar.indexOf(a);
