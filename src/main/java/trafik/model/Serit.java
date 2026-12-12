@@ -26,6 +26,8 @@ public class Serit {
     private final double yonY;
     private final double uzunluk;
     private final List<Arac> araclar = new ArrayList<>();
+    /** Bu şeridin sonundan kavşağa en son giren araç: kavşaktan tam çıkana kadar arkadaki ona çarpmamalı. */
+    private Arac sonCikan;
 
     /** Şeridin geometrisini hesaplar ve kendini iki düğüme tanıtır. */
     Serit(Yol yol, Dugum baslangic, Dugum bitis) {
@@ -72,6 +74,9 @@ public class Serit {
     void aracCikar(Arac a) {
         araclar.remove(a);
     }
+
+    void setSonCikan(Arac a) { sonCikan = a; }
+    Arac getSonCikan() { return sonCikan; }
 
     /** a'nın hemen önündeki araç; a en öndeyse null. */
     public Arac ondekiArac(Arac a) {

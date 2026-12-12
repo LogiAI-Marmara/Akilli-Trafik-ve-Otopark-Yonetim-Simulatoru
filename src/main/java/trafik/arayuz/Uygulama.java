@@ -141,7 +141,9 @@ public class Uygulama extends Application {
     }
 
     public void ambulansGonder() {
-        if (!simulasyon.ambulansGonder()) {
+        if (simulasyon.ambulansYolda()) {
+            uyar(Alert.AlertType.INFORMATION, "Ambulans gönderilemedi", "Şehirde zaten bir ambulans yolda; o çıkınca yenisi gönderilebilir.");
+        } else if (!simulasyon.ambulansGonder()) {
             uyar(Alert.AlertType.INFORMATION, "Ambulans gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
         }
     }

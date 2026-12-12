@@ -396,6 +396,106 @@ class SimulasyonTest {
         assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
     }
 
+    // ---- Ambulansa yol verme (TASARIM.md bölüm 4) ----
+
+    private static Ambulans ambulansKoy(Simulasyon sim, Serit s, double konum, SehirGirisi hedef) {
+        Ambulans a = new Ambulans(900);
+        a.seriteGir(s, konum);
+        a.setHedefGiris(hedef);
+        sim.getAraclar().add(a);
+        sim.yonSec(a);
+        return a;
+    }
+
+    @Test
+    void arkadanAmbulansGelince_aracKenaraCekilipDurur_ambulansGecer() {
+        Simulasyon sim = hatKur();
+        Arac araba = aracKoy(sim, g1k, 150, g2);
+        Arac ambulans = ambulansKoy(sim, g1k, 50, g2);   // 100 birim arkada: KENARA_CEKILME_MESAFESI içinde
+
+        calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
+        assertTrue(araba.isKenarda(), "arkadan ambulans geliyor");
+        assertEquals(1, araba.getKenarKaymasi(), 1e-9, "yarım saniyede tam kenara çekilir");
+        assertEquals(150, araba.getKonum(), 1e-9, "kenarda durur");
+
+        boolean gecti = false;
+        for (double t = 0; t < 30 && ambulans.getDurum() == AracDurumu.YOLDA; t += DT) {
+            sim.adim(DT);
+            boolean yaninda = ambulans.getSerit() == g1k && ambulans.getKonum() > araba.getKonum()
+                    && ambulans.getKonum() - ambulans.getUzunluk() < araba.getKonum();
+            if (yaninda) {
+                gecti = true;
+                assertEquals(150, araba.getKonum(), 1e-9, "ambulansın arkası aracın önünü geçene kadar araç durur");
+            }
+        }
+        assertTrue(gecti, "ambulans kenardaki aracın yanından geçer");
+        assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
+
+        calistir(sim, 30);
+        assertFalse(araba.isKenarda());
+        assertEquals(0, araba.getKenarKaymasi(), 1e-9, "ambulans geçince şeridine döner");
+        assertEquals(AracDurumu.AYRILDI, araba.getDurum(), "sonra yoluna devam eder");
+    }
+
+    @Test
+    void karsidanAmbulansGelince_aracKenaraKayar_amaDurmaz() {
+        Simulasyon sim = hatKur();
+        Serit kg1 = g1k.getYol().getDonus();               // aynı yolun öbür yönü: K -> G1
+        SehirGirisi g1 = (SehirGirisi) g1k.getBaslangic();
+        Arac araba = aracKoy(sim, kg1, 50, g1);
+        ambulansKoy(sim, g1k, 150, g2);                    // karşıdan, aradaki mesafe 120'den az
+
+        calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
+        assertTrue(araba.isKenarda(), "karşıdan ambulans geliyor");
+        assertTrue(araba.getKenarKaymasi() > 0.99, "kenara kayar");
+        assertTrue(araba.getKonum() > 50, "durmaz, kenardan yoluna devam eder");
+    }
+
+    @Test
+    void sehirdeAyniAndaTekAmbulansOlur() {
+        Simulasyon sim = sehirKur(true);
+        assertTrue(sim.ambulansGonder());
+        assertFalse(sim.ambulansGonder(), "karşılıklı iki ambulans aynı orta çizgiden geçemez");
+        calistir(sim, 60);
+        assertTrue(sim.ambulansGonder(), "ilk ambulans çıkınca yenisi gönderilebilir");
+    }
+
+    @Test
+    void uDonusundeArac_heryerdeCizilebilir() {
+        // U dönüşünde eğrinin köşesi başlangıç noktasıyla aynıdır; aracın arkası eski şeritte doğru çizilmeli (NaN değil)
+        Simulasyon sim = hatKur();
+        Serit g2k = k.getGelenSeritler().get(0);           // başta yeşil
+        Serit kg2 = g2k.getYol().getGidis() == g2k ? g2k.getYol().getDonus() : g2k.getYol().getGidis();
+        Arac a = aracKoy(sim, g2k, g2k.getUzunluk() - 1, g2);
+        a.setRota(List.of(kg2));
+        for (double t = 0; t < 3; t += DT) {
+            sim.adim(DT);
+            Nokta m = a.getMerkez();
+            assertFalse(Double.isNaN(m.getX()) || Double.isNaN(m.getY()) || Double.isNaN(a.getAci()), "t=" + t);
+        }
+        assertSame(kg2, a.getSerit(), "U dönüşünü yaptı");
+    }
+
+    @Test
+    void kavsaktaBaskaYoneDonenOncuye_arkadakiCarpmaz() {
+        // Kural: aynı şeritten önce giren araç başka yöne dönse de, arka tamponu kavşaktan çıkana kadar arkadaki onu takip eder.
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Serit giris = h.seritBul(dugum(h, "Batı"), dugum(h, "K5"));
+        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey"));
+        Arac arkadaki = aracKoy(sim, giris, giris.getUzunluk() - 1 - oncu.getUzunluk() - Serit.GUVENLI_MESAFE,
+                (SehirGirisi) dugum(h, "Doğu"));
+        assertNotSame(oncu.getSonrakiSerit(), arkadaki.getSonrakiSerit(), "farklı yönlere dönerler");
+        for (double t = 0; t < 10; t += DT) {
+            sim.adim(DT);
+            boolean oncuKavsakta = oncu.getDurum() == AracDurumu.YOLDA && oncu.getKonum() - oncu.getUzunluk() < 0;
+            if (oncuKavsakta) {
+                double arasi = oncu.getMerkez().uzaklik(arkadaki.getMerkez());
+                assertTrue(arasi >= oncu.getUzunluk(), "t=" + t + " merkezler arası " + arasi);
+            }
+        }
+    }
+
     /** Uzun koşu: aynı şeritte araçlar üst üste binmez, otopark kapasitesi aşılmaz, trafik akar. */
     @Test
     void uzunSimulasyon_carpismaYok_trafikAkar() {

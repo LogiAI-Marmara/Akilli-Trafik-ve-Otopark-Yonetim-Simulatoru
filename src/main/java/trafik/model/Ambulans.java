@@ -7,9 +7,16 @@ public class Ambulans extends Arac {
     /** Ambulansın en yüksek hızı (birim/sn); otomobillerin hepsinden hızlıdır. */
     public static final double MAX_HIZ = 100;
     private static final String RENK = "#f4f4f2";
+    /** Yol verilirken ambulans şerit ortasından orta çizgiye kayar; iki yandaki araçlar kenara çekilmiştir. */
+    public static final double ORTAYA_KAYMA = -Serit.YOL_ORTASINA_UZAKLIK;
 
     public Ambulans(int id) {
         super(id, RENK, UZUNLUK);
+    }
+
+    @Override
+    public double kenarKaydirmasi() {
+        return ORTAYA_KAYMA;
     }
 
     @Override

@@ -20,6 +20,10 @@ public abstract class Arac {
     public static final double OTOPARK_VARIS_PAYI = 0.5;
     /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
     public static final double SINYAL_MESAFESI = 90;
+    /** Ambulansa yol verirken kenara çekilme (ve geri dönme) bu kadar saniye sürer. */
+    public static final double KENAR_KAYMA_SURESI = 0.5;
+    /** Kenara çekilen araç şerit ortasından bu kadar sağa, kaldırıma doğru kayar. */
+    public static final double KENARA_CEKILME_PAYI = 4;
 
     private final int id;
     private final String renk;
@@ -42,8 +46,12 @@ public abstract class Arac {
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
     private double parkKalanSure;
     private double kayma;            // otopark kaymasında ilerleme: 0 -> 1
+    private boolean kenarda;         // ambulansa yol vermek için kenara çekiliyor ya da çekildi
+    private double kenarKaymasi;     // kenara çekilme ilerlemesi: 0 yolda, 1 tam kenarda
 
     // kavşak geçişi: konum negatifken araç bu eğri üzerinde çizilir
+    private Serit gecisEskiSerit;    // kavşağa girmeden önceki şerit (eğrinin gerisi bunun üzerindedir)
+    private Arac gecisOncusu;        // aynı şeritten kavşağa benden hemen önce giren araç
     private Nokta gecisBaslangic;
     private Nokta gecisKontrol;
     private double gecisUzunlugu;
@@ -63,6 +71,11 @@ public abstract class Arac {
     /** Kavşaklar öncelikli araca yeşil yakar. Normal araçlar öncelikli değildir. */
     public boolean oncelikliMi() {
         return false;
+    }
+
+    /** Kenara çekilen araç şerit ortasından bu kadar sağa kayar (eksi: sola). Ambulans ezer: o yolun ortasına kayar. */
+    public double kenarKaydirmasi() {
+        return KENARA_CEKILME_PAYI;
     }
 
     /**
@@ -108,6 +121,9 @@ public abstract class Arac {
     void kavsaktanGec() {
         Serit eski = serit;
         Serit yeni = rota.remove(0);
+        gecisEskiSerit = eski;
+        gecisOncusu = eski.getSonCikan();
+        eski.setSonCikan(this);
         gecisBaslangic = eski.getBitisNoktasi();
         gecisKontrol = eski.gecisKontrolNoktasi(yeni);
         gecisUzunlugu = eski.gecisUzunlugu(yeni);
@@ -136,6 +152,13 @@ public abstract class Arac {
         durum = AracDurumu.PARKTAN_CIKIYOR;
         kayma = 0;
         hedefGiris = cikis;
+    }
+
+    /** Kenara çekilmeyi (kenarda true) ya da kenardan dönmeyi KENAR_KAYMA_SURESI içinde yumuşakça ilerletir. */
+    void kenarKaymasiniGuncelle(double dt, boolean kenaraCekil) {
+        kenarda = kenaraCekil;
+        double adim = dt / KENAR_KAYMA_SURESI;
+        kenarKaymasi = kenaraCekil ? Math.min(1, kenarKaymasi + adim) : Math.max(0, kenarKaymasi - adim);
     }
 
     /** Kaymayı ilerletir; kayma bittiyse true. */
@@ -169,7 +192,11 @@ public abstract class Arac {
     /** Aracın gövde ortasının haritadaki yeri. */
     public Nokta getMerkez() {
         if (durum == AracDurumu.YOLDA) {
-            return yoldakiNokta(konum).arasinda(yoldakiNokta(konum - uzunluk), 0.5);
+            Nokta orta = yoldakiNokta(konum).arasinda(yoldakiNokta(konum - uzunluk), 0.5);
+            // aracın baktığı yöne dik, sağa doğru kayar (kavşakta dönerken de gövdeyle birlikte döner)
+            double yana = kenarKaymasi * kenarKaydirmasi();
+            double aci = getAci();
+            return new Nokta(orta.getX() - Math.sin(aci) * yana, orta.getY() + Math.cos(aci) * yana);
         }
         Nokta yerNoktasi = hedefOtopark.yerKonumu(hedefOtopark.yerIndeksi(this));
         Nokta yolNoktasi = hedefOtopark.girisNoktasi(uzunluk);
@@ -203,7 +230,7 @@ public abstract class Arac {
         }
         // eğrinin de gerisi: eski şeridin üzerinde, kavşağa girişten geriye doğru
         double geri = -gecisUzunlugu - k;
-        return gecisBaslangic.arasinda(gecisKontrol, -geri / gecisBaslangic.uzaklik(gecisKontrol));
+        return gecisEskiSerit.konumHesapla(gecisEskiSerit.getUzunluk() - geri);
     }
 
     /**
@@ -247,6 +274,11 @@ public abstract class Arac {
     public double getBeklemeSuresi() { return beklemeSuresi; }
     public double getDurusSuresi() { return durusSuresi; }
     public double getParkKalanSure() { return parkKalanSure; }
+    public boolean isKenarda() { return kenarda; }
+    public double getKenarKaymasi() { return kenarKaymasi; }
+    Serit getGecisEskiSerit() { return gecisEskiSerit; }
+    Arac getGecisOncusu() { return gecisOncusu; }
+    double getGecisUzunlugu() { return gecisUzunlugu; }
 
     @Override
     public String toString() {
