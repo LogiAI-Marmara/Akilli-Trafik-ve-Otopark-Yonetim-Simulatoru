@@ -24,6 +24,11 @@ public class Simulasyon {
     public static final double CIKIS_PAYI = 40;
     /** Sıkışma sayılması için aracın durma çizgisine en fazla bu kadar uzak olması gerekir. */
     public static final double DURMA_CIZGISI_PAYI = 1;
+    /**
+     * Yolda otopark arayan araç yalnızca bu kadar yakındaki (yol boyunca) bir yeri alır. Yoksa uzaktaki araç,
+     * boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler.
+     */
+    public static final double YOLDA_ARAMA_MESAFESI = 400;
     /** Tıklanan noktaya bu kadar yakın araç seçilir. */
     public static final double ARAC_SECME_UZAKLIGI = 12;
     /** Panelde gösterilen son olay sayısı. */
@@ -322,9 +327,9 @@ public class Simulasyon {
         yonSec(a);
     }
 
-    /** Park etmek isteyip hedefi olmayan araç kavşaktan geçerken yönetime yeniden sorar. */
+    /** Park etmek isteyip hedefi olmayan araç kavşaktan geçerken yönetime yeniden sorar (yalnızca yakın otoparkları). */
     private void yoldaOtoparkAra(Arac a) {
-        Otopark o = otoparkYonetimi.otoparkSec(a);
+        Otopark o = otoparkYonetimi.otoparkSec(a, YOLDA_ARAMA_MESAFESI);
         if (o != null) {
             a.setHedefOtopark(o);
             olayEkle(a + " yolda " + o.getAd() + " otoparkında yer buldu");

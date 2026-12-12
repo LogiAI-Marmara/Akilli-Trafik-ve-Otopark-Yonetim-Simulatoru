@@ -272,6 +272,33 @@ class SimulasyonTest {
     }
 
     @Test
+    void yoldaArama_yalnizcaYakinOtoparkiAlir() {
+        // Kural: yolda arayan araç yol boyunca YOLDA_ARAMA_MESAFESI'nden uzaktaki otoparkı almaz.
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Otopark carsi = h.otoparkBul("Çarşı");      // K5->K6: Batı girişinden bir şerit ötede
+        Otopark park = h.otoparkBul("Park");        // K3->K4: şehrin öbür ucunda
+        Arac carsidakiSahte = null;
+        for (Otopark o : h.getOtoparklar()) {
+            if (o == carsi) {
+                carsidakiSahte = doldur(o);
+            } else if (o != park) {
+                doldur(o);
+            }
+        }
+        Otomobil a = new Otomobil(1, "#fff", 60);
+        a.seriteGir(h.seritBul(dugum(h, "Batı"), dugum(h, "K5")), 0);
+        OtoparkYonetimi yonetim = sim.getOtoparkYonetimi();
+        assertNull(yonetim.otoparkSec(a, Simulasyon.YOLDA_ARAMA_MESAFESI), "boş yer yalnızca uzakta");
+        assertTrue(park.yerIndeksi(a) < 0, "uzaktaki yer ayrılmaz");
+        assertSame(park, yonetim.otoparkSec(a), "sınırsız aramada uzaktaki otopark bulunur");
+        park.rezervasyonIptal(a);
+
+        carsi.rezervasyonIptal(carsidakiSahte);
+        assertSame(carsi, yonetim.otoparkSec(a, Simulasyon.YOLDA_ARAMA_MESAFESI), "yakında yer açılınca onu alır");
+    }
+
+    @Test
     void parkEtmekIsteyenArac_yerBulamadanCikinca_bulamayanSayilir() {
         Simulasyon sim = sehirKur(true);
         for (Otopark o : sim.getHarita().getOtoparklar()) {

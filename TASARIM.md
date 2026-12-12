@@ -84,9 +84,9 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
 | `Otopark` | sınıf | Park yerleri dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
-| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon) |
+| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
 | `Harita` | sınıf | Düğümler, yollar, otoparklar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
-| `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan, yeniden yönlendirme, gelir, ortalama bekleme |
+| `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan (park etmek isteyip park edemeden şehirden çıkan), yeniden yönlendirme, gelir, ortalama bekleme |
 | `Simulasyon` | sınıf | Bütün modeli bir arada tutar ve `adim(dt)` ile ilerletir; araç üretir, kullanıcı komutlarını uygular, olay günlüğü tutar |
 
 ### trafik.kayit
@@ -102,7 +102,11 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 |---|---|
 | `Baslat` | `main` metodu; JavaFX'i başlatır (tek jar paketinde ana sınıf budur) |
 | `Uygulama` | `Application`'dan türer; pencere, üst çubuk, animasyon döngüsü (`AnimationTimer`), fare tıklamaları |
-| `HaritaCizici` | Canvas üzerine haritayı, ışıkları, otoparkları, araçları ve seçili aracın rotasını çizer |
+| `HaritaCizici` | Canvas üzerine yolları, ışıkları, otoparkları, seçili aracın rotasını ve yazıları çizer; süsleri ve araçları aşağıdaki sınıflara çizdirir. Yol genişliği modeldeki `Serit.GENISLIK`'ten türetilir |
+| `SehirSusleri` | Şehrin süsleri: bloklar, binalar, park ağaçları, gölet (sabit tohumla rastgele yerleşim; modelde yoktur) |
+| `Bina` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
+| `Agac` | Parktaki süs ağacı |
+| `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; ambulansta çakar |
 | `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü, seçili araç bilgisi |
 
 ## 4. Bir simülasyon adımında olanlar — `Simulasyon.adim(dt)`
@@ -111,7 +115,8 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
 
 1. `sure += dt`.
 2. **Araç üretimi:** `uretimSayaci += dt * yogunluk / 60`. Sayaç 1'i geçtikçe rastgele bir kapıda (yolu açık ve girişi boşsa) yeni Otomobil doğar.
-   %65 ihtimalle park etmek ister: `OtoparkYonetimi.otoparkSec` hedef otopark seçer. Seçilemezse ya da park istemiyorsa hedefi başka bir kapıdır.
+   %65 ihtimalle park etmek ister (`parkEtmekIstiyor`): `OtoparkYonetimi.otoparkSec` hedef otopark seçer. Park istemiyorsa ya da otopark seçilemezse
+   hedefi başka bir kapıdır; park etmek isteyen araç bu isteği park edene ya da şehirden çıkana kadar taşır (aşağıda: yolda arama).
 3. **Işıklar:** her `Kavsak.guncelle(dt)`:
    - Gelen şeritlerden birinde ambulans varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
    - Yoksa YESIL fazında `kontrolcu.yesilBitsinMi(...)` true ise SARI'ya geçilir; SARI 1,5 sn sürer, sonra `kontrolcu.sonrakiYesil(...)` yeşil olur.
@@ -125,8 +130,12 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      Hız hedefin altındaysa 60 birim/sn² ivmeyle artar, üstündeyse hemen hedefe iner. Araç bosluk'tan fazla ilerleyemez.
      Hız 3'ün altındaysa bekleme süresine eklenir.
    - Otopark girişine vardıysa `Otopark.parkEt` denenir: başarılıysa ücret alınır, durum PARKA_GIRIYOR olur.
-     `OtoparkDoluHatasi` yakalanırsa araç bu otoparkı "denendi" listesine ekler, yönetimden yeni otopark ister (yoksa çıkışa yönelir), olay günlüğüne yazılır.
-   - Şerit sonunu geçtiyse: sonu SehirGirisi ise araç şehirden ayrılır (istatistiğe bekleme süresi eklenir); Kavsak ise önceden seçilmiş sonraki şeride geçer ve yeni şerit için tekrar `yonSec` yapılır.
+     `OtoparkDoluHatasi` yakalanırsa araç bu otoparkı "denendi" listesine ekler, yönetimden yeni otopark ister (yoksa bir kapıya yönelir ve yolda aramayı sürdürür), olay günlüğüne yazılır.
+   - Şerit sonunu geçtiyse: sonu SehirGirisi ise araç şehirden ayrılır (istatistiğe bekleme süresi eklenir; park etmek isteyip edemediyse "park bulamayan" bir artar);
+     Kavsak ise rotasının ilk şeridine geçer. Park etmek isteyip hedefi olmayan araç burada yönetime yeniden sorar (yolda arama), sonra yeni şerit için `yonSec` yapılır.
+   - **Yolda arama:** `OtoparkYonetimi.otoparkSec(arac, YOLDA_ARAMA_MESAFESI)` ile yalnızca yol boyunca 400 birim içindeki otoparklara bakılır.
+     Sınır olmasa uzaktaki araç, boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler (60 araç/dk'da park eden sayısı düşüyordu).
+     Hedefi olan araç yolda hedef değiştirmez; yalnızca hedefi dolar ya da kapanırsa yenisini arar.
    - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.
    - **PARKTA:** park süresi (25-55 sn) dolunca hedef olarak rastgele bir kapı seçer, PARKTAN_CIKIYOR olur.
    - **PARKTAN_CIKIYOR:** 0,8 sn'de geri geri yola kayar; şeritte otopark önü boşsa yerini boşaltıp şeride girer, YOLDA olur.
@@ -135,8 +144,9 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
 ### Yön seçimi — `Simulasyon.yonSec(arac)`
 Araç bir şeride girdiğinde (ve yol kapanınca/açılınca) çağrılır:
 - Şerit bir kapıda bitiyorsa sonraki şerit yoktur (araç çıkacak).
-- Hedef otopark bu şeritte ve araç henüz geçmediyse sonraki şerit yoktur (araç park edecek).
-- Değilse `Harita.rotaBul` ile hedefe en kısa rota bulunur, ilk şeridi `sonrakiSerit` olur.
+- Hedef otopark bu şeritte ve aracın önündeyse (`Arac.otoparkOnunde`) rota boştur (araç park edecek). Aynı soru boşluk hesabında, park etmede, otopark mesafesinde ve sinyalde de kullanılır.
+- Değilse `Harita.rotaBul` ile hedefe en kısa rota bulunur ve araçta saklanır (`rota`); araç kavşakta rotanın ilk şeridine geçer.
+  Seçili aracın ekrandaki rotası bu listedir; yeniden hesaplanmaz, böylece çizilen yol aracın gideceği yolla aynıdır.
 - Otoparka rota yoksa (yol kapalı) araç o otoparktan vazgeçip yenisini ister. Kapıya rota yoksa açık rastgele bir devam şeridi seçilir.
 
 ### En kısa rota — `Harita.rotaBul` (Dijkstra)
@@ -145,8 +155,8 @@ Maliyet = şerit uzunluğu (+ akıllı trafikte şeritteki araç sayısı x 40).
 hedef şeride ulaşınca `onceki` bağlantılarından geriye doğru rota çıkarılır. Rota yoksa `null` döner.
 
 ### Kavşağa giriş izni — `Kavsak.gecisIzniVar(gelen, arac)`
-- Işık YESIL ve sonraki şerit açık ve sonraki şeridin girişi tıkalı değil (son araç girişte durmuyor) ise izin var.
-- Işık SARI ise yalnızca araç durma mesafesi içinde duramayacaksa izin var (`hiz² / (2*120) > kalan mesafe`).
+- Işık YESIL ve sonraki şerit açık ve sonraki şeritte bu araca yer varsa (`Serit.yerVarMi`) izin var.
+- Işık SARI ise: fren yapan araç geçmez; fren yapmayan araç yalnızca durma mesafesi kalan yolun `SARIDA_GECME_KATSAYISI` (2) katından uzunsa geçer.
 - `SehirGirisi.gecisIzniVar` her zaman true (araç şehirden çıkar).
 
 ### Akıllı ışık — `AkilliKontrol`
@@ -206,21 +216,21 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 | # | Kriter | Nerede |
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
-| 2 | En az 3 class | 25 sınıf/arayüz/enum (bkz. bölüm 3) |
+| 2 | En az 3 class | 33 sınıf/arayüz/enum (bkz. bölüm 3) |
 | 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `Ambulans` extends `Arac`; `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
-| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans` `getMaxHiz`, `getTurAdi`; `Ambulans.oncelikliMi`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `Harita.rotaBul(Serit, SehirGirisi)` ve `rotaBul(Serit, Otopark)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
+| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans` `getMaxHiz`, `getTurAdi`; `Ambulans.oncelikliMi`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `Harita.rotaBul(Serit, SehirGirisi)` ve `rotaBul(Serit, Otopark)`; `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
 | 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi) |
 | 7 | Interface | `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
 | 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
-| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas), `KontrolPaneli` |
+| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `Bina`, `Agac`, `AracCizici`), `KontrolPaneli` |
 | 10 | Hata yakalama | `OtoparkDoluHatasi`: `Otopark.parkEt` fırlatır, `Simulasyon` yakalar ve aracı yönlendirir. `KayitHatasi`: `KayitYoneticisi` IOException/NumberFormatException'ı sarar, `Uygulama` yakalayıp uyarı gösterir |
 
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota ve yol kapama,
-sabit ve akıllı ışık kararları, ambulans önceliği, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme,
+sabit ve akıllı ışık kararları, ambulans önceliği, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
 ## 9. Derleme, çalıştırma, paketleme

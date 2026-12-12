@@ -17,6 +17,11 @@ public class OtoparkYonetimi {
 
     /** Araç için otopark seçer (akıllı modda yer de ayırır). Uygun otopark yoksa null. */
     public Otopark otoparkSec(Arac a) {
+        return otoparkSec(a, Double.MAX_VALUE);
+    }
+
+    /** Yalnızca yol boyunca enFazlaMesafe içindeki otoparklara bakar. */
+    public Otopark otoparkSec(Arac a, double enFazlaMesafe) {
         Otopark enIyi = null;
         double enKisa = Double.MAX_VALUE;
         for (Otopark o : harita.getOtoparklar()) {
@@ -27,7 +32,7 @@ public class OtoparkYonetimi {
                 continue;
             }
             double mesafe = mesafe(a, o);
-            if (mesafe >= 0 && mesafe < enKisa) {
+            if (mesafe >= 0 && mesafe < enKisa && mesafe <= enFazlaMesafe) {
                 enKisa = mesafe;
                 enIyi = o;
             }
