@@ -391,7 +391,9 @@ public class Simulasyon {
             return ambulans.getKonum() - ambulans.getUzunluk() + ambulans.getGecisUzunlugu() < 0 && ambulans.getKenarKaymasi() > 0;
         }
         for (Arac c : araclar) {
-            if (c.isKenarda() && c.getDurum() == AracDurumu.YOLDA && c.getSerit().getYol() == ambulans.getSerit().getYol()) {
+            // ambulansın kendisi sayılmaz: ortaya kayarken kendi "kenarda" bayrağı da açıktır
+            if (!c.oncelikliMi() && c.isKenarda() && c.getDurum() == AracDurumu.YOLDA
+                    && c.getSerit().getYol() == ambulans.getSerit().getYol()) {
                 return true;
             }
         }
