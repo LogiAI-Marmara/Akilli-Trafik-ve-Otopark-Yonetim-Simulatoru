@@ -396,6 +396,42 @@ class SimulasyonTest {
         assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
     }
 
+    @Test
+    void uDonusundeArac_heryerdeCizilebilir() {
+        // U dönüşünde eğrinin köşesi başlangıç noktasıyla aynıdır; aracın arkası eski şeritte doğru çizilmeli (NaN değil)
+        Simulasyon sim = hatKur();
+        Serit g2k = k.getGelenSeritler().get(0);           // başta yeşil
+        Serit kg2 = g2k.getYol().getGidis() == g2k ? g2k.getYol().getDonus() : g2k.getYol().getGidis();
+        Arac a = aracKoy(sim, g2k, g2k.getUzunluk() - 1, g2);
+        a.setRota(List.of(kg2));
+        for (double t = 0; t < 3; t += DT) {
+            sim.adim(DT);
+            Nokta m = a.getMerkez();
+            assertFalse(Double.isNaN(m.getX()) || Double.isNaN(m.getY()) || Double.isNaN(a.getAci()), "t=" + t);
+        }
+        assertSame(kg2, a.getSerit(), "U dönüşünü yaptı");
+    }
+
+    @Test
+    void kavsaktaBaskaYoneDonenOncuye_arkadakiCarpmaz() {
+        // Kural: aynı şeritten önceki araç kavşaktan tamamen çıkmadan arkadaki kavşağa girmez (başka yöne dönse de).
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Serit giris = h.seritBul(dugum(h, "Batı"), dugum(h, "K5"));
+        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey"));
+        Arac arkadaki = aracKoy(sim, giris, giris.getUzunluk() - 1 - oncu.getUzunluk() - Serit.GUVENLI_MESAFE,
+                (SehirGirisi) dugum(h, "Doğu"));
+        assertNotSame(oncu.getSonrakiSerit(), arkadaki.getSonrakiSerit(), "farklı yönlere dönerler");
+        for (double t = 0; t < 10; t += DT) {
+            sim.adim(DT);
+            boolean oncuKavsakta = oncu.getDurum() == AracDurumu.YOLDA && oncu.getKonum() - oncu.getUzunluk() < 0;
+            if (oncuKavsakta) {
+                double arasi = oncu.getMerkez().uzaklik(arkadaki.getMerkez());
+                assertTrue(arasi >= oncu.getUzunluk(), "t=" + t + " merkezler arası " + arasi);
+            }
+        }
+    }
+
     /** Uzun koşu: aynı şeritte araçlar üst üste binmez, otopark kapasitesi aşılmaz, trafik akar. */
     @Test
     void uzunSimulasyon_carpismaYok_trafikAkar() {

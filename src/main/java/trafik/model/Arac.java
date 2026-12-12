@@ -43,8 +43,9 @@ public abstract class Arac {
     private double parkKalanSure;
     private double kayma;            // otopark kaymasında ilerleme: 0 -> 1
 
-    // kavşak geçişi: konum negatifken araç bu eğri üzerinde çizilir
-    private Nokta gecisBaslangic;
+    // kavşak geçişi: konum negatifken araç, geldiği şeridin sonundan başlayan bu eğri üzerinde çizilir
+    private Serit gecisEskiSerit;
+    private Arac kavsaktakiOncu;     // aynı şeritten kavşağa benden hemen önce giren araç
     private Nokta gecisKontrol;
     private double gecisUzunlugu;
 
@@ -100,7 +101,7 @@ public abstract class Arac {
         konum = yeniKonum;
         hiz = 0;
         durum = AracDurumu.YOLDA;
-        gecisBaslangic = null;
+        gecisEskiSerit = null;
         yeni.aracEkle(this);
     }
 
@@ -108,7 +109,9 @@ public abstract class Arac {
     void kavsaktanGec() {
         Serit eski = serit;
         Serit yeni = rota.remove(0);
-        gecisBaslangic = eski.getBitisNoktasi();
+        gecisEskiSerit = eski;
+        kavsaktakiOncu = eski.getKavsagaSonGiren();
+        eski.setKavsagaSonGiren(this);
         gecisKontrol = eski.gecisKontrolNoktasi(yeni);
         gecisUzunlugu = eski.gecisUzunlugu(yeni);
         double fazla = konum - eski.getUzunluk();
@@ -195,15 +198,15 @@ public abstract class Arac {
 
     /** Şerit üzerindeki k konumunun haritadaki yeri; k negatifse kavşak içindeki eğri ya da eski şerit. */
     private Nokta yoldakiNokta(double k) {
-        if (k >= 0 || gecisBaslangic == null) {
+        if (k >= 0 || gecisEskiSerit == null) {
             return serit.konumHesapla(k);
         }
         if (k >= -gecisUzunlugu) {
-            return Nokta.egri(gecisBaslangic, gecisKontrol, serit.getBaslangicNoktasi(), 1 + k / gecisUzunlugu);
+            return Nokta.egri(gecisEskiSerit.getBitisNoktasi(), gecisKontrol, serit.getBaslangicNoktasi(), 1 + k / gecisUzunlugu);
         }
-        // eğrinin de gerisi: eski şeridin üzerinde, kavşağa girişten geriye doğru
+        // eğrinin de gerisi: geldiği şeridin üzerinde, şerit sonundan geriye doğru
         double geri = -gecisUzunlugu - k;
-        return gecisBaslangic.arasinda(gecisKontrol, -geri / gecisBaslangic.uzaklik(gecisKontrol));
+        return gecisEskiSerit.konumHesapla(gecisEskiSerit.getUzunluk() - geri);
     }
 
     /**
@@ -247,6 +250,10 @@ public abstract class Arac {
     public double getBeklemeSuresi() { return beklemeSuresi; }
     public double getDurusSuresi() { return durusSuresi; }
     public double getParkKalanSure() { return parkKalanSure; }
+
+    Serit getGecisEskiSerit() { return gecisEskiSerit; }
+    Arac getKavsaktakiOncu() { return kavsaktakiOncu; }
+    double getGecisUzunlugu() { return gecisUzunlugu; }
 
     @Override
     public String toString() {

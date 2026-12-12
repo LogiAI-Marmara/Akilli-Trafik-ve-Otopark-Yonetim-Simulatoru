@@ -59,6 +59,8 @@ Bati- K5 --- K6 ------- K7 ------- K8 ---- Dogu
 - Araç şerit üzerindeki konumunu tek bir sayıyla tutar: şeridin başından itibaren ön tamponunun mesafesi (`konum`).
 - **Kavşaktan geçiş:** Araç sonraki şeride `konum = -gecisUzunlugu` ile geçer. Konum negatifken araç, eski şeridin bitiş noktasından yeni şeridin başlangıç noktasına
   ikinci dereceden Bezier eğrisiyle çizilir. Kontrol noktası iki şeridin doğrularının kesiştiği köşedir (ızgarada: yatay şeritten geliyorsa `(bitis.x, baslangic.y)`, dikeyden geliyorsa `(baslangic.x, bitis.y)`). Düz gidişte eğri düz çizgi olur.
+  Araç geldiği şeridi hatırlar: arka tamponu eğrinin de gerisindeyse o şeridin üzerinde, şerit sonundan geriye doğru çizilir
+  (U dönüşünde kontrol noktası başlangıçla aynıdır, eğriden geriye doğru bir yön çıkmaz).
 
 ## 3. Sınıflar ve sorumlulukları
 
@@ -73,7 +75,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Işık kontrolcüsünü kullanır, ambulansa öncelik verir |
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
 | `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu |
-| `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), boşluk sorguları |
+| `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
 | `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
 | `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
 | `Ambulans` | Arac'tan türer | Hızlı, park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar |
@@ -123,6 +125,10 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
 4. **Araçlar:** her araç durumuna göre:
    - **YOLDA:** `bosluk` hesaplanır = aracın ön tamponunun gidebileceği en uzak mesafe:
      - öndeki aracın arka tamponuna kadar, 6 birim güvenlik payı bırakarak (öndeki yoksa ve sonraki şerit belliyse, sonraki şeritteki son araca bakılır);
+     - aynı şeritten kavşağa benden hemen önce giren araç (öncü) başka yöne dönse de, arka tamponu kavşaktan çıkana kadar ona da güvenlik payı
+       bırakılır: başka şeride geçtiği için "öndeki araç" olarak görünmez ama hâlâ önümdedir. İkimizin yolu kavşak girişinde (geldiğimiz şeridin
+       sonunda) başlar; iki konum da o noktadan ölçülür. Şerit kavşağa en son gireni, araç da girerken öncüsünü hatırlar. Öncü önümde değilse
+       (bir tur atıp aynı şeritten yeniden girdiysem) yok sayılır;
      - hedef otopark bu şeritteyse otopark girişine kadar;
      - şeridin sonundaki düğüm `gecisIzniVar` vermiyorsa şerit sonuna (durma çizgisi) kadar.
      Sonra `arac.ilerle(dt, bosluk)`:
@@ -231,6 +237,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota ve yol kapama,
 sabit ve akıllı ışık kararları, ambulans önceliği, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
+kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
 ## 9. Derleme, çalıştırma, paketleme

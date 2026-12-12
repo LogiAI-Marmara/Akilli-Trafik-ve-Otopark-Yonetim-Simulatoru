@@ -180,7 +180,8 @@ public class Simulasyon {
 
     /**
      * Aracın ön tamponunun bu adımda en fazla gidebileceği mesafe:
-     * öndeki araca (yoksa sonraki şeridin son aracına) güvenli mesafe kalana kadar, otopark girişine kadar,
+     * öndeki araca (yoksa sonraki şeridin son aracına) güvenli mesafe kalana kadar, kavşakta başka yöne dönen
+     * öncüye kadar, otopark girişine kadar,
      * geçiş izni yoksa durma çizgisine kadar.
      */
     double boslukHesapla(Arac a) {
@@ -196,6 +197,7 @@ public class Simulasyon {
             bosluk = (s.getUzunluk() - a.getKonum()) + s.gecisUzunlugu(sonraki)
                     + (son.getKonum() - son.getUzunluk()) - Serit.GUVENLI_MESAFE;
         }
+        bosluk = Math.min(bosluk, kavsaktakiOncuyeBosluk(a));
 
         Otopark o = a.getHedefOtopark();
         if (a.otoparkOnunde(o)) {
@@ -206,6 +208,35 @@ public class Simulasyon {
             bosluk = Math.min(bosluk, s.getUzunluk() - a.getKonum());
         }
         return bosluk;
+    }
+
+    /**
+     * Aynı şeritten kavşağa benden önce giren araç (öncü) başka yöne dönse de, arka tamponu kavşaktan çıkana kadar
+     * hâlâ önümdedir; başka şeride geçtiği için "öndeki araç" olarak görünmez. İkimizin yolu da kavşak girişinde
+     * (geldiğimiz şeridin sonunda) başlar, bu yüzden iki konum da o noktadan ölçülür. Öncü yoksa çok büyük döner.
+     */
+    private double kavsaktakiOncuyeBosluk(Arac a) {
+        Serit giris;
+        Arac oncu;
+        double benimOnum;                      // kavşak girişine göre: şeritteyken eksi, kavşaktayken artı
+        if (a.getKonum() >= 0) {               // henüz kavşağa girmedim: öncüm şeridimden en son giren araç
+            giris = a.getSerit();
+            oncu = giris.getKavsagaSonGiren();
+            benimOnum = a.getKonum() - giris.getUzunluk();
+        } else {                               // kavşaktayım: öncüm girerken hatırladığım araç
+            giris = a.getGecisEskiSerit();
+            oncu = a.getKavsaktakiOncu();
+            benimOnum = a.getKonum() + a.getGecisUzunlugu();
+        }
+        if (oncu == null || oncu.getDurum() != AracDurumu.YOLDA || oncu.getGecisEskiSerit() != giris
+                || oncu.getKonum() >= oncu.getUzunluk()) {
+            return Double.MAX_VALUE;           // öncü yok, park etti, başka kavşağa geçti ya da kavşaktan çıktı
+        }
+        double onunOnu = oncu.getKonum() + oncu.getGecisUzunlugu();
+        if (onunOnu <= benimOnum) {
+            return Double.MAX_VALUE;           // önümde değil (ör. bir tur atıp aynı şeritten yeniden girdim)
+        }
+        return onunOnu - oncu.getUzunluk() - benimOnum - Serit.GUVENLI_MESAFE;
     }
 
     /**
