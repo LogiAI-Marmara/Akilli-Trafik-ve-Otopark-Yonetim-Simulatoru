@@ -174,7 +174,7 @@ public class Simulasyon {
         sikismayiCoz(a);
         boolean arkadanAmbulans = false;
         if (a.oncelikliMi()) {
-            a.kenarKaymasiniGuncelle(dt, true);    // siren çalan ambulans hep yolun ortasından gider
+            a.kenarKaymasiniGuncelle(dt, yolVerenVar());
         } else {
             // kavşağın içindeki araç durmaz, kenara çekilmez: önce kavşaktan çıkar
             arkadanAmbulans = a.getKonum() >= 0 && arkadanAmbulansGeliyor(s, a.getKonum());
@@ -337,6 +337,35 @@ public class Simulasyon {
     }
 
     /**
+     * Aracın ön tamponunun s şeridine göre konumu; araç s'de yoksa NaN. Kavşağa giren araç, arka tamponu
+     * s'den çıkana kadar s'de de vardır: o zaman konumu s'nin sonundan ileri doğru ölçülür.
+     */
+    private double seritteKonum(Arac a, Serit s) {
+        if (a.getSerit() == s) {
+            return a.getKonum();
+        }
+        double egrideOnu = a.getKonum() + a.getGecisUzunlugu();    // kavşak girişinden (s'nin sonundan) itibaren
+        if (a.getGecisEskiSerit() == s && egrideOnu - a.getUzunluk() < 0) {
+            return s.getUzunluk() + egrideOnu;
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * Ambulansa yol veren (kenara çekilmiş ya da çekilen) bir araç var mı? Şehrin tek ambulansı olduğu için
+     * kenardaki her araç ona yol veriyordur; araçlar ambulansın arkası yanlarından geçince şeritlerine döner.
+     * Varsa ambulans yolun ortasından gider, kalmayınca kendi şeridine döner.
+     */
+    private boolean yolVerenVar() {
+        for (Arac c : araclar) {
+            if (!c.oncelikliMi() && c.isKenarda() && c.getDurum() == AracDurumu.YOLDA) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Ön tamponu s şeridinde konum'da olacak araç orada ambulansa yol vermek zorunda mı? Öyleyse otoparktan ya da
      * kapıdan yola çıkmaz: ambulans yaklaşırken yola çıkılmaz.
      */
@@ -349,9 +378,13 @@ public class Simulasyon {
      * ve arka tamponu henüz aracın önünü geçmediyse evet: araç kenara çekilip durur.
      */
     private boolean arkadanAmbulansGeliyor(Serit s, double konum) {
-        for (Arac a : s.getAraclar()) {
-            if (a.oncelikliMi() && a.getKonum() - a.getUzunluk() < konum
-                    && konum - a.getKonum() <= KENARA_CEKILME_MESAFESI) {
+        for (Arac a : araclar) {
+            if (!a.oncelikliMi() || a.getDurum() != AracDurumu.YOLDA) {
+                continue;
+            }
+            double ambulansinOnu = seritteKonum(a, s);
+            if (!Double.isNaN(ambulansinOnu) && ambulansinOnu - a.getUzunluk() < konum
+                    && konum - ambulansinOnu <= KENARA_CEKILME_MESAFESI) {
                 return true;
             }
         }
@@ -364,12 +397,16 @@ public class Simulasyon {
      * Yaklaşıyorsa ve henüz yanından geçmediyse evet: araç kenara kayar ama durmaz.
      */
     private boolean karsidanAmbulansGeliyor(Serit s, double konum, double uzunluk) {
+        Serit karsi = (s.getYol().getGidis() == s) ? s.getYol().getDonus() : s.getYol().getGidis();
         for (Arac a : araclar) {
-            if (!a.oncelikliMi() || a.getDurum() != AracDurumu.YOLDA
-                    || a.getSerit() == s || a.getSerit().getYol() != s.getYol()) {
+            if (!a.oncelikliMi() || a.getDurum() != AracDurumu.YOLDA) {
                 continue;
             }
-            double onTampon = s.getUzunluk() - a.getKonum();
+            double ambulansinOnu = seritteKonum(a, karsi);
+            if (Double.isNaN(ambulansinOnu)) {
+                continue;
+            }
+            double onTampon = s.getUzunluk() - ambulansinOnu;
             double arkaTampon = onTampon + a.getUzunluk();
             if (arkaTampon > konum - uzunluk && onTampon - konum <= KENARA_CEKILME_MESAFESI) {
                 return true;

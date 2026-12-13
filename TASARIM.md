@@ -144,13 +144,18 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      Sınır olmasa uzaktaki araç, boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler (60 araç/dk'da park eden sayısı düşüyordu).
      Hedefi olan araç yolda hedef değiştirmez; yalnızca hedefi dolar ya da kapanırsa yenisini arar.
    - **Ambulansa yol verme** (her YOLDA aracın ilerlemesinden önce). Şehrin tek ambulansı vardır; yoldayken "Ambulans gönder" uyarı verir.
-     - **Ambulans** siren çalarken hep yolun ortasından gider (`kenarKaydirmasi()` = -7: şerit ortasından orta çizgiye).
+     - **Ambulans** yol boşken kendi şeridinden gider. Ona yol veren (kenara çekilmiş ya da çekilen) araç varken yolun ortasına
+       kayar (`kenarKaydirmasi()` = -7: şerit ortasından orta çizgiye); yol veren kalmayınca şeridine döner.
+     - **Ambulans nerede?** Kavşağa giren ambulans, arka tamponu eski şeritten çıkana kadar o şeritte de vardır (`seritteKonum`).
+       Bu yüzden eski şeritte kenara çekilmiş araçlar, ambulansın arkası yanlarından geçene kadar kenarda kalır; ambulans da o
+       zamana kadar ortadadır.
      - **Arkadan gelirse** (aynı şeritte, `KENARA_CEKILME_MESAFESI` = 120 içinde, arka tamponu henüz aracın önünü geçmemiş):
        otomobil kenara çekilip durur, kavşağa da girmez. Kavşağın içindeki araç durmaz ve çekilmez, önce kavşaktan çıkar.
      - **Karşıdan gelirse** (aynı yolun öbür şeridinde, 120 içinde, henüz yanından geçmemiş): otomobil kenara kayar ama durmaz,
        kenardan yoluna devam eder. Durursa ambulansın çıkacağı kavşağı tıkayabilirdi.
      - Ortadaki ambulans tam kenara çekilmiş otomobili engel saymaz (ne şeritteki öndeki araç ne kavşaktaki öncü olarak) ve
-       yanından geçer; geçtiği araçların önüne çıktığı için şeritteki sırası konuma göre yeniden dizilir. Ambulans geçince araç şeridine döner.
+       yanından geçer; geçtiği araçların önüne çıktığı için şeritteki sırası konuma göre yeniden dizilir. Ambulansın arkası
+       yanından geçince araç şeridine döner.
      - Ambulans yaklaşırken yola çıkılmaz: otoparktan ya da kapıdan çıkacak araç, çıkacağı yerde ambulansa yol vermesi gerekiyorsa bekler.
      - `kenarKaymasi` 0'dan 1'e `KENAR_KAYMA_SURESI`'nde (0,5 sn) artar; araç çizilirken baktığı yöne dik, sağa `kenarKaydirmasi()`
        (4 birim) kadar kayar.
@@ -254,7 +259,8 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota ve yol kapama,
-sabit ve akıllı ışık kararları, ambulans önceliği, ambulansa kenara çekilerek yol verme (arkadan ve karşıdan), tek ambulans kuralı,
+sabit ve akıllı ışık kararları, ambulans önceliği, ambulansa kenara çekilerek yol verme (arkadan ve karşıdan), ambulansın boş yolda kendi şeridinden gitmesi ve
+yol verenler bitince şeridine dönmesi, tek ambulans kuralı,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
