@@ -129,7 +129,7 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      - aynı şeritten kavşağa benden hemen önce giren araç (öncü) başka yöne dönse de, arka tamponu kavşaktan çıkana kadar ona da güvenlik payı
        bırakılır: başka şeride geçtiği için "öndeki araç" olarak görünmez ama hâlâ önümdedir. İkimizin yolu kavşak girişinde (geldiğimiz şeridin
        sonunda) başlar; iki konum da o noktadan ölçülür. Şerit kavşağa en son gireni, araç da girerken öncüsünü hatırlar. Öncü önümde değilse
-       (bir tur atıp aynı şeritten yeniden girdiysem) yok sayılır. Ortaya kaymış ambulans köşeyi farklı kestiği için kayması kadar fazladan pay bırakır;
+       (bir tur atıp aynı şeritten yeniden girdiysem) yok sayılır.;
      - hedef otopark bu şeritteyse otopark girişine kadar;
      - şeridin sonundaki düğüm `gecisIzniVar` vermiyorsa şerit sonuna (durma çizgisi) kadar.
      Sonra `arac.ilerle(dt, bosluk)`:
@@ -143,20 +143,17 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
    - **Yolda arama:** `OtoparkYonetimi.otoparkSec(arac, YOLDA_ARAMA_MESAFESI)` ile yalnızca yol boyunca 400 birim içindeki otoparklara bakılır.
      Sınır olmasa uzaktaki araç, boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler (60 araç/dk'da park eden sayısı düşüyordu).
      Hedefi olan araç yolda hedef değiştirmez; yalnızca hedefi dolar ya da kapanırsa yenisini arar.
-   - **Ambulansa yol verme** (her YOLDA aracın ilerlemesinden önce). Şehirde aynı anda tek ambulans olur
-     (karşılıklı gelen iki ambulans aynı orta çizgiden geçemez); yoldayken "Ambulans gönder" uyarı verir.
-     - **Arkadan gelirse** (aynı şeritte, şeride girmiş, `KENARA_CEKILME_MESAFESI` = 120 içinde, arka tamponu henüz aracın önünü geçmemiş):
-       otomobil kenara çekilip durur, kavşağa da girmez. Ambulans bu şeritten kavşağa girdiyse arka tamponu geçene kadar kenarda kalır.
-       Kavşağın içindeki araç (konum < 0) çekilmez, önce kavşaktan çıkar.
+   - **Ambulansa yol verme** (her YOLDA aracın ilerlemesinden önce). Şehrin tek ambulansı vardır; yoldayken "Ambulans gönder" uyarı verir.
+     - **Ambulans** siren çalarken hep yolun ortasından gider (`kenarKaydirmasi()` = -7: şerit ortasından orta çizgiye).
+     - **Arkadan gelirse** (aynı şeritte, `KENARA_CEKILME_MESAFESI` = 120 içinde, arka tamponu henüz aracın önünü geçmemiş):
+       otomobil kenara çekilip durur, kavşağa da girmez. Kavşağın içindeki araç durmaz ve çekilmez, önce kavşaktan çıkar.
      - **Karşıdan gelirse** (aynı yolun öbür şeridinde, 120 içinde, henüz yanından geçmemiş): otomobil kenara kayar ama durmaz,
-       kenardan yoluna devam eder; kavşağın içindeyken de kaymaya başlar. Durursa ambulansın çıkacağı kavşağı tıkayabilirdi.
+       kenardan yoluna devam eder. Durursa ambulansın çıkacağı kavşağı tıkayabilirdi.
+     - Ortadaki ambulans tam kenara çekilmiş otomobili engel saymaz (ne şeritteki öndeki araç ne kavşaktaki öncü olarak) ve
+       yanından geçer; geçtiği araçların önüne çıktığı için şeritteki sırası konuma göre yeniden dizilir. Ambulans geçince araç şeridine döner.
+     - Ambulans yaklaşırken yola çıkılmaz: otoparktan ya da kapıdan çıkacak araç, çıkacağı yerde ambulansa yol vermesi gerekiyorsa bekler.
      - `kenarKaymasi` 0'dan 1'e `KENAR_KAYMA_SURESI`'nde (0,5 sn) artar; araç çizilirken baktığı yöne dik, sağa `kenarKaydirmasi()`
-       (4 birim) kadar kayar. Ambulans geçince kayma 0'a iner.
-     - **Ambulans**, yolunda kenara çekilen araç varken ortaya kayar (`kenarKaydirmasi()` = -7: şerit ortasından orta çizgiye).
-       Kendisi tam ortadaysa, tam kenara çekilmiş araçları öndeki araç saymaz ve yanlarından geçer; geçtiği araçların önüne çıktığı
-       için şeritteki sırası konuma göre yeniden dizilir. Kavşağa girince arka tamponu eski şeritten çıkana kadar ortada kalır,
-       sonra şerit ortasına döner (kavşakta başka yöne dönenlere değmesin).
-     - Ambulans bir yoldayken o yolun otoparkından araç çıkmaz, kapısından araç girmez (ambulansın yanına çıkıp kenara kaymaya vakti olmaz).
+       (4 birim) kadar kayar.
      - Ölçüler: şerit 14, otomobil 9, ambulans 10 birim geniş. Kenardaki araçlar yol ortasından 11 birim uzakta, ambulans orta çizgide:
        arada 1,5'er birim kalır.
    - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.

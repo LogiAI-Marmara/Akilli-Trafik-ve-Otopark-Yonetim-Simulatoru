@@ -438,21 +438,13 @@ class SimulasyonTest {
     }
 
     @Test
-    void ambulans_kenardakiAraciGecince_ayniYoldaSeridineDoner() {
-        // Kural: ambulans yalnızca yolunda kenara çekilmiş araç varken ortadadır; araç geri dönünce o da şeridine döner.
+    void ambulans_hepYolunOrtasindanGider() {
+        // Kural: siren çalan ambulans, yolda kimse olmasa da yolun ortasından gider.
         Simulasyon sim = hatKur();
-        Arac araba = aracKoy(sim, g1k, 100, g2);
         Arac ambulans = ambulansKoy(sim, g1k, 20, g2);
-        for (double t = 0; t < 10 && araba.getKenarKaymasi() < 1; t += DT) {
-            sim.adim(DT);
-        }
-        for (double t = 0; t < 10 && araba.isKenarda(); t += DT) {
-            sim.adim(DT);
-        }
-        assertFalse(araba.isKenarda(), "ambulans aracı geçti");
         calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
-        assertSame(g1k, ambulans.getSerit(), "hâlâ aynı yolda");
-        assertEquals(0, ambulans.getKenarKaymasi(), 1e-9, "boş yolda ortada kalmaz, şeridine döner");
+        assertEquals(1, ambulans.getKenarKaymasi(), 1e-9);
+        assertEquals(Ambulans.ORTAYA_KAYMA, ambulans.kenarKaydirmasi(), 1e-9);
     }
 
     @Test
