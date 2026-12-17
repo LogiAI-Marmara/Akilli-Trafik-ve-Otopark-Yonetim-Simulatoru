@@ -79,7 +79,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
 | `Hedef` | **interface** | Aracın gidebileceği yer: bir şerit ve üzerindeki nokta. `SehirGirisi` ve `Otopark` uygular; rota ve araç hangisine gidildiğini bilmeden çalışır |
 | `Takvim` | sınıf | Simülasyon süresini takvim tarihine ve saatine çevirir; saate göre trafik katsayısını verir |
-| `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu |
+| `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu, süreli yol çalışması (çalışma sürerken yol kapalıdır) |
 | `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
 | `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
 | `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
@@ -210,6 +210,7 @@ akilliTrafik=true
 akilliOtopark=true
 istatistik=giren;cikan;parkEden;parkBulamayan;yenidenYonlendirme;gelir;toplamBekleme;beklemeOlculen
 kapaliYol=K6-K7
+yolCalismasi=K2-K3;85.0            (ad;kalan süre)
 otopark=O1 Merkez;5;240.0;false      (ad;dolu yer;gelir;kapali)
 ```
 
@@ -242,7 +243,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 **Fare**
 - Araca tıkla: seç (rota ve bilgileri görünür).
 - Otoparka tıkla: kapat/aç (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
-- Yola tıkla: kapat/aç (bütün araçlar yön seçimini yeniler).
+- Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Her durumda bütün araçlar yön seçimini yeniler.
 
 ## 7. Hocanın 10 kriteri nerede?
 
@@ -262,7 +263,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
-takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota ve yol kapama,
+takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, ambulans önceliği, ambulansa kenara çekilerek yol verme (arkadan ve karşıdan), ambulansın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, tek ambulans kuralı,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,

@@ -6,7 +6,10 @@ import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
@@ -31,6 +34,8 @@ public class Uygulama extends Application {
     private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
     private HaritaCizici cizici;
     private KontrolPaneli panel;
+    private Stage pencere;
+    private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
     private Arac secili;
     private boolean calisiyor = true;
     private double hizCarpani = 1;
@@ -41,6 +46,7 @@ public class Uygulama extends Application {
 
     @Override
     public void start(Stage pencere) {
+        this.pencere = pencere;
         simulasyon = new Simulasyon();
 
         Canvas canvas = new Canvas();
@@ -49,7 +55,7 @@ public class Uygulama extends Application {
         canvas.widthProperty().bind(haritaAlani.widthProperty());
         canvas.heightProperty().bind(haritaAlani.heightProperty());
         cizici = new HaritaCizici(canvas);
-        canvas.setOnMouseClicked(e -> tiklandi(cizici.ekrandanHaritaya(e.getX(), e.getY())));
+        canvas.setOnMouseClicked(e -> tiklandi(e));
         canvas.setOnMouseMoved(e -> {
             Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
             Harita harita = simulasyon.getHarita();
@@ -105,7 +111,9 @@ public class Uygulama extends Application {
         }
     }
 
-    private void tiklandi(Nokta p) {
+    private void tiklandi(MouseEvent e) {
+        menu.hide();
+        Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
         Arac a = simulasyon.aracBul(p);
         if (a != null) {
             secili = a;
@@ -118,10 +126,21 @@ public class Uygulama extends Application {
         }
         Yol y = simulasyon.getHarita().yolBul(p);
         if (y != null) {
-            simulasyon.yolDurumDegistir(y);
+            yolMenusunuAc(y, e);
             return;
         }
         secili = null;
+    }
+
+    /** Tıklanan yol için seçenekler: kapat/aç ya da süreli yol çalışması. */
+    private void yolMenusunuAc(Yol y, MouseEvent e) {
+        MenuItem kapat = new MenuItem(y.isKapali() ? y + " yolunu aç" : y + " yolunu kapat");
+        kapat.setOnAction(o -> simulasyon.yolDurumDegistir(y));
+        MenuItem calisma = new MenuItem("Yol çalışması başlat (2 saat)");
+        calisma.setDisable(y.isKapali());
+        calisma.setOnAction(o -> simulasyon.yolCalismasiBaslat(y, Simulasyon.YOL_CALISMASI_SURESI));
+        menu.getItems().setAll(kapat, calisma);
+        menu.show(pencere, e.getScreenX(), e.getScreenY());
     }
 
     // ---------------- Panelden gelen komutlar ----------------

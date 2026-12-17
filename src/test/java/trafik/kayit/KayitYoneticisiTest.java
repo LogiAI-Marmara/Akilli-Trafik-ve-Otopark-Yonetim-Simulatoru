@@ -29,6 +29,7 @@ class KayitYoneticisiTest {
         sim.setAkilliOtopark(false);
         sim.istatistigiYukle(new Istatistik(10, 8, 5, 1, 2, 300, 40, 8));
         sim.yolDurumDegistir(sim.getHarita().yolBul("K6-K7"));
+        sim.yolCalismasiBaslat(sim.getHarita().yolBul("K2-K3"), 40);
         Otopark merkez = sim.getHarita().otoparkBul("Merkez");
         sim.otoparkDurumunuYukle(merkez, 3, 120, false);
         Otopark park = sim.getHarita().otoparkBul("Park");
@@ -52,6 +53,7 @@ class KayitYoneticisiTest {
         assertEquals(5.0, i.ortalamaBekleme());
         assertTrue(yuklenen.getHarita().yolBul("K6-K7").isKapali());
         assertFalse(yuklenen.getHarita().yolBul("K5-K6").isKapali());
+        assertEquals(40, yuklenen.getHarita().yolBul("K2-K3").getCalismaKalanSure());
         Otopark merkez2 = yuklenen.getHarita().otoparkBul("Merkez");
         assertEquals(3, merkez2.parkEtmisAracSayisi());
         assertEquals(120, merkez2.getGelir());

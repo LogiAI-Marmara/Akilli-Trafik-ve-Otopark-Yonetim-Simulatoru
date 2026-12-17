@@ -31,6 +31,8 @@ public class Simulasyon {
     public static final double YOLDA_ARAMA_MESAFESI = 400;
     /** Aynı yoldaki ambulans bu kadar yaklaşınca otomobil kenara çekilir (aynı şeritte arkadan ya da karşıdan gelirken). */
     public static final double KENARA_CEKILME_MESAFESI = 120;
+    /** Yol çalışmasının süresi (sn): takvimde iki saat. */
+    public static final double YOL_CALISMASI_SURESI = 2 * Takvim.BIR_SAAT;
     /** Tıklanan noktaya bu kadar yakın araç seçilir. */
     public static final double ARAC_SECME_UZAKLIGI = 12;
     /** Panelde gösterilen son olay sayısı. */
@@ -72,6 +74,13 @@ public class Simulasyon {
         while (uretimSayaci >= 1) {
             uretimSayaci -= 1;
             aracUret();
+        }
+
+        for (Yol y : harita.getYollar()) {
+            if (y.calismayiIlerlet(dt)) {
+                olayEkle(y.getAd() + " yol çalışması bitti, yol açıldı");
+                yonleriYenile();
+            }
         }
 
         for (Kavsak k : harita.getKavsaklar()) {
@@ -504,15 +513,27 @@ public class Simulasyon {
 
     // ---------------- Kullanıcı komutları ----------------
 
-    /** Yolu kapatır ya da açar; bütün araçlar yön seçimini yeniler. */
-    public void yolDurumDegistir(Yol y) {
-        y.setKapali(!y.isKapali());
-        olayEkle(y.getAd() + " yolu " + (y.isKapali() ? "kapatıldı" : "açıldı"));
+    /** Yollar değişti (kapandı ya da açıldı): yoldaki bütün araçlar yön seçimini yeniler. */
+    private void yonleriYenile() {
         for (Arac a : araclar) {
             if (a.getDurum() == AracDurumu.YOLDA) {
                 yonSec(a);
             }
         }
+    }
+
+    /** Yolu kapatır ya da açar (yol çalışması varsa bitirir). */
+    public void yolDurumDegistir(Yol y) {
+        y.setKapali(!y.isKapali());
+        olayEkle(y.getAd() + " yolu " + (y.isKapali() ? "kapatıldı" : "açıldı"));
+        yonleriYenile();
+    }
+
+    /** Yolda, kalanSure sonunda kendiliğinden biten bir çalışma başlatır; o süre yol kapalıdır. */
+    public void yolCalismasiBaslat(Yol y, double kalanSure) {
+        y.calismaBaslat(kalanSure);
+        olayEkle(y.getAd() + " yolunda çalışma başladı");
+        yonleriYenile();
     }
 
     /** Otoparkı kapatır ya da açar; kapanınca oraya giden araçlar başka otoparka yönlendirilir. */

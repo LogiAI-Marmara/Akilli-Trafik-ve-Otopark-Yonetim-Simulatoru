@@ -323,6 +323,21 @@ class SimulasyonTest {
     }
 
     @Test
+    void yolCalismasi_yoluKapatir_suresiBitinceKendiligindenAcilir() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
+        Yol yol = h.yolBul("K5-K6");
+        sim.yolCalismasiBaslat(yol, 2);
+        assertTrue(yol.isKapali());
+        assertNotEquals("K5->K6", a.getSonrakiSerit().toString(), "araç çalışma olan yoldan geçmez");
+
+        calistir(sim, 2.1);
+        assertFalse(yol.isKapali(), "süre bitince yol açılır");
+        assertEquals("K5->K6", a.getSonrakiSerit().toString(), "araç yine kısa yola döner");
+    }
+
+    @Test
     void onunde_yalnizcaAyniSerittVeOnundeyken() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();

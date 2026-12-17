@@ -52,6 +52,8 @@ public class HaritaCizici {
     private static final Color YAYA_GECIDI = Color.web("#ffffff", 0.16);
     private static final Color PARK_CIZGISI = Color.web("#ffffff", 0.22);
     private static final Color KAPALI_YOL = Color.web("#3a1618", 0.55);
+    private static final Color CUKUR = Color.web("#3b2c1c");
+    private static final Color KONI = Color.web("#ff7a1a");
     private static final Color BARIYER_BEYAZ = Color.web("#f0f0f0");
     private static final Color KAPALI_ZEMIN = Color.web("#1a0b0c", 0.9);
     private static final Color KARARTMA = Color.web("#000000", 0.55);
@@ -90,6 +92,12 @@ public class HaritaCizici {
     private static final double BARIYER_UZAKLIGI = 6;
     private static final int BARIYER_PARCASI = 6;
     private static final double BARIYER_KALINLIGI = 4;
+    /** Yol çalışması: yolun ortasındaki çukur ve çevresindeki koniler. */
+    private static final double CUKUR_BOYU = 140;
+    private static final double CUKUR_ENI = 14;
+    private static final double KONI_ARALIGI = 20;
+    private static final double KONI_PAYI = 4;
+    private static final double KONI_YARICAPI = 2.4;
     private static final double SOKAK_LAMBASI_YARICAPI = 75;
 
     // ---- Işıklar ----
@@ -286,7 +294,28 @@ public class HaritaCizici {
             }
         }
         Nokta orta = yolOrtasi(s, s.getUzunluk() / 2);
-        etiket(g, "KAPALI", orta, KIRMIZI, KAPALI_ZEMIN);
+        if (y.isCalismaVar()) {
+            calismaCiz(g, s);
+            etiket(g, "YOL ÇALIŞMASI  " + (int) Math.ceil(y.getCalismaKalanSure()) + " dk", orta, AMBER, KAPALI_ZEMIN);
+        } else {
+            etiket(g, "KAPALI", orta, KIRMIZI, KAPALI_ZEMIN);
+        }
+    }
+
+    /** Yol çalışması: yolun ortası boyunca kazılmış çukur ve iki yanında koniler. */
+    private void calismaCiz(GraphicsContext g, Serit s) {
+        double bas = s.getUzunluk() / 2 - CUKUR_BOYU / 2;
+        double son = bas + CUKUR_BOYU;
+        double ic = -Serit.YOL_ORTASINA_UZAKLIK - CUKUR_ENI / 2;
+        dortgen(g, s, bas, son, ic, ic + CUKUR_ENI, CUKUR, AMBER, KUTU_KENAR_KALINLIGI);
+        for (double d = bas; d <= son; d += KONI_ARALIGI) {
+            for (double yan : new double[] {ic - KONI_PAYI, ic + CUKUR_ENI + KONI_PAYI}) {
+                g.setFill(KONI);
+                daire(g, s.kenarNoktasi(d, yan), KONI_YARICAPI);
+                g.setFill(BARIYER_BEYAZ);
+                daire(g, s.kenarNoktasi(d, yan), KONI_YARICAPI / 2);
+            }
+        }
     }
 
     private void sokakLambalariCiz(GraphicsContext g, Harita harita) {
@@ -494,7 +523,7 @@ public class HaritaCizici {
     }
 
     private void ipucuCiz(GraphicsContext g, double h) {
-        String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: kapat / aç   ·   Yola tıkla: kapat / aç";
+        String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: kapat / aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
         bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
     }
 

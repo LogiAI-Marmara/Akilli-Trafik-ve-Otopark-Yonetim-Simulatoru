@@ -50,7 +50,9 @@ public class KayitYoneticisi {
                 + i.getParkBulamayan() + ";" + i.getYenidenYonlendirme() + ";" + i.getGelir() + ";"
                 + i.getToplamBekleme() + ";" + i.getBeklemeOlculen());
         for (Yol y : sim.getHarita().getYollar()) {
-            if (y.isKapali()) {
+            if (y.isCalismaVar()) {
+                satirlar.add("yolCalismasi=" + y.getAd() + ";" + y.getCalismaKalanSure());
+            } else if (y.isKapali()) {
                 satirlar.add("kapaliYol=" + y.getAd());
             }
         }
@@ -114,13 +116,14 @@ public class KayitYoneticisi {
                         Double.parseDouble(p[5]), Double.parseDouble(p[6]), Integer.parseInt(p[7])));
             }
             case "kapaliYol" -> {
-                Yol y = harita.yolBul(deger);
-                if (y == null) {
-                    throw new KayitHatasi("bilinmeyen yol: " + deger);
-                }
+                Yol y = yolBul(harita, deger);
                 if (!y.isKapali()) {
                     sim.yolDurumDegistir(y);
                 }
+            }
+            case "yolCalismasi" -> {
+                String[] p = parcala(deger, 2);
+                sim.yolCalismasiBaslat(yolBul(harita, p[0]), Double.parseDouble(p[1]));
             }
             case "otopark" -> {
                 String[] p = parcala(deger, 4);
@@ -136,6 +139,14 @@ public class KayitYoneticisi {
             }
             default -> throw new KayitHatasi("bilinmeyen anahtar: " + anahtar);
         }
+    }
+
+    private static Yol yolBul(Harita harita, String ad) throws KayitHatasi {
+        Yol y = harita.yolBul(ad);
+        if (y == null) {
+            throw new KayitHatasi("bilinmeyen yol: " + ad);
+        }
+        return y;
     }
 
     private static String[] parcala(String deger, int beklenen) throws KayitHatasi {
