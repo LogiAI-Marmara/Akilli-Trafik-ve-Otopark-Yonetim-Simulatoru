@@ -1,7 +1,7 @@
 package trafik.model;
 
 /** Şehrin kenarındaki kapı: araçlar buradan şehre girer ve buradan çıkar. Işık yoktur. */
-public class SehirGirisi extends Dugum {
+public class SehirGirisi extends Dugum implements Hedef {
 
     public SehirGirisi(String ad, Nokta konum) {
         super(ad, konum);
@@ -11,6 +11,22 @@ public class SehirGirisi extends Dugum {
     @Override
     public double getYaricap() {
         return 0;
+    }
+
+    /** Kapıya giden şerit: kapıya tek yol bağlıdır. */
+    @Override
+    public Serit getSerit() {
+        return getGelenSeritler().get(0);
+    }
+
+    @Override
+    public double getSeritKonumu() {
+        return getSerit().getUzunluk();
+    }
+
+    @Override
+    public boolean durulurMu() {
+        return false;
     }
 
     /** Kapıya varan araç her zaman şehirden çıkabilir. */

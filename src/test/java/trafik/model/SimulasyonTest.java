@@ -26,7 +26,7 @@ class SimulasyonTest {
     private static Arac aracKoy(Simulasyon sim, Serit s, double konum, SehirGirisi hedef) {
         Otomobil a = new Otomobil(sim.getAraclar().size() + 1, "#fff", 60);
         a.seriteGir(s, konum);
-        a.setHedefGiris(hedef);
+        a.setHedef(hedef);
         sim.getAraclar().add(a);
         sim.yonSec(a);
         return a;
@@ -145,10 +145,8 @@ class SimulasyonTest {
         a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
         sim.getAraclar().add(a);
         a.setParkEtmekIstiyor(true);
-        a.setHedefOtopark(sim.getOtoparkYonetimi().otoparkSec(a));
-        if (a.getHedefOtopark() == null) {
-            a.setHedefGiris((SehirGirisi) dugum(h, "Doğu 2"));
-        }
+        Otopark o = sim.getOtoparkYonetimi().otoparkSec(a);
+        a.setHedef(o != null ? o : (SehirGirisi) dugum(h, "Doğu 2"));
         sim.yonSec(a);
         return a;
     }
@@ -325,18 +323,17 @@ class SimulasyonTest {
     }
 
     @Test
-    void otoparkOnunde_yalnizcaAyniSerittVeOnundeyken() {
+    void onunde_yalnizcaAyniSerittVeOnundeyken() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
         Otopark carsi = h.otoparkBul("Çarşı");                  // K5 -> K6 şeridinin ortasında
         Serit k5k6 = carsi.getSerit();
         Arac a = aracKoy(sim, k5k6, 0, (SehirGirisi) dugum(h, "Doğu 2"));
-        assertTrue(a.otoparkOnunde(carsi));
-        assertFalse(a.otoparkOnunde(h.otoparkBul("Merkez")), "başka şeritteki otopark önünde değil");
-        assertFalse(a.otoparkOnunde(null));
+        assertTrue(a.onunde(carsi));
+        assertFalse(a.onunde(h.otoparkBul("Merkez")), "başka şeritteki otopark önünde değil");
 
-        Arac gecmis = aracKoy(sim, k5k6, carsi.getKonum() + 20, (SehirGirisi) dugum(h, "Doğu 2"));
-        assertFalse(gecmis.otoparkOnunde(carsi), "otoparkı geçmiş araç için otopark önünde değil");
+        Arac gecmis = aracKoy(sim, k5k6, carsi.getSeritKonumu() + 20, (SehirGirisi) dugum(h, "Doğu 2"));
+        assertFalse(gecmis.onunde(carsi), "otoparkı geçmiş araç için otopark önünde değil");
     }
 
     @Test
@@ -375,8 +372,8 @@ class SimulasyonTest {
         Simulasyon sim = sehirKur(false);
         Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
         Otomobil a = new Otomobil(1, "#fff", 60);
-        a.seriteGir(carsi.getSerit(), carsi.getKonum() + 20);
-        a.setHedefOtopark(carsi);
+        a.seriteGir(carsi.getSerit(), carsi.getSeritKonumu() + 20);
+        a.setHedef(carsi);
         sim.getAraclar().add(a);
         sim.yonSec(a);
         sim.adim(DT);
@@ -401,7 +398,7 @@ class SimulasyonTest {
     private static Ambulans ambulansKoy(Simulasyon sim, Serit s, double konum, SehirGirisi hedef) {
         Ambulans a = new Ambulans(900);
         a.seriteGir(s, konum);
-        a.setHedefGiris(hedef);
+        a.setHedef(hedef);
         sim.getAraclar().add(a);
         sim.yonSec(a);
         return a;

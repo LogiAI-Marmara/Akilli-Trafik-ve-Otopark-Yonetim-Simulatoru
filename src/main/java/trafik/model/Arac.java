@@ -16,8 +16,8 @@ public abstract class Arac {
     public static final double BEKLEME_HIZI = 3;
     /** Otoparka girme ya da çıkma kayması bu kadar saniye sürer. */
     public static final double PARK_KAYMA_SURESI = 0.8;
-    /** Otopark girişine bu kadar yaklaşan araç girişe varmış sayılır (adımlar tam girişte bitmeyebilir). */
-    public static final double OTOPARK_VARIS_PAYI = 0.5;
+    /** Hedefine bu kadar yaklaşan araç oraya varmış sayılır (adımlar tam yerinde bitmeyebilir). */
+    public static final double VARIS_PAYI = 0.5;
     /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
     public static final double SINYAL_MESAFESI = 90;
     /** Ambulansa yol verirken kenara çekilme (ve geri dönme) bu kadar saniye sürer. */
@@ -37,8 +37,7 @@ public abstract class Arac {
     /** Şu anki şeritten sonra sırayla gidilecek şeritler; ilki kavşakta geçilecek şerittir. */
     private List<Serit> rota = new ArrayList<>();
 
-    private SehirGirisi hedefGiris;
-    private Otopark hedefOtopark;    // gidilen otopark; park ederken ve çıkarken içinde bulunduğu otopark
+    private Hedef hedef;              // gidilen yer; park ederken ve çıkarken içinde bulunduğu otopark
     private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
@@ -146,10 +145,9 @@ public abstract class Arac {
         parkKalanSure = sure;
     }
 
-    void parktanCikmayaBasla(SehirGirisi cikis) {
+    void parktanCikmayaBasla() {
         durum = AracDurumu.PARKTAN_CIKIYOR;
         kayma = 0;
-        hedefGiris = cikis;
     }
 
     /** Kenara çekilmeyi (kenarda true) ya da kenardan dönmeyi KENAR_KAYMA_SURESI içinde yumuşakça ilerletir. */
@@ -180,8 +178,7 @@ public abstract class Arac {
 
     /** Aracın izleyeceği rotayı (şu anki şeritten sonraki şeritler) verir. */
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
-    void setHedefGiris(SehirGirisi g) { hedefGiris = g; }
-    void setHedefOtopark(Otopark o) { hedefOtopark = o; }
+    void setHedef(Hedef h) { hedef = h; }
     void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
     void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }
 
@@ -196,8 +193,9 @@ public abstract class Arac {
             double aci = getAci();
             return new Nokta(orta.getX() - Math.sin(aci) * yana, orta.getY() + Math.cos(aci) * yana);
         }
-        Nokta yerNoktasi = hedefOtopark.yerKonumu(hedefOtopark.yerIndeksi(this));
-        Nokta yolNoktasi = hedefOtopark.girisNoktasi(uzunluk);
+        Otopark otopark = getHedefOtopark();
+        Nokta yerNoktasi = otopark.yerKonumu(otopark.yerIndeksi(this));
+        Nokta yolNoktasi = otopark.girisNoktasi(uzunluk);
         if (durum == AracDurumu.PARKA_GIRIYOR) {
             return yolNoktasi.arasinda(yerNoktasi, kayma);
         }
@@ -214,7 +212,7 @@ public abstract class Arac {
             Nokta arka = yoldakiNokta(konum - uzunluk);
             return Math.atan2(on.getY() - arka.getY(), on.getX() - arka.getX());
         }
-        Serit s = hedefOtopark.getSerit();
+        Serit s = hedef.getSerit();
         return Math.atan2(s.getYonX(), -s.getYonY());   // şeridin sağ yönü
     }
 
@@ -232,11 +230,16 @@ public abstract class Arac {
     }
 
     /**
-     * Otopark bu aracın şeridinde ve önünde (ya da tam girişinde) mi?
-     * Araç otoparka mı gidiyor, yoksa önce kavşağa mı; bütün kararlar bu soruyla verilir.
+     * Verilen yer bu aracın şeridinde ve önünde (ya da tam girişinde) mi?
+     * Araç oraya mı gidiyor, yoksa önce kavşağa mı; bütün kararlar bu soruyla verilir.
      */
-    public boolean otoparkOnunde(Otopark o) {
-        return o != null && o.getSerit() == serit && konum <= o.getKonum() + OTOPARK_VARIS_PAYI;
+    public boolean onunde(Hedef h) {
+        return h.getSerit() == serit && konum <= h.getSeritKonumu() + VARIS_PAYI;
+    }
+
+    /** Araç, bu şeritte içinde duracağı hedefine mi gidiyor (kapıya giderken durmaz)? */
+    public boolean duragiOnunde() {
+        return hedef.durulurMu() && onunde(hedef);
     }
 
     /** Sinyal: kavşağa ya da otopark girişine SINYAL_MESAFESI kala dönüş yönü (+1 sağ, -1 sol, 0 yok). */
@@ -244,7 +247,7 @@ public abstract class Arac {
         if (durum != AracDurumu.YOLDA) {
             return 0;
         }
-        if (otoparkOnunde(hedefOtopark) && konum > hedefOtopark.getKonum() - SINYAL_MESAFESI) {
+        if (duragiOnunde() && konum > hedef.getSeritKonumu() - SINYAL_MESAFESI) {
             return 1;
         }
         Serit sonraki = getSonrakiSerit();
@@ -265,8 +268,9 @@ public abstract class Arac {
     /** Kavşakta geçilecek şerit; rota boşsa null. */
     public Serit getSonrakiSerit() { return rota.isEmpty() ? null : rota.get(0); }
     public List<Serit> getRota() { return rota; }
-    public SehirGirisi getHedefGiris() { return hedefGiris; }
-    public Otopark getHedefOtopark() { return hedefOtopark; }
+    public Hedef getHedef() { return hedef; }
+    /** Hedef bir otoparksa o otopark, değilse null. */
+    public Otopark getHedefOtopark() { return hedef instanceof Otopark o ? o : null; }
     public boolean isParkEtmekIstiyor() { return parkEtmekIstiyor; }
     public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }
     public double getBeklemeSuresi() { return beklemeSuresi; }

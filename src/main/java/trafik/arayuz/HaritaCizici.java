@@ -338,8 +338,8 @@ public class HaritaCizici {
         Color durumRengi = dolulukRengi(o);
 
         // şeritten otoparka giden, bir şerit genişliğinde kısa bağlantı yolu
-        Nokta b1 = s.kenarNoktasi(o.getKonum() - Serit.GENISLIK / 2, Serit.GENISLIK / 2);
-        Nokta b2 = s.kenarNoktasi(o.getKonum() + Serit.GENISLIK / 2, ic + CIZGI_KENAR_PAYI);
+        Nokta b1 = s.kenarNoktasi(o.getSeritKonumu() - Serit.GENISLIK / 2, Serit.GENISLIK / 2);
+        Nokta b2 = s.kenarNoktasi(o.getSeritKonumu() + Serit.GENISLIK / 2, ic + CIZGI_KENAR_PAYI);
         g.setFill(ASFALT);
         g.fillRect(Math.min(b1.getX(), b2.getX()), Math.min(b1.getY(), b2.getY()),
                 Math.abs(b1.getX() - b2.getX()), Math.abs(b1.getY() - b2.getY()));
@@ -366,18 +366,18 @@ public class HaritaCizici {
         g.setLineDashes();
 
         Nokta yaziYeri = s.yatayMi()
-                ? s.kenarNoktasi(o.getKonum(), dis + YAZI_UZAKLIGI)
+                ? s.kenarNoktasi(o.getSeritKonumu(), dis + YAZI_UZAKLIGI)
                 : s.kenarNoktasi(bas - YAZI_UZAKLIGI, (ic + dis) / 2);
         String yazi = o.getAd() + "   " + o.doluYerSayisi() + "/" + o.getKapasite() + "  ·  " + (int) o.guncelUcret() + " ₺";
         etiket(g, yazi, yaziYeri, durumRengi, ETIKET_ZEMINI);
 
         if (o.isKapali()) {
             dortgen(g, s, bas, son, ic, dis, KARARTMA, null, 0);
-            etiket(g, "KAPALI", s.kenarNoktasi(o.getKonum(), (ic + dis) / 2), KIRMIZI, KAPALI_ZEMIN);
+            etiket(g, "KAPALI", s.kenarNoktasi(o.getSeritKonumu(), (ic + dis) / 2), KIRMIZI, KAPALI_ZEMIN);
         }
         double gecen = sure - o.getSonGeriCevirme();
         if (gecen < UYARI_SURESI) {
-            Nokta d = s.kenarNoktasi(o.getKonum(), -UYARI_UZAKLIGI - gecen * UYARI_KAYMA_HIZI);
+            Nokta d = s.kenarNoktasi(o.getSeritKonumu(), -UYARI_UZAKLIGI - gecen * UYARI_KAYMA_HIZI);
             g.setGlobalAlpha(1 - gecen / UYARI_SURESI);
             etiket(g, o.isKapali() ? "KAPALI!" : "DOLU!", d, Color.WHITE, KIRMIZI);
             g.setGlobalAlpha(1);
@@ -434,7 +434,7 @@ public class HaritaCizici {
 
     /**
      * Seçili aracın izleyeceği rota (araçta saklanan rota): kayan kesikli çizgi ve hedefte nabız gibi atan halka.
-     * Hedef, rotanın son şeridindeki otopark ya da son şeridin sonu (şehir kapısı).
+     * Araç hedefine ulaşamıyorsa (yollar kapalı) rota hedefin şeridinde bitmez; o zaman son şeridin sonu gösterilir.
      */
     private void rotaCiz(GraphicsContext g, Arac a, double zaman) {
         if (a.getDurum() != AracDurumu.YOLDA) {
@@ -448,8 +448,8 @@ public class HaritaCizici {
             noktalar.add(r.getBaslangicNoktasi());
             son = r;
         }
-        Otopark o = a.getHedefOtopark();
-        Nokta hedef = (o != null && o.getSerit() == son) ? o.girisNoktasi(0) : son.getBitisNoktasi();
+        Nokta hedef = (a.getHedef().getSerit() == son)
+                ? son.konumHesapla(a.getHedef().getSeritKonumu()) : son.getBitisNoktasi();
         noktalar.add(hedef);
 
         double[] xs = new double[noktalar.size()];

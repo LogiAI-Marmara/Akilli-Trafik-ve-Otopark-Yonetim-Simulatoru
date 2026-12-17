@@ -102,15 +102,15 @@ public class Simulasyon {
         if (!sehreSok(a, giris)) {
             return;
         }
+        a.setHedef(rastgeleKapi(giris));
         if (rastgele.nextDouble() < PARK_ISTEME_ORANI) {
             a.setParkEtmekIstiyor(true);
-            a.setHedefOtopark(otoparkYonetimi.otoparkSec(a));
-            if (a.getHedefOtopark() == null) {
+            Otopark o = otoparkYonetimi.otoparkSec(a);
+            if (o != null) {
+                a.setHedef(o);
+            } else {
                 olayEkle(a + " park etmek istiyor, uygun otopark yok, yolda arayacak");
             }
-        }
-        if (a.getHedefOtopark() == null) {
-            a.setHedefGiris(rastgeleKapi(giris));
         }
         yonSec(a);
     }
@@ -148,7 +148,7 @@ public class Simulasyon {
                         hedef = g;
                     }
                 }
-                a.setHedefGiris(hedef);
+                a.setHedef(hedef);
                 yonSec(a);
                 olayEkle("Ambulans yola çıktı: " + giris.getAd() + " → " + hedef.getAd());
                 return true;
@@ -188,9 +188,8 @@ public class Simulasyon {
             s.aracEkle(a);
         }
 
-        Otopark o = a.getHedefOtopark();
-        if (a.otoparkOnunde(o) && a.getKonum() >= o.getKonum() - Arac.OTOPARK_VARIS_PAYI) {
-            parkEtmeyiDene(a, o);
+        if (a.duragiOnunde() && a.getKonum() >= a.getHedef().getSeritKonumu() - Arac.VARIS_PAYI) {
+            parkEtmeyiDene(a, a.getHedefOtopark());
         } else if (a.getKonum() >= s.getUzunluk() && !arkadanAmbulans && s.getBitis().gecisIzniVar(s, a)) {
             // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı; ambulansa yol veren araç önce onu bekler
             if (s.getBitis() instanceof SehirGirisi) {
@@ -231,9 +230,8 @@ public class Simulasyon {
         }
         bosluk = Math.min(bosluk, kavsaktakiOncuyeBosluk(a));
 
-        Otopark o = a.getHedefOtopark();
-        if (a.otoparkOnunde(o)) {
-            bosluk = Math.min(bosluk, o.getKonum() - a.getKonum());
+        if (a.duragiOnunde()) {
+            bosluk = Math.min(bosluk, a.getHedef().getSeritKonumu() - a.getKonum());
         }
 
         if (!s.getBitis().gecisIzniVar(s, a)) {
@@ -291,27 +289,23 @@ public class Simulasyon {
     void yonSec(Arac a) {
         Serit s = a.getSerit();
         a.setRota(List.of());
-        if (s.getBitis() instanceof SehirGirisi) {
-            return;                                   // şeridin sonunda şehirden çıkacak
+        if (s.getBitis() instanceof SehirGirisi || a.duragiOnunde()) {
+            return;                                   // şeridin sonunda şehirden çıkacak ya da durağı bu şeritte
         }
-        Otopark o = a.getHedefOtopark();
-        if (a.otoparkOnunde(o)) {
-            return;                                   // otopark bu şeritte, önünde
-        }
-        List<Serit> rota = hedefeRota(a, s);
+        List<Serit> rota = harita.rotaBul(s, a.getHedef());
         if (rota != null) {
             a.setRota(rota);
             return;
         }
-        if (o != null) {
-            baskaOtoparkaYonlendir(a, o);             // otoparka yol kalmadı (yol kapalı)
+        if (a.getHedefOtopark() != null) {
+            baskaOtoparkaYonlendir(a, a.getHedefOtopark());   // otoparka yol kalmadı (yol kapalı)
             return;
         }
         // hedef kapıya yol kalmadı: yolu olan başka bir kapı seç
         for (SehirGirisi g : harita.getGirisler()) {
             rota = harita.rotaBul(s, g);
             if (rota != null) {
-                a.setHedefGiris(g);
+                a.setHedef(g);
                 a.setRota(rota);
                 return;
             }
@@ -326,14 +320,6 @@ public class Simulasyon {
         if (!acik.isEmpty()) {
             a.setRota(List.of(acik.get(rastgele.nextInt(acik.size()))));
         }
-    }
-
-    /** Başlangıç şeridinin sonundan aracın hedefine (otoparkına, yoksa kapısına) en kısa rota; yol yoksa null. */
-    private List<Serit> hedefeRota(Arac a, Serit baslangic) {
-        if (a.getHedefOtopark() != null) {
-            return harita.rotaBul(baslangic, a.getHedefOtopark());
-        }
-        return harita.rotaBul(baslangic, a.getHedefGiris());
     }
 
     /**
@@ -442,7 +428,7 @@ public class Simulasyon {
         if (secilen != null) {
             List<Serit> yeniRota = new ArrayList<>();
             yeniRota.add(secilen);
-            List<Serit> devam = hedefeRota(a, secilen);
+            List<Serit> devam = harita.rotaBul(secilen, a.getHedef());
             if (devam != null) {
                 yeniRota.addAll(devam);
             }
@@ -474,9 +460,10 @@ public class Simulasyon {
         eski.rezervasyonIptal(a);
         a.otoparkDenendi(eski);
         Otopark yeni = otoparkYonetimi.otoparkSec(a);
-        a.setHedefOtopark(yeni);
-        if (yeni == null) {
-            a.setHedefGiris(rastgeleKapi(null));
+        if (yeni != null) {
+            a.setHedef(yeni);
+        } else {
+            a.setHedef(rastgeleKapi(null));
             olayEkle(a + " uygun otopark bulamadı, yolda aramaya devam ediyor");
         }
         yonSec(a);
@@ -486,7 +473,7 @@ public class Simulasyon {
     private void yoldaOtoparkAra(Arac a) {
         Otopark o = otoparkYonetimi.otoparkSec(a, YOLDA_ARAMA_MESAFESI);
         if (o != null) {
-            a.setHedefOtopark(o);
+            a.setHedef(o);
             olayEkle(a + " yolda " + o.getAd() + " otoparkında yer buldu");
         }
     }
@@ -498,18 +485,18 @@ public class Simulasyon {
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
             if (a.parkSuresiniAzalt(dt)) {
-                a.parktanCikmayaBasla(rastgeleKapi(null));
+                a.parktanCikmayaBasla();
             }
         } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
             Otopark o = a.getHedefOtopark();
             Serit s = o.getSerit();
             // şeritte yer varsa, otopark önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) ve ambulans yaklaşmıyorsa şeride çık
             if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
-                    && s.bosMu(o.getKonum() - a.getUzunluk() - CIKIS_PAYI, o.getKonum())
-                    && !ambulansaYolVermeli(s, o.getKonum(), a.getUzunluk())) {
+                    && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
+                    && !ambulansaYolVermeli(s, o.getSeritKonumu(), a.getUzunluk())) {
                 o.cik(a);
-                a.setHedefOtopark(null);
-                a.seriteGir(s, o.getKonum());
+                a.setHedef(rastgeleKapi(null));
+                a.seriteGir(s, o.getSeritKonumu());
                 yonSec(a);
             }
         }
@@ -585,7 +572,7 @@ public class Simulasyon {
     public void otoparkDurumunuYukle(Otopark o, int dolu, double gelir, boolean kapali) {
         for (int i = 0; i < dolu && i < o.getKapasite(); i++) {
             Otomobil a = new Otomobil(sonrakiId++, rastgele);
-            a.setHedefOtopark(o);
+            a.setHedef(o);
             try {
                 o.parkEt(a);
             } catch (OtoparkDoluHatasi hata) {

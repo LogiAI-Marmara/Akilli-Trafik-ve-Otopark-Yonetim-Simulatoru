@@ -111,22 +111,13 @@ public class Harita {
         return sonuc;
     }
 
-    /** Başlangıç şeridinin sonundan kapıya giden en kısa rota (kapıda biten şerit dahil); yoksa null. */
-    public List<Serit> rotaBul(Serit baslangic, SehirGirisi hedef) {
-        return enKisaRota(baslangic, null, hedef);
-    }
-
-    /** Başlangıç şeridinin sonundan otoparkın şeridine giden en kısa rota (otopark şeridi dahil); yoksa null. */
-    public List<Serit> rotaBul(Serit baslangic, Otopark hedef) {
-        return enKisaRota(baslangic, hedef.getSerit(), null);
-    }
-
     /**
+     * Başlangıç şeridinin sonundan hedefin şeridine giden en kısa rota (hedefin şeridi dahil); yoksa null.
      * Dijkstra: şeritleri düğüm sayarak en ucuz yolu bulur.
      * Her turda henüz işlenmemişler içinde en düşük maliyetli şerit seçilir ve devam şeritlerinin maliyeti güncellenir.
-     * Hedefe (hedefSerit ya da hedefDugum'de biten şerit) ulaşınca 'onceki' bağlantılarından rota geri çıkarılır.
+     * Hedefin şeridine ulaşınca 'onceki' bağlantılarından rota geri çıkarılır.
      */
-    private List<Serit> enKisaRota(Serit baslangic, Serit hedefSerit, Dugum hedefDugum) {
+    public List<Serit> rotaBul(Serit baslangic, Hedef hedef) {
         Map<Serit, Double> maliyet = new HashMap<>();
         Map<Serit, Serit> onceki = new HashMap<>();
         List<Serit> islenecek = new ArrayList<>();
@@ -142,7 +133,7 @@ public class Harita {
             }
             islenecek.remove(s);
 
-            if (s != baslangic && (s == hedefSerit || s.getBitis() == hedefDugum)) {
+            if (s != baslangic && s == hedef.getSerit()) {
                 List<Serit> rota = new ArrayList<>();
                 for (Serit r = s; r != baslangic; r = onceki.get(r)) {
                     rota.add(0, r);

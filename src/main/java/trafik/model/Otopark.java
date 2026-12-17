@@ -5,7 +5,7 @@ package trafik.model;
  * Bir yer ya boştur (null), ya rezervedir (içindeki araç henüz yolda), ya da doludur (araç park etmiş).
  * Yerler dizisine yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
-public class Otopark {
+public class Otopark implements Hedef {
     /** Bir park yerinin şerit boyunca genişliği. */
     public static final double YER_GENISLIGI = 20;
     /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
@@ -188,9 +188,14 @@ public class Otopark {
     /** Kayıttan geri yüklerken geliri ayarlar. */
     void setGelir(double gelir) { this.gelir = gelir; }
 
+    @Override
     public String getAd() { return ad; }
+    @Override
     public Serit getSerit() { return serit; }
-    public double getKonum() { return konum; }
+    @Override
+    public double getSeritKonumu() { return konum; }
+    @Override
+    public boolean durulurMu() { return true; }
     public double getTabanUcret() { return tabanUcret; }
     public boolean isKapali() { return kapali; }
     public double getGelir() { return gelir; }

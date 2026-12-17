@@ -321,12 +321,7 @@ public class KontrolPaneli extends VBox {
         if (a == null || a.getDurum() == AracDurumu.AYRILDI) {
             return a == null ? "Haritada bir araca tıklayın." : a + " şehirden ayrıldı.";
         }
-        String hedef;
-        if (a.getHedefOtopark() != null) {
-            hedef = a.getHedefOtopark().getAd() + " otoparkı";
-        } else {
-            hedef = a.getHedefGiris().getAd() + " çıkışı";
-        }
+        String hedef = a.getHedef().getAd() + (a.getHedefOtopark() != null ? " otoparkı" : " çıkışı");
         String durum = switch (a.getDurum()) {
             case YOLDA -> String.format("yolda, %.0f birim/sn", a.getHiz());
             case PARKA_GIRIYOR -> "otoparka giriyor";
