@@ -18,6 +18,8 @@ public class Simulasyon {
     public static final double ELEKTRIKLI_ORANI = 0.25;
     /** Her yaya geçidine gündüz dakikada gelen yaya; yoğun saatte artar, gece azalır. */
     public static final double YAYA_YOGUNLUGU = 10;
+    /** Araçlarda 1 ile bu sayı arasında insan olur. */
+    public static final int ARACTAKI_EN_FAZLA_INSAN = 4;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
     /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn): takvimde 1-2 saat. */
@@ -154,10 +156,19 @@ public class Simulasyon {
         if (!s.girilebilirMi(a) || !s.bosMu(-a.getUzunluk(), 0) || yolVerme.yolVermesiGerekir(s, 0, a.getUzunluk())) {
             return false;
         }
+        insanlariBindir(a);
         a.seriteGir(s, 0);
         araclar.add(a);
         istatistik.aracGirdi();
         return true;
+    }
+
+    /** Yeni araca rastgele sayıda insan bindirir. */
+    private void insanlariBindir(Arac a) {
+        int sayi = 1 + rastgele.nextInt(ARACTAKI_EN_FAZLA_INSAN);
+        for (int i = 0; i < sayi; i++) {
+            a.bindir(new Insan(rastgele));
+        }
     }
 
     /** Acil aracı rastgele bir kapıdan, ona en uzak kapıya gönderir. Bütün kapılar doluysa false. */
@@ -700,6 +711,7 @@ public class Simulasyon {
             return false;
         }
         a.setHedef(o);
+        insanlariBindir(a);
         o.parktakiniYukle(a, yer, giris, ucret);
         a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
         araclar.add(a);

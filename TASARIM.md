@@ -86,7 +86,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Kaza` | sınıf, `Hedef` | Şeritteki kaza: kazalı araç, ekip (polis ve ambulans), kalan müdahale süresi |
 | `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu, süreli yol çalışması (çalışma sürerken yol kapalıdır) |
 | `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
-| `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
+| `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi, içindeki insanlar; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
 | `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
 | `ElektrikliOtomobil` | Otomobil'den türer | Bataryası gittikçe azalan otomobil; azalınca şarj yeri ister, şarj yerinde park ederken dolar |
 | `AcilArac` | **abstract**, Arac'tan türer | Göreve giden araç: park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar, araçlar yol verir |
@@ -95,7 +95,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `HavaDurumu` | enum | ACIK, YAGMURLU, KARLI; her birinin hız ve fren katsayısı |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
 | `YayaGecidi` | sınıf | Düğmeli yaya geçidi: bekleyen ve geçen yayalar, ışığa istek, geçiş süresi, çizim konumları |
-| `Insan` | sınıf | Bir insan: adı ve kıyafetinin rengi |
+| `Insan` | sınıf | Bir insan: adı ve kıyafetinin rengi. Araca binince haritadan kaybolur ama aynı nesne olarak aracın listesinde durur |
 | `IsikRengi` | enum | YESIL, SARI, KIRMIZI, SONUK (elektrik kesik) |
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine, sıradaki yeşile ve yayaların geçip geçmeyeceğine karar verir |
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil; istek varsa tur sonunda yayalar |
@@ -150,6 +150,7 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
 2. **Araç üretimi:** `uretimSayaci += dt * suAnkiYogunluk() / 60` (kaydırıcıdaki yoğunluk x `Takvim.yogunlukCarpani`). Sayaç 1'i geçtikçe rastgele bir kapıda (yolu açık ve girişi boşsa) yeni Otomobil doğar.
    %65 ihtimalle park etmek ister (`parkEtmekIstiyor`): `OtoparkYonetimi.otoparkSec` hedef otopark seçer. Park istemiyorsa ya da otopark seçilemezse
    hedefi başka bir kapıdır; park etmek isteyen araç bu isteği park edene ya da şehirden çıkana kadar taşır (aşağıda: yolda arama).
+   Yola çıkan her araca (acil araçlar dahil) 1-4 insan biner (`Arac.bindir`).
 3. **Işıklar:** her `Kavsak.guncelle(dt)`:
    - Gelen şeritlerden birinde acil araç varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
    - Yoksa YESIL fazında `kontrolcu.yesilBitsinMi(...)` true ise SARI'ya geçilir; SARI 1,5 sn sürer, sonra `kontrolcu.sonrakiYesil(...)` yeşil olur.
@@ -306,7 +307,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Olay günlüğü (son olaylar).
 
 **Fare**
-- Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini, fren mesafesini ve elektrikliyse bataryasını gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
+- Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini, fren mesafesini ve elektrikliyse bataryasını ve içindeki insanların adlarını gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
   Balondaki "Hedefini değiştir" düğmesine basılınca kapılar ve otoparklar işaretlenir; tıklanan yer aracın yeni hedefi olur (`Simulasyon.hedefDegistir`).
   Akıllı modda seçilen otoparkta yer ayrılır, yer yoksa hedef değişmez; klasik modda araç gidip görür.
 - Yaya geçidine tıkla: geçide bir yaya gelir (birkaç tıklamayla ışığa istek gönderilir).

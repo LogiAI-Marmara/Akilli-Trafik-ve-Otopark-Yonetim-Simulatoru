@@ -1,5 +1,7 @@
 package trafik.arayuz;
 
+import java.util.List;
+
 import javafx.geometry.Point2D;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -7,6 +9,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import trafik.model.Arac;
 import trafik.model.ElektrikliOtomobil;
+import trafik.model.Insan;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 
@@ -47,10 +50,22 @@ class AracBalonu extends VBox {
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
                 + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi())
-                + bataryaYazisi(a));
+                + bataryaYazisi(a) + "\nİçinde: " + insanYazisi(a.getInsanlar()));
         Pane harita = (Pane) getParent();
         setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
         setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));
+    }
+
+    /** Adlar, aralarında virgülle; liste boşsa "kimse yok". */
+    private static String insanYazisi(List<Insan> insanlar) {
+        if (insanlar.isEmpty()) {
+            return "kimse yok";
+        }
+        String yazi = insanlar.get(0).getAd();
+        for (int i = 1; i < insanlar.size(); i++) {
+            yazi += ", " + insanlar.get(i).getAd();
+        }
+        return yazi;
     }
 
     private static String bataryaYazisi(Arac a) {

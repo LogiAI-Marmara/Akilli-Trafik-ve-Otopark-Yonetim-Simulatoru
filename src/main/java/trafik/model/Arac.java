@@ -30,6 +30,7 @@ public abstract class Arac {
     private final int id;
     private final String renk;
     private final double uzunluk;
+    private final List<Insan> insanlar = new ArrayList<>();   // şu anda aracın içinde olanlar
 
     private AracDurumu durum = AracDurumu.YOLDA;
     private Serit serit;
@@ -147,6 +148,11 @@ public abstract class Arac {
         durum = AracDurumu.PARKA_GIRIYOR;
         kayma = 0;
         hiz = 0;
+    }
+
+    /** İnsan araca biner: artık haritada görünmez ama aynı nesne olarak aracın listesinde durur. */
+    void bindir(Insan i) {
+        insanlar.add(i);
     }
 
     /** Olduğu yerde durur ve kaldırılana kadar hareket etmez. */
@@ -294,6 +300,7 @@ public abstract class Arac {
     /** Kavşakta geçilecek şerit; rota boşsa null. */
     public Serit getSonrakiSerit() { return rota.isEmpty() ? null : rota.get(0); }
     public List<Serit> getRota() { return rota; }
+    public List<Insan> getInsanlar() { return insanlar; }
     public Hedef getHedef() { return hedef; }
     /** Hedef bir otoparksa o otopark, değilse null. */
     public Otopark getHedefOtopark() { return hedef instanceof Otopark o ? o : null; }
