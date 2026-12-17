@@ -47,12 +47,12 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 - Yollar: komşu kavşaklar arası 17 yol + 14 kapı yolu = 31 yol, her biri 2 şerit (62 şerit).
 - Otoparklar bir şeridin sağ kenarına bağlıdır; yalnızca o şeritten girilir ve o şeride çıkılır:
 
-| Ad | Şerit | Kapasite | Taban ücret |
+| Ad | Şerit | Kapasite (engelli yeri) | Taban ücret |
 |---|---|---|---|
-| O1 Merkez | K7 -> K6 | 8 | 20 TL |
-| O2 Carsi | K5 -> K6 | 6 | 15 TL |
-| O3 Hastane | K8 -> K12 | 8 | 25 TL |
-| O4 Park | K3 -> K4 | 6 | 15 TL |
+| O1 Merkez | K7 -> K6 | 8 (1) | 20 TL |
+| O2 Carsi | K5 -> K6 | 6 (1) | 15 TL |
+| O3 Hastane | K8 -> K12 | 8 (2) | 25 TL |
+| O4 Park | K3 -> K4 | 6 (1) | 15 TL |
 
 - Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); diğer bloklarda binalar vardır. Bunlar yalnızca süstür, modelde yoktur.
 
@@ -92,11 +92,13 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
-| `Otopark` | sınıf | Park yerleri dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
+| `Otopark` | sınıf | `ParkYeri` dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
+| `ParkYeri` | sınıf | Tek bir park yeri: tipi ve içindeki araç (boş, rezerve ya da dolu); bir aracın buraya uygun olup olmadığını söyler |
+| `YerTipi` | enum | NORMAL, ENGELLI |
 | `OtoparkKaydi` | sınıf | Otopark defterinin bir satırı: araç, giriş, çıkış, ücret. Her otopark son 200 kaydını tutar |
 | `Bildirim` | sınıf | Otoparkın haritada kısa süre gösterdiği haber: giriş, çıkış, dolu, kapandı |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
-| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
+| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: araca uygun boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
 | `Harita` | sınıf | Düğümler, yollar, otoparklar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
 | `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan (park etmek isteyip park edemeden şehirden çıkan), yeniden yönlendirme, gelir, ortalama bekleme |
 | `Simulasyon` | sınıf | Bütün modeli bir arada tutar ve `adim(dt)` ile ilerletir; araç üretir, kullanıcı komutlarını uygular, olay günlüğü tutar |
@@ -150,6 +152,8 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      Araç yavaşlasa da frenleme mesafesi uzar (yağmurda yaklaşık 1,2, karda 1,4 kat), bu yüzden kırmızıya daha erken yavaşlar.
      Hız hedefin altındaysa 60 birim/sn² ivmeyle artar, üstündeyse hemen hedefe iner. Araç bosluk'tan fazla ilerleyemez.
      Hız 3'ün altındaysa bekleme süresine eklenir.
+   - **Engelli yeri:** araçların %10'u engelli aracıdır. Engelli yerine yalnızca onlar park eder; engelli aracı önce engelli yerine,
+     orası doluysa normal yere girer. Yalnızca engelli yeri boşsa otopark normal araç için doludur.
    - Otopark girişine vardıysa `Otopark.parkEt` denenir: başarılıysa ücret alınır, durum PARKA_GIRIYOR olur.
      `OtoparkDoluHatasi` yakalanırsa araç bu otoparkı "denendi" listesine ekler, yönetimden yeni otopark ister (yoksa bir kapıya yönelir ve yolda aramayı sürdürür), olay günlüğüne yazılır.
    - Şerit sonunu geçtiyse: sonu SehirGirisi ise araç şehirden ayrılır (istatistiğe bekleme süresi eklenir; park etmek isteyip edemediyse "park bulamayan" bir artar);
@@ -223,7 +227,7 @@ kapaliYol=K6-K7
 yolCalismasi=K2-K3;85.0            (ad;kalan süre)
 sonrakiId=105
 otopark=Merkez;240.0;false           (ad;gelir;kapali)
-parktaki=Merkez;61;108.9;38.0        (otopark;araç numarası;giriş;ücret)
+parktaki=Merkez;61;false;108.9;38.0  (otopark;araç numarası;engelli;giriş;ücret)
 otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çıkış;ücret)
 ```
 
@@ -277,7 +281,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
-takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
+takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,

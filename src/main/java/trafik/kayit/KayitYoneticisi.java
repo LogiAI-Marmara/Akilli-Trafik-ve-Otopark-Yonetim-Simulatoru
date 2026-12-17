@@ -65,7 +65,7 @@ public class KayitYoneticisi {
             satirlar.add("otopark=" + o.getAd() + ";" + o.getGelir() + ";" + o.isKapali());
             for (Arac a : o.iceridekiAraclar()) {
                 OtoparkKaydi k = o.kaydiBul(a);
-                satirlar.add("parktaki=" + o.getAd() + ";" + a.getId() + ";" + k.getGiris() + ";" + k.getUcret());
+                satirlar.add("parktaki=" + o.getAd() + ";" + a.getId() + ";" + a.isEngelli() + ";" + k.getGiris() + ";" + k.getUcret());
             }
             for (OtoparkKaydi k : o.getDefter()) {
                 if (!k.isIceride()) {
@@ -147,12 +147,12 @@ public class KayitYoneticisi {
                 sim.otoparkDurumunuYukle(otoparkBul(harita, p[0]), Double.parseDouble(p[1]), mantiksal(p[2]));
             }
             case "parktaki" -> {
-                String[] p = parcala(deger, 4);
+                String[] p = parcala(deger, 5);
                 Otopark o = otoparkBul(harita, p[0]);
-                if (o.bosYerSayisi() == 0) {
-                    throw new KayitHatasi(o.getAd() + " kapasitesinden çok araç var");
+                if (!sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), mantiksal(p[2]), Double.parseDouble(p[3]),
+                        Double.parseDouble(p[4]))) {
+                    throw new KayitHatasi(o.getAd() + " otoparkında bu araca yer yok: " + p[1]);
                 }
-                sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]));
             }
             case "otoparkKaydi" -> {
                 String[] p = parcala(deger, 5);

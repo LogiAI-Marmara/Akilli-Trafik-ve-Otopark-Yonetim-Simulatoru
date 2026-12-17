@@ -39,9 +39,9 @@ public class Harita {
         return y;
     }
 
-    /** Şeridin ortasına otopark ekler. */
-    public Otopark otoparkEkle(String ad, Serit serit, int kapasite, double tabanUcret) {
-        Otopark o = new Otopark(ad, serit, serit.getUzunluk() / 2, kapasite, tabanUcret);
+    /** Şeridin ortasına otopark ekler; yerlerin engelliYer kadarı engelli araçlarına ayrılır. */
+    public Otopark otoparkEkle(String ad, Serit serit, int kapasite, int engelliYer, double tabanUcret) {
+        Otopark o = new Otopark(ad, serit, serit.getUzunluk() / 2, kapasite, engelliYer, tabanUcret);
         otoparklar.add(o);
         return o;
     }
@@ -80,10 +80,10 @@ public class Harita {
             h.yolEkle(h.girisEkle("Doğu " + (satir + 1), GENISLIK, yler[satir]), k[satir][3]);
         }
 
-        h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 20);   // K7 -> K6
-        h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 15);    // K5 -> K6
-        h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 25);  // K8 -> K12
-        h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 15);     // K3 -> K4
+        h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 1, 20);   // K7 -> K6
+        h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 1, 15);    // K5 -> K6
+        h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 2, 25);  // K8 -> K12
+        h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 1, 15);     // K3 -> K4
         return h;
     }
 

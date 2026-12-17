@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Park etmek isteyen araca hangi otoparka gideceğini söyler.
  * Klasik mod: doluluğa bakmadan en yakın otopark (araç dolu otoparka gidip dönebilir).
- * Akıllı mod: boş yeri olan en yakın otopark; araca orada bir yer rezerve edilir.
+ * Akıllı mod: araca uygun boş yeri olan en yakın otopark (engelli yeri yalnızca engelli aracına uygundur); araca orada bir yer rezerve edilir.
  */
 public class OtoparkYonetimi {
     private final Harita harita;
@@ -28,7 +28,7 @@ public class OtoparkYonetimi {
             if (o.isKapali() || a.getDenenenOtoparklar().contains(o)) {
                 continue;
             }
-            if (akilli && o.bosYerSayisi() == 0) {
+            if (akilli && !o.uygunYerVarMi(a)) {
                 continue;
             }
             double mesafe = mesafe(a, o);

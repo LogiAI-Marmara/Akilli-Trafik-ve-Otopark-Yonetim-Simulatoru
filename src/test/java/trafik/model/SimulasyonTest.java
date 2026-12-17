@@ -134,9 +134,7 @@ class SimulasyonTest {
     /** Çarşı otoparkını hiç gelmeyecek araçların rezervasyonlarıyla doldurur. */
     private Otopark carsiyiDoldur(Simulasyon sim) {
         Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
-        for (int i = 0; i < carsi.getKapasite(); i++) {
-            carsi.rezerveEt(new Otomobil(100 + i, "#000", 60));
-        }
+        doldur(carsi);
         assertEquals(0, carsi.bosYerSayisi());
         return carsi;
     }
@@ -153,12 +151,15 @@ class SimulasyonTest {
         return a;
     }
 
-    /** Otoparkı hiç gelmeyecek araçların rezervasyonlarıyla doldurur; ilk rezervasyon sahibini döndürür. */
+    /** Otoparkı hiç gelmeyecek araçların rezervasyonlarıyla doldurur; ilk rezervasyonun (normal yerin) sahibini döndürür. */
     private static Arac doldur(Otopark o) {
         Arac ilk = null;
         for (int i = 0; o.bosYerSayisi() > 0; i++) {
             Arac sahte = new Otomobil(1000 + i, "#000", 60);
-            o.rezerveEt(sahte);
+            if (!o.rezerveEt(sahte)) {
+                sahte.setEngelli(true);      // normal yer kalmadı: engelli yerlerini doldur
+                o.rezerveEt(sahte);
+            }
             if (ilk == null) {
                 ilk = sahte;
             }

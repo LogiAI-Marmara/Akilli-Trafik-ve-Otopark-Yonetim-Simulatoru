@@ -30,6 +30,7 @@ import trafik.model.SehirGirisi;
 import trafik.model.Serit;
 import trafik.model.Simulasyon;
 import trafik.model.Takvim;
+import trafik.model.YerTipi;
 import trafik.model.Yol;
 
 /**
@@ -41,6 +42,7 @@ public class HaritaCizici {
     // ---- Renkler (gece şehir paleti: koyu zemin, açık gri, tek vurgu amber) ----
     static final Color ARKA = Color.web("#0d1116");
     static final Color AMBER = Color.web("#f2a93b");
+    static final Color ENGELLI_MAVISI = Color.web("#2467c9");
     static final Color KIRMIZI = Color.web("#e5534b");
     private static final Color ZEMIN = Color.web("#141a21");
     private static final Color KALDIRIM = Color.web("#222a33");
@@ -74,6 +76,7 @@ public class HaritaCizici {
     // ---- Yazı tipleri ----
     private static final Font ETIKET_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 10);
     private static final Font SAYI_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 9);
+    private static final Font YER_ISARETI_FONTU = Font.font("Segoe UI Symbol", 14);
     private static final Font UST_BILGI_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 11);
     private static final Font IPUCU_FONTU = Font.font("Segoe UI", 11);
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
@@ -406,13 +409,22 @@ public class HaritaCizici {
             cizgi(g, s.kenarNoktasi(d, ic + YER_CIZGISI_IC_PAYI), s.kenarNoktasi(d, dis - YER_CIZGISI_DIS_PAYI),
                     YER_CIZGISI_KALINLIGI, PARK_CIZGISI);
         }
+        // engelli yerleri: mavi zeminde işaret
+        for (int i = 0; i < o.getKapasite(); i++) {
+            if (o.getYer(i).getTip() == YerTipi.ENGELLI) {
+                double d = bas + i * Otopark.YER_GENISLIGI;
+                dortgen(g, s, d + YER_CIZGISI_IC_PAYI / 2, d + Otopark.YER_GENISLIGI - YER_CIZGISI_IC_PAYI / 2,
+                        ic + YER_CIZGISI_DIS_PAYI, dis - YER_CIZGISI_DIS_PAYI, ENGELLI_MAVISI, null, 0);
+                ortaliYazi(g, "♿", o.yerKonumu(i), YER_ISARETI_FONTU, Color.WHITE);
+            }
+        }
         // rezerve yerler: sahibinin renginde kesikli çerçeve
         g.setLineDashes(REZERVE_YAN_PAYI, REZERVE_YAN_PAYI);
         for (int i = 0; i < o.getKapasite(); i++) {
-            if (o.rezerveMi(i)) {
+            if (o.getYer(i).rezerveMi()) {
                 double d = bas + i * Otopark.YER_GENISLIGI;
                 dortgen(g, s, d + REZERVE_YAN_PAYI, d + Otopark.YER_GENISLIGI - REZERVE_YAN_PAYI,
-                        ic + YER_CIZGISI_IC_PAYI, dis - REZERVE_DIS_PAYI, null, Color.web(o.getYer(i).getRenk()), OTOPARK_KENAR_KALINLIGI);
+                        ic + YER_CIZGISI_IC_PAYI, dis - REZERVE_DIS_PAYI, null, Color.web(o.getYer(i).getArac().getRenk()), OTOPARK_KENAR_KALINLIGI);
             }
         }
         g.setLineDashes();

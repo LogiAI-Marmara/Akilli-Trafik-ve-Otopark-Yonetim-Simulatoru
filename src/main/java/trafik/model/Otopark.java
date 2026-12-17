@@ -6,8 +6,7 @@ import java.util.List;
 
 /**
  * Bir şeridin sağ kenarındaki otopark. Park yerleri şerit boyunca tek sıra dizilir.
- * Bir yer ya boştur (null), ya rezervedir (içindeki araç henüz yolda), ya da doludur (araç park etmiş).
- * Yerler dizisine yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
+ * İlk yerler engelli yeridir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark implements Hedef {
     /** Bir park yerinin şerit boyunca genişliği. */
@@ -25,13 +24,14 @@ public class Otopark implements Hedef {
     private final Serit serit;
     private final double konum;          // girişin şerit üzerindeki yeri (otoparkın ortası)
     private final double tabanUcret;
-    private final Arac[] yerler;
+    private final ParkYeri[] yerler;
     private final LinkedList<OtoparkKaydi> defter = new LinkedList<>();   // en yenisi başta
     private final LinkedList<Bildirim> bildirimler = new LinkedList<>();   // en yenisi başta
     private boolean kapali = false;
     private double gelir = 0;
 
-    public Otopark(String ad, Serit serit, double konum, int kapasite, double tabanUcret) {
+    /** engelliYer: kapasitenin bu kadarı engelli araçlara ayrılır. */
+    public Otopark(String ad, Serit serit, double konum, int kapasite, int engelliYer, double tabanUcret) {
         if (kapasite <= 0) {
             throw new IllegalArgumentException("Kapasite pozitif olmalı: " + kapasite);
         }
@@ -39,7 +39,10 @@ public class Otopark implements Hedef {
         this.serit = serit;
         this.konum = konum;
         this.tabanUcret = tabanUcret;
-        this.yerler = new Arac[kapasite];
+        this.yerler = new ParkYeri[kapasite];
+        for (int i = 0; i < kapasite; i++) {
+            yerler[i] = new ParkYeri(i < engelliYer ? YerTipi.ENGELLI : YerTipi.NORMAL);
+        }
     }
 
     public int getKapasite() {
@@ -49,8 +52,8 @@ public class Otopark implements Hedef {
     /** Dolu + rezerve yer sayısı. */
     public int doluYerSayisi() {
         int sayi = 0;
-        for (Arac a : yerler) {
-            if (a != null) {
+        for (ParkYeri y : yerler) {
+            if (y.getArac() != null) {
                 sayi++;
             }
         }
@@ -60,9 +63,9 @@ public class Otopark implements Hedef {
     /** Park etmiş (ya da giren/çıkan) araçlar; rezervasyonlar hariç. */
     public List<Arac> iceridekiAraclar() {
         List<Arac> iceridekiler = new ArrayList<>();
-        for (Arac a : yerler) {
-            if (a != null && a.getDurum() != AracDurumu.YOLDA) {
-                iceridekiler.add(a);
+        for (ParkYeri y : yerler) {
+            if (y.getArac() != null && !y.rezerveMi()) {
+                iceridekiler.add(y.getArac());
             }
         }
         return iceridekiler;
@@ -81,7 +84,12 @@ public class Otopark implements Hedef {
         return Math.round(tabanUcret * (1 + doluluk()));
     }
 
-    /** Araca boş bir yer ayırır. Yer yoksa ya da otopark kapalıysa false. */
+    /** Bu aracın park edebileceği boş bir yer var mı? */
+    public boolean uygunYerVarMi(Arac a) {
+        return bosYerIndeksi(a) >= 0;
+    }
+
+    /** Araca uygun bir yer ayırır. Yer yoksa ya da otopark kapalıysa false. */
     public boolean rezerveEt(Arac a) {
         if (kapali) {
             return false;
@@ -89,27 +97,27 @@ public class Otopark implements Hedef {
         if (yerIndeksi(a) >= 0) {
             return true;            // zaten bir yeri var
         }
-        int bos = bosYerIndeksi();
+        int bos = bosYerIndeksi(a);
         if (bos < 0) {
             return false;
         }
-        yerler[bos] = a;
+        yerler[bos].setArac(a);
         return true;
     }
 
     /** Aracın rezervasyonunu (park etmediyse) kaldırır. */
     public void rezervasyonIptal(Arac a) {
         int i = yerIndeksi(a);
-        if (i >= 0 && a.getDurum() == AracDurumu.YOLDA) {
-            yerler[i] = null;
+        if (i >= 0 && yerler[i].rezerveMi()) {
+            yerler[i].setArac(null);
         }
     }
 
     /**
-     * Aracı park ettirir, ücretini alır ve deftere yazar. Rezervasyonu varsa o yere, yoksa ilk boş yere.
+     * Aracı park ettirir, ücretini alır ve deftere yazar. Rezervasyonu varsa o yere, yoksa ona uygun boş yere.
      * @param zaman giriş anı (simülasyon süresi)
      * @return alınan ücret
-     * @throws OtoparkDoluHatasi otopark kapalıysa ya da boş yer yoksa
+     * @throws OtoparkDoluHatasi otopark kapalıysa ya da araca uygun boş yer yoksa
      */
     public double parkEt(Arac a, double zaman) throws OtoparkDoluHatasi {
         if (kapali) {
@@ -117,13 +125,13 @@ public class Otopark implements Hedef {
         }
         int yer = yerIndeksi(a);
         if (yer < 0) {
-            yer = bosYerIndeksi();
+            yer = bosYerIndeksi(a);
         }
         if (yer < 0) {
             throw new OtoparkDoluHatasi(this, ad + " dolu");
         }
         double ucret = guncelUcret();
-        yerler[yer] = a;
+        yerler[yer].setArac(a);
         gelir += ucret;
         deftereYaz(new OtoparkKaydi(a.toString(), zaman, ucret));
         return ucret;
@@ -131,7 +139,7 @@ public class Otopark implements Hedef {
 
     /** Araç otoparktan ayrıldı: yeri boşalır, defterdeki kaydına çıkış zamanı yazılır. */
     public void cik(Arac a, double zaman) {
-        yerler[yerIndeksi(a)] = null;
+        yerler[yerIndeksi(a)].setArac(null);
         kaydiBul(a).cikti(zaman);
     }
 
@@ -163,38 +171,42 @@ public class Otopark implements Hedef {
         deftereYaz(k);
     }
 
-    /** Kayıttan okunan, hâlâ içeride olan aracı ilk boş yere koyar; ücretini girerken ödemişti. */
+    /** Kayıttan okunan, hâlâ içeride olan aracı uygun bir yere koyar; ücretini girerken ödemişti. */
     void parktakiniYukle(Arac a, double giris, double ucret) {
-        yerler[bosYerIndeksi()] = a;
+        yerler[bosYerIndeksi(a)].setArac(a);
         deftereYaz(new OtoparkKaydi(a.toString(), giris, ucret));
     }
 
     public int yerIndeksi(Arac a) {
         for (int i = 0; i < yerler.length; i++) {
-            if (yerler[i] == a) {
+            if (yerler[i].getArac() == a) {
                 return i;
             }
         }
         return -1;
     }
 
-    private int bosYerIndeksi() {
+    /**
+     * Araca uygun ilk boş yer; yoksa -1. Özel yer (engelli) önce gelir: engelli aracı normal yere ancak
+     * engelli yeri kalmadıysa park eder.
+     */
+    private int bosYerIndeksi(Arac a) {
+        int normal = -1;
         for (int i = 0; i < yerler.length; i++) {
-            if (yerler[i] == null) {
-                return i;
+            if (yerler[i].uygunMu(a)) {
+                if (yerler[i].getTip() != YerTipi.NORMAL) {
+                    return i;
+                }
+                if (normal < 0) {
+                    normal = i;
+                }
             }
         }
-        return -1;
+        return normal;
     }
 
-    /** i. yerdeki araç (boşsa null). */
-    public Arac getYer(int i) {
+    public ParkYeri getYer(int i) {
         return yerler[i];
-    }
-
-    /** i. yer rezerve mi (sahibi henüz yolda)? */
-    public boolean rezerveMi(int i) {
-        return yerler[i] != null && yerler[i].getDurum() == AracDurumu.YOLDA;
     }
 
     /** Otopark alanının şerit boyunca başladığı konum. */

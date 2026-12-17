@@ -12,6 +12,8 @@ import java.util.Random;
 public class Simulasyon {
     /** Yeni araçların park etmek isteme olasılığı. */
     public static final double PARK_ISTEME_ORANI = 0.65;
+    /** Yeni araçların engelli aracı olma olasılığı. */
+    public static final double ENGELLI_ORANI = 0.1;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
     /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn). */
@@ -111,6 +113,7 @@ public class Simulasyon {
         if (!sehreSok(a, giris)) {
             return;
         }
+        a.setEngelli(rastgele.nextDouble() < ENGELLI_ORANI);
         a.setHedef(rastgeleKapi(giris));
         if (rastgele.nextDouble() < PARK_ISTEME_ORANI) {
             a.setParkEtmekIstiyor(true);
@@ -521,13 +524,18 @@ public class Simulasyon {
         sonrakiId = id;
     }
 
-    /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Otoparkta boş yer olmalı. */
-    public void parktakiAraciYukle(Otopark o, int id, double giris, double ucret) {
+    /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Ona uygun yer yoksa false. */
+    public boolean parktakiAraciYukle(Otopark o, int id, boolean engelli, double giris, double ucret) {
         Otomobil a = new Otomobil(id, rastgele);
+        a.setEngelli(engelli);
         a.setHedef(o);
+        if (!o.uygunYerVarMi(a)) {
+            return false;
+        }
         o.parktakiniYukle(a, giris, ucret);
         a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
         araclar.add(a);
+        return true;
     }
 
     public void otoparkDurumunuYukle(Otopark o, double gelir, boolean kapali) {

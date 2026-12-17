@@ -21,7 +21,7 @@ class OtoparkTest {
 
     @Test
     void kapasiteDolunca_parkEtHataFirlatir() throws OtoparkDoluHatasi {
-        Otopark o = new Otopark("Test", serit, 200, 2, 10);
+        Otopark o = new Otopark("Test", serit, 200, 2, 0, 10);
         o.parkEt(arac(1), 0);
         o.parkEt(arac(2), 0);
         assertThrows(OtoparkDoluHatasi.class, () -> o.parkEt(arac(3), 0));
@@ -31,7 +31,7 @@ class OtoparkTest {
 
     @Test
     void kapaliOtoparka_parkEdilemez() {
-        Otopark o = new Otopark("Test", serit, 200, 4, 10);
+        Otopark o = new Otopark("Test", serit, 200, 4, 0, 10);
         o.setKapali(true);
         OtoparkDoluHatasi hata = assertThrows(OtoparkDoluHatasi.class, () -> o.parkEt(arac(1), 0));
         assertTrue(hata.getMessage().contains("kapalı"));
@@ -40,7 +40,7 @@ class OtoparkTest {
 
     @Test
     void rezervasyon_yerTutar_veSahibiAyniYerePark_eder() throws OtoparkDoluHatasi {
-        Otopark o = new Otopark("Test", serit, 200, 2, 10);
+        Otopark o = new Otopark("Test", serit, 200, 2, 0, 10);
         Otomobil a = arac(1);
         Otomobil b = arac(2);
         assertTrue(o.rezerveEt(a));
@@ -56,7 +56,7 @@ class OtoparkTest {
 
     @Test
     void rezervasyonIptal_yeriBosaltir() {
-        Otopark o = new Otopark("Test", serit, 200, 2, 10);
+        Otopark o = new Otopark("Test", serit, 200, 2, 0, 10);
         Otomobil a = arac(1);
         o.rezerveEt(a);
         o.rezervasyonIptal(a);
@@ -66,7 +66,7 @@ class OtoparkTest {
     @Test
     void ucret_dolulukArttikcaArtar() throws OtoparkDoluHatasi {
         // taban 20, kapasite 4: ücret = 20 * (1 + doluluk) -> 20, 25, 30
-        Otopark o = new Otopark("Test", serit, 200, 4, 20);
+        Otopark o = new Otopark("Test", serit, 200, 4, 0, 20);
         assertEquals(20, o.guncelUcret());
         assertEquals(20, o.parkEt(arac(1), 0));
         assertEquals(25, o.parkEt(arac(2), 0));
@@ -76,7 +76,7 @@ class OtoparkTest {
 
     @Test
     void cikanAracinYeriBosalir() throws OtoparkDoluHatasi {
-        Otopark o = new Otopark("Test", serit, 200, 1, 10);
+        Otopark o = new Otopark("Test", serit, 200, 1, 0, 10);
         Otomobil a = arac(1);
         o.parkEt(a, 0);
         o.cik(a, 5);
@@ -86,7 +86,7 @@ class OtoparkTest {
 
     @Test
     void defter_girisVeCikisiYazar_enYenisiBasta() throws OtoparkDoluHatasi {
-        Otopark o = new Otopark("Test", serit, 200, 4, 20);
+        Otopark o = new Otopark("Test", serit, 200, 4, 0, 20);
         Otomobil ilk = arac(1);
         o.parkEt(ilk, 100);
         o.parkEt(arac(2), 130);
@@ -102,5 +102,37 @@ class OtoparkTest {
         assertEquals(100, eski.getGiris());
         assertEquals(160, eski.getCikis());
         assertEquals(20, eski.getUcret(), "boş otoparkta taban ücret");
+    }
+
+    @Test
+    void engelliYeri_yalnizcaEngelliAracina() throws OtoparkDoluHatasi {
+        Otopark o = new Otopark("Test", serit, 200, 3, 1, 10);
+        Otomobil engelli = arac(1);
+        engelli.setEngelli(true);
+        Otomobil engelli2 = arac(2);
+        engelli2.setEngelli(true);
+
+        o.parkEt(arac(3), 0);
+        o.parkEt(arac(4), 0);
+        assertEquals(1, o.bosYerSayisi());
+        assertFalse(o.uygunYerVarMi(arac(5)), "boş kalan tek yer engelli yeri");
+        assertThrows(OtoparkDoluHatasi.class, () -> o.parkEt(arac(5), 0));
+
+        o.parkEt(engelli, 0);
+        assertEquals(YerTipi.ENGELLI, o.getYer(o.yerIndeksi(engelli)).getTip());
+        assertFalse(o.uygunYerVarMi(engelli2));
+    }
+
+    @Test
+    void engelliAraci_onceEngelliYerine_doluysaNormalYere() throws OtoparkDoluHatasi {
+        Otopark o = new Otopark("Test", serit, 200, 3, 1, 10);
+        Otomobil ilk = arac(1);
+        ilk.setEngelli(true);
+        Otomobil ikinci = arac(2);
+        ikinci.setEngelli(true);
+        o.parkEt(ilk, 0);
+        o.parkEt(ikinci, 0);
+        assertEquals(YerTipi.ENGELLI, o.getYer(o.yerIndeksi(ilk)).getTip());
+        assertEquals(YerTipi.NORMAL, o.getYer(o.yerIndeksi(ikinci)).getTip());
     }
 }

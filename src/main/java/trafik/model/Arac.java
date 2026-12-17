@@ -41,6 +41,7 @@ public abstract class Arac {
     private List<Serit> rota = new ArrayList<>();
 
     private Hedef hedef;              // gidilen yer; park ederken ve çıkarken içinde bulunduğu otopark
+    private boolean engelli;          // engelli park yerini kullanabilir
     private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
@@ -186,6 +187,7 @@ public abstract class Arac {
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
     void setHava(HavaDurumu h) { hava = h; }
     void setHedef(Hedef h) { hedef = h; }
+    void setEngelli(boolean e) { engelli = e; }
     void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
     void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }
 
@@ -277,6 +279,7 @@ public abstract class Arac {
     public Hedef getHedef() { return hedef; }
     /** Hedef bir otoparksa o otopark, değilse null. */
     public Otopark getHedefOtopark() { return hedef instanceof Otopark o ? o : null; }
+    public boolean isEngelli() { return engelli; }
     public boolean isParkEtmekIstiyor() { return parkEtmekIstiyor; }
     public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }
     public double getBeklemeSuresi() { return beklemeSuresi; }

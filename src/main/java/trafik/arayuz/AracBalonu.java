@@ -30,7 +30,7 @@ class AracBalonu extends VBox {
         if (a == null) {
             return;
         }
-        baslik.setText(a.toString());
+        baslik.setText(a + (a.isEngelli() ? "  (engelli aracı)" : ""));
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
                 + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi()));

@@ -42,6 +42,9 @@ class AracCizici {
     private static final double ARKA_CAM_GERISI = 2.2;
     private static final double ARKA_CAM_KALINLIGI = 2.2;
 
+    /** Engelli aracının tavanındaki mavi karenin kenarı. */
+    private static final double ISARET_BOYU = 4;
+
     // ---- Işıklar ----
     private static final double LAMBA_CAPI = 2;
     /** Fren ve sinyal lambasının çevresindeki parıltının çapı. */
@@ -86,6 +89,9 @@ class AracCizici {
         int sinyal = a.sinyal();
         if (sinyal != 0 && yanikMi(zaman, SINYAL_PERIYODU)) {
             sinyalCiz(g, l, w, sinyal);
+        }
+        if (a.isEngelli()) {
+            engelliIsaretiCiz(g);
         }
         if (a instanceof AcilArac acil) {
             acilIsaretleriCiz(g, acil, l, w, zaman);
@@ -156,6 +162,14 @@ class AracCizici {
             g.setFill(SINYAL);
             lamba(g, x, y);
         }
+    }
+
+    /** Engelli aracının tavanındaki mavi-beyaz işaret. */
+    private void engelliIsaretiCiz(GraphicsContext g) {
+        g.setFill(Color.WHITE);
+        g.fillRect(-ISARET_BOYU / 2 - 1, -ISARET_BOYU / 2 - 1, ISARET_BOYU + 2, ISARET_BOYU + 2);
+        g.setFill(HaritaCizici.ENGELLI_MAVISI);
+        g.fillRect(-ISARET_BOYU / 2, -ISARET_BOYU / 2, ISARET_BOYU, ISARET_BOYU);
     }
 
     /** Acil aracın ortasındaki renkli şerit (itfaiyede merdiven) ve tavandaki iki renkli çakar. */
