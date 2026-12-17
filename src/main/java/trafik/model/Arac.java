@@ -1,7 +1,6 @@
 package trafik.model;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -15,8 +14,8 @@ public abstract class Arac {
     public static final double FREN_IVMESI = 120;
     /** Bu hızın altındaki araç "bekliyor" sayılır. */
     public static final double BEKLEME_HIZI = 3;
-    /** Otoparka girme ya da çıkma kayması bu kadar saniye sürer. */
-    public static final double PARK_KAYMA_SURESI = 1.6;
+    /** Otoparkın içinde giderken hızı (birim/sn). */
+    public static final double PARK_HIZI = 60;
     /** Hedefine bu kadar yaklaşan araç oraya varmış sayılır (adımlar tam yerinde bitmeyebilir). */
     public static final double VARIS_PAYI = 0.5;
     /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
@@ -24,7 +23,7 @@ public abstract class Arac {
     /** Acil araca yol verirken yana kayma hızı (birim/sn). */
     public static final double YAN_KAYMA_HIZI = 16;
     /** Kenara çekilen araç şerit ortasından bu kadar sağa, kaldırıma doğru kayar. */
-    public static final double KENARA_CEKILME_PAYI = 4;
+    public static final double KENARA_CEKILME_PAYI = 5.5;
     /** Yol verilen acil araç şerit ortasından yolun orta çizgisine (sola, eksi yöne) kayar. */
     public static final double ORTAYA_KAYMA = -Serit.YOL_ORTASINA_UZAKLIK;
 
@@ -45,6 +44,7 @@ public abstract class Arac {
     private Hedef hedef;              // gidilen yer; park ederken ve çıkarken içinde bulunduğu otopark
     private boolean engelli;          // engelli park yerini kullanabilir
     private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
+    private Eylem amac = Eylem.GEZIYOR;   // otoparka gitmiyorken içindekilerin işi
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
     private Ziyaret ziyaret;          // park etmişken inenlerin bina ziyareti; yoksa null
@@ -52,7 +52,7 @@ public abstract class Arac {
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
     private double parkKalanSure;
-    private double kayma;            // otopark kaymasında ilerleme: 0 -> 1
+    private double parkMesafesi;     // otoparka girerken ya da çıkarken park yolunda gidilen mesafe
     private double yanHedef;         // yana kayma hedefi: 0 şerit ortası, artı kenar, eksi yolun ortası
     private double yanKayma;         // şerit ortasından şu anki uzaklık (artı sağa)
 
@@ -77,6 +77,21 @@ public abstract class Arac {
     /** Şarj yeri arıyor mu? Yalnızca bataryası azalan elektrikli araç ister. */
     public boolean sarjIstiyorMu() {
         return false;
+    }
+
+    /** Araçtakilerin şu anki işi; hedefe ve duruma bağlıdır. */
+    public Eylem getEylem() {
+        if (kazali) {
+            return Eylem.KAZA_YAPTI;
+        }
+        if (durum == AracDurumu.PARKA_GIRIYOR) {
+            return Eylem.PARK_EDIYOR;
+        }
+        if (durum == AracDurumu.YOLDA && parkEtmekIstiyor) {
+            Otopark o = getHedefOtopark();
+            return o == null ? Eylem.YER_ARIYOR : o.getBina() == null ? Eylem.PARK_EDIYOR : o.getBina().getTur().getZiyaret();
+        }
+        return amac;
     }
 
     /** Kavşaklar öncelikli araca yeşil yakar. Normal araçlar öncelikli değildir. */
@@ -148,7 +163,7 @@ public abstract class Arac {
         serit.aracCikar(this);
         parkEtmekIstiyor = false;
         durum = AracDurumu.PARKA_GIRIYOR;
-        kayma = 0;
+        parkMesafesi = 0;
         hiz = 0;
     }
 
@@ -157,10 +172,11 @@ public abstract class Arac {
         insanlar.add(i);
     }
 
-    /** Olduğu yerde, kaldırıma doğru savrulmuş durur (karşıdan ortadan gelen acil araca değmesin); kaldırılana kadar hareket etmez. */
+    /** Olduğu yerde, kaldırıma doğru savrulmuş durur; kaldırılana kadar hareket etmez. Kenarda sayılır: acil araçlar yanından geçer. */
     void kazaYap() {
         kazali = true;
         hiz = 0;
+        yanHedef = KENARA_CEKILME_PAYI;
         yanKayma = KENARA_CEKILME_PAYI;
     }
 
@@ -171,7 +187,8 @@ public abstract class Arac {
 
     void parktanCikmayaBasla() {
         durum = AracDurumu.PARKTAN_CIKIYOR;
-        kayma = 0;
+        amac = Eylem.EVE_DONUYOR;
+        parkMesafesi = 0;
     }
 
     /** Aracı, şerit ortasından hedef kadar uzağa doğru YAN_KAYMA_HIZI ile yana kaydırır. */
@@ -185,10 +202,16 @@ public abstract class Arac {
         }
     }
 
-    /** Kaymayı ilerletir; kayma bittiyse true. */
-    boolean kaymayiIlerlet(double dt) {
-        kayma = Math.min(1, kayma + dt / PARK_KAYMA_SURESI);
-        return kayma >= 1;
+    /** Otoparkın içindeki yolunda (girerken yerine, çıkarken şeride doğru) ilerler; sonuna vardıysa true. */
+    boolean parkYolundaIlerle(double dt) {
+        double boy = Nokta.yolUzunlugu(parkYolu());
+        parkMesafesi = Math.min(boy, parkMesafesi + PARK_HIZI * dt);
+        return parkMesafesi >= boy;
+    }
+
+    /** Park yolunun sonuna kalan mesafe. */
+    double parkYolundaKalan() {
+        return Nokta.yolUzunlugu(parkYolu()) - parkMesafesi;
     }
 
     /** Park süresini azaltır; süre bittiyse true. */
@@ -207,6 +230,7 @@ public abstract class Arac {
     /** Aracın izleyeceği rotayı (şu anki şeritten sonraki şeritler) verir. */
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
     void setHava(HavaDurumu h) { hava = h; }
+    void setAmac(Eylem e) { amac = e; }
     void setZiyaret(Ziyaret z) { ziyaret = z; }
     void setHedef(Hedef h) { hedef = h; }
     public void setEngelli(boolean e) { engelli = e; }
@@ -223,23 +247,19 @@ public abstract class Arac {
             double aci = getAci();
             return new Nokta(orta.getX() - Math.sin(aci) * yanKayma, orta.getY() + Math.cos(aci) * yanKayma);
         }
-        return Nokta.yolUzerinde(parkYolu(), parkYolundaki(kayma));
+        return Nokta.yolUzerinde(parkYolu(), gidilenParkYolu());
     }
 
     /** Otoparkta bulunduğu yerle şerit arasındaki yol: girerken şeritten yere, çıkarken yerden şeride doğru. */
     private List<Nokta> parkYolu() {
         Otopark otopark = getHedefOtopark();
-        List<Nokta> yol = new ArrayList<>(otopark.parkYolu(otopark.yerIndeksi(this), uzunluk));
-        if (durum == AracDurumu.PARKTAN_CIKIYOR) {
-            Collections.reverse(yol);
-        }
-        return yol;
+        int yer = otopark.yerIndeksi(this);
+        return durum == AracDurumu.PARKTAN_CIKIYOR ? otopark.cikisYolu(yer) : otopark.girisYolu(yer, uzunluk);
     }
 
-    /** Kaymanın park yolundaki mesafesi; park etmiş araç yolun sonundadır. */
-    private double parkYolundaki(double oran) {
-        double boy = Nokta.yolUzunlugu(parkYolu());
-        return durum == AracDurumu.PARKTA ? boy : oran * boy;
+    /** Park yolunda gidilen mesafe; park etmiş araç yolun sonundadır (kayıttan yüklenen araç bu yolu hiç gitmemiştir). */
+    private double gidilenParkYolu() {
+        return durum == AracDurumu.PARKTA ? Nokta.yolUzunlugu(parkYolu()) : parkMesafesi;
     }
 
     /** Otoparkın üst katında mı park etti? Haritada yalnızca zemin kat görünür, bu araç görünmez. */
@@ -256,12 +276,13 @@ public abstract class Arac {
             return Math.atan2(on.getY() - arka.getY(), on.getX() - arka.getX());
         }
         List<Nokta> yol = parkYolu();
-        double mesafe = parkYolundaki(kayma);
+        double mesafe = gidilenParkYolu();
+        Otopark otopark = getHedefOtopark();
+        int yer = otopark.yerIndeksi(this);
         boolean yerinde = durum == AracDurumu.PARKTA
-                || durum == AracDurumu.PARKTAN_CIKIYOR && mesafe < yol.get(0).uzaklik(yol.get(1));
+                || durum == AracDurumu.PARKTAN_CIKIYOR && otopark.katNo(yer) == 0 && mesafe < yol.get(0).uzaklik(yol.get(1));
         if (yerinde) {
-            Otopark otopark = getHedefOtopark();
-            return otopark.parkAcisi(otopark.yerIndeksi(this));     // yerinden geri geri çıkar
+            return otopark.parkAcisi(yer);     // yerinden geri geri çıkar
         }
         Nokta on = Nokta.yolUzerinde(yol, Math.min(mesafe + 1, Nokta.yolUzunlugu(yol)));
         Nokta arka = Nokta.yolUzerinde(yol, Math.max(0, mesafe - 1));

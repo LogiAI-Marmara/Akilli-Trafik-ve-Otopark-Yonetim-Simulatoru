@@ -1,6 +1,7 @@
 package trafik.model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
@@ -10,8 +11,8 @@ import java.util.Random;
  * Kullanıcının komutları (yol/otopark kapatma, mod değiştirme, acil araç) da buradan uygulanır.
  */
 public class Simulasyon {
-    /** Büyük şehrin başlangıç yoğunluğu (araç/dk). */
-    public static final double BUYUK_SEHIR_YOGUNLUGU = 90;
+    /** Başlangıç yoğunluğu (araç/dk). */
+    public static final double BASLANGIC_YOGUNLUGU = 90;
     /** Yeni araçların park etmek isteme olasılığı. */
     public static final double PARK_ISTEME_ORANI = 0.65;
     /** Yeni araçların engelli aracı olma olasılığı. */
@@ -20,6 +21,8 @@ public class Simulasyon {
     public static final double ELEKTRIKLI_ORANI = 0.25;
     /** Her yaya geçidine gündüz dakikada gelen yaya; yoğun saatte artar, gece azalır. */
     public static final double YAYA_YOGUNLUGU = 10;
+    /** İşe ve okula gidiş bu saatte biter. */
+    private static final int OGLEDEN_ONCE = 11;
     /** Araçlarda 1 ile bu sayı arasında insan olur. */
     public static final int ARACTAKI_EN_FAZLA_INSAN = 4;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
@@ -32,6 +35,8 @@ public class Simulasyon {
     public static final double YUKLENEN_PARK_SURESI_EN_FAZLA = 100;
     /** Otoparktan çıkan araç, girişin arkasında bu kadar boş yol yoksa şeride çıkmaz (arkadan gelen araç için). */
     public static final double CIKIS_PAYI = 40;
+    /** Çıkan aracın gövde ortası şeride bu kadar kala durur; burnu yola taşmaz, geçenler ona değmez. */
+    private static final double CIKIS_BEKLEME_UZAKLIGI = 20;
     /** Sıkışma sayılması için aracın durma çizgisine en fazla bu kadar uzak olması gerekir. */
     public static final double DURMA_CIZGISI_PAYI = 1;
     /**
@@ -39,12 +44,16 @@ public class Simulasyon {
      * boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler.
      */
     public static final double YOLDA_ARAMA_MESAFESI = 400;
+    /** Kavşağın içindeki araç öndekine bu kadar daha uzak durur. */
+    private static final double DONUS_PAYI = 4;
     /** Şeridin başında ekibin (iki acil araç) sığacağı bu kadar yer yoksa orada kaza oluşturulmaz. */
     public static final double KAZA_EN_AZ_KONUM = 90;
     /** Yol çalışmasının süresi (sn): takvimde iki saat. */
     public static final double YOL_CALISMASI_SURESI = 2 * Takvim.BIR_SAAT;
     /** Tıklanan noktaya bu kadar yakın araç seçilir. */
     public static final double ARAC_SECME_UZAKLIGI = 12;
+    /** Tıklanan noktaya bu kadar yakın insan seçilir. */
+    public static final double INSAN_SECME_UZAKLIGI = 6;
     /** Panelde gösterilen son olay sayısı. */
     private static final int OLAY_SAYISI = 12;
 
@@ -64,14 +73,13 @@ public class Simulasyon {
     private HavaDurumu hava = HavaDurumu.ACIK;
     private boolean elektrikKesik = false;
     private double sure = 0;
-    private double yogunluk = 30;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
+    private double yogunluk = BASLANGIC_YOGUNLUGU;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
     private double uretimSayaci = 0;
     private int sonrakiId = 1;
 
-    /** Büyük şehirle, her seferinde farklı rastgelelikle başlar. */
+    /** Her seferinde farklı rastgelelikle başlar. */
     public Simulasyon() {
-        this(Harita.buyukSehir(new AkilliKontrol()), System.nanoTime());
-        yogunluk = BUYUK_SEHIR_YOGUNLUGU;
+        this(Harita.sehirKur(new AkilliKontrol()), System.nanoTime());
     }
 
     /** Verilen harita ve rastgelelik tohumuyla başlar (testlerde aynı sonucu almak için). */
@@ -80,6 +88,9 @@ public class Simulasyon {
         this.rastgele = new Random(tohum);
         this.otoparkYonetimi = new OtoparkYonetimi(harita);
         setAkilliTrafik(true);
+        if (harita.getPark() != null) {
+            harita.getPark().insanlariYerlestir(rastgele);
+        }
     }
 
     /** Simülasyonu dt saniye ilerletir. TASARIM.md bölüm 4. */
@@ -97,6 +108,10 @@ public class Simulasyon {
             if (rastgele.nextDouble() < yayaOlasiligi) {
                 yayaEkle(g);
             }
+        }
+
+        if (harita.getPark() != null) {
+            harita.getPark().ilerlet(dt);
         }
 
         for (Yol y : harita.getYollar()) {
@@ -125,6 +140,9 @@ public class Simulasyon {
             } else {
                 otoparkIslemleri(a, dt);
             }
+            for (Insan i : a.getInsanlar()) {
+                i.setEylem(a.getEylem());
+            }
         }
 
         for (int i = araclar.size() - 1; i >= 0; i--) {
@@ -141,6 +159,7 @@ public class Simulasyon {
         SehirGirisi giris = harita.getGirisler().get(rastgele.nextInt(harita.getGirisler().size()));
         Otomobil a = rastgele.nextDouble() < ELEKTRIKLI_ORANI
                 ? new ElektrikliOtomobil(yeniId(), rastgele) : new Otomobil(yeniId(), rastgele);
+        a.setAmac(gununEylemi());
         if (!sehreSok(a, giris)) {
             return;
         }
@@ -175,12 +194,30 @@ public class Simulasyon {
         istatistik.aracGirdi();
     }
 
-    /** Yeni araca rastgele sayıda insan bindirir. */
+    /** Yeni araca rastgele sayıda insan bindirir; ilk binen sürücüdür. Sözler karıştırılıp dağıtılır: her biri başka söz söyler. */
     private void insanlariBindir(Arac a) {
         int sayi = 1 + rastgele.nextInt(ARACTAKI_EN_FAZLA_INSAN);
-        for (int i = 0; i < sayi; i++) {
-            a.bindir(new Insan(rastgele));
+        List<Integer> sozSiralari = new ArrayList<>();
+        for (int i = 0; i < Eylem.SOZ_SAYISI; i++) {
+            sozSiralari.add(i);
         }
+        Collections.shuffle(sozSiralari, rastgele);
+        for (int i = 0; i < sayi; i++) {
+            a.bindir(new Insan(rastgele, a.getEylem(), sozSiralari.get(i)));
+        }
+    }
+
+    /** Park etmeden geçenlerin ve yayaların işi günün saatine uyar: sabah işe ve okula, gündüz alışverişe, akşam eve. */
+    private Eylem gununEylemi() {
+        int saat = Takvim.an(sure).getHour();
+        boolean ilki = rastgele.nextBoolean();
+        if (saat >= Takvim.GECE_SONU - 1 && saat < OGLEDEN_ONCE) {
+            return ilki ? Eylem.ISE_GIDIYOR : Eylem.OKULA_GIDIYOR;
+        }
+        if (saat >= OGLEDEN_ONCE && saat < Takvim.AKSAM_BASI) {
+            return ilki ? Eylem.ALISVERISE_GIDIYOR : Eylem.GEZIYOR;
+        }
+        return ilki ? Eylem.GEZIYOR : Eylem.EVE_DONUYOR;
     }
 
     /** Acil aracı üssünden (ambulans: hastane, polis: karakol...) üssüne en uzak kapıya gönderir. */
@@ -231,7 +268,7 @@ public class Simulasyon {
         a.setHava(hava);
         a.yanaKay(dt, yolVerme.yanHedefi(a));
         // arkadan acil araç gelen kenarda durur; karşıdan gelene yol veren kenardan yoluna devam eder
-        boolean yolVeriyor = yolVerme.arkadanGeliyor(a);
+        boolean yolVeriyor = yolVerme.durmali(a);
         a.ilerle(dt, yolVeriyor ? 0 : boslukHesapla(a));
         if (a.oncelikliMi()) {
             // kenara çekilen aracın yanından geçen acil araç onun önüne çıkar: şeritteki sırası yeniden dizilir
@@ -241,7 +278,9 @@ public class Simulasyon {
 
         Otopark o = a.getHedefOtopark();
         if (o != null && a.onunde(o) && a.getKonum() >= o.getSeritKonumu() - Arac.VARIS_PAYI) {
-            parkEtmeyiDene(a, o);
+            if (!a.isKenarda() && a.getYanKayma() == 0) {      // önce acil aracın geçmesini bekler, dönerken ona değmesin
+                parkEtmeyiDene(a, o);
+            }
         } else if (a.getHedef() instanceof Bina && a.duragiOnunde()
                 && a.getKonum() >= a.getHedef().getSeritKonumu() - Arac.VARIS_PAYI) {
             a.sehirdenAyril();                  // görevden dönen acil araç üssüne girdi
@@ -278,7 +317,7 @@ public class Simulasyon {
         Arac on = ilkEngel(a, s.ondekiArac(a));
         Serit sonraki = a.getSonrakiSerit();
         if (on != null) {
-            bosluk = on.getKonum() - on.getUzunluk() - Serit.GUVENLI_MESAFE - a.getKonum();
+            bosluk = on.getKonum() - on.getUzunluk() - takipPayi(a) - a.getKonum();
         } else if (sonraki != null && ilkEngel(a, sonraki.sonArac()) != null) {
             Arac son = ilkEngel(a, sonraki.sonArac());
             bosluk = (s.getUzunluk() - a.getKonum()) + s.gecisUzunlugu(sonraki)
@@ -303,6 +342,11 @@ public class Simulasyon {
             bosluk = Math.min(bosluk, s.getUzunluk() - a.getKonum());
         }
         return bosluk;
+    }
+
+    /** Öndeki araca bırakılan boşluk. Kavşakta dönen aracın köşesi ön tamponundan öne taşar, orada pay daha büyüktür. */
+    private static double takipPayi(Arac a) {
+        return a.getKonum() < 0 ? Serit.GUVENLI_MESAFE + DONUS_PAYI : Serit.GUVENLI_MESAFE;
     }
 
     /** Ortadan giden acil araç, tam kenara çekilmiş otomobili engel saymaz, yanından geçer; başka her araç engeldir. */
@@ -344,7 +388,7 @@ public class Simulasyon {
         if (onunOnu <= benimOnum) {
             return Double.MAX_VALUE;           // önümde değil (ör. bir tur atıp aynı şeritten yeniden girdim)
         }
-        return onunOnu - oncu.getUzunluk() - benimOnum - Serit.GUVENLI_MESAFE;
+        return onunOnu - oncu.getUzunluk() - benimOnum - takipPayi(a);
     }
 
     /**
@@ -544,7 +588,7 @@ public class Simulasyon {
 
     private void otoparkIslemleri(Arac a, double dt) {
         if (a.getDurum() == AracDurumu.PARKA_GIRIYOR) {
-            if (a.kaymayiIlerlet(dt)) {
+            if (a.parkYolundaIlerle(dt)) {
                 parkEttir(a, rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
@@ -556,24 +600,28 @@ public class Simulasyon {
             if (z != null) {
                 z.ilerlet(dt);
             }
-            if (sureDoldu && (z == null || z.getAsama() == ZiyaretAsamasi.BITTI)) {    // inenler dönmeden gidilmez
+            if (sureDoldu && (z == null || z.getAsama() == ZiyaretAsamasi.BITTI)     // inenler dönmeden gidilmez
+                    && !a.getHedefOtopark().cikanVarMi()) {
                 a.setZiyaret(null);
                 a.parktanCikmayaBasla();
             }
         } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
             Otopark o = a.getHedefOtopark();
             Serit s = o.getSerit();
-            // şeritte yer varsa, otopark önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) ve acil araç yaklaşmıyorsa şeride çık
-            if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
-                    && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
-                    && !yolVerme.yolVermesiGerekir(s, o.getSeritKonumu(), a.getUzunluk())) {
+            double on = o.cikisKonumu() + a.getUzunluk() / 2;      // şeride çıkınca ön tamponunun yeri
+            // girişte bekler; şeritte yer varsa, önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) ve acil araç yaklaşmıyorsa çıkar
+            boolean yolaGirdi = a.parkYolundaKalan() < CIKIS_BEKLEME_UZAKLIGI;
+            boolean yolAcik = yolaGirdi || s.yerVarMi(a.getUzunluk()) && s.bosMu(on - a.getUzunluk() - CIKIS_PAYI, on)
+                    && !yolVerme.yolVermesiGerekir(s, on, a.getUzunluk());
+            boolean girisePayiVar = a.parkYolundaKalan() - Arac.PARK_HIZI * dt > CIKIS_BEKLEME_UZAKLIGI;
+            if ((yolAcik || girisePayiVar) && a.parkYolundaIlerle(dt)) {
                 if (a instanceof ElektrikliOtomobil e && e.getAlinanEnerji() > 0) {
                     sarjiKaydet(e, o);
                 }
                 o.cik(a, sure);
                 o.bildir(new Bildirim(a + " çıktı", false, sure));
                 a.setHedef(rastgeleKapi(null));
-                a.seriteGir(s, o.getSeritKonumu());
+                a.seriteGir(s, on);
                 yonSec(a);
             }
         }
@@ -686,7 +734,8 @@ public class Simulasyon {
 
     /** Geçide karşıya geçmek isteyen bir yaya gelir (kendiliğinden ya da kullanıcı geçide tıklayınca). */
     public void yayaEkle(YayaGecidi g) {
-        g.yayaGeldi(new Insan(rastgele));
+        Eylem e = gununEylemi();
+        g.yayaGeldi(new Insan(rastgele, e == Eylem.GEZIYOR ? Eylem.PARKA_GIDIYOR : e));
     }
 
     /** Takvimi bir saat ileri alır (yoğun saati beklemeden görmek için); araçlar yerinde kalır. */
@@ -714,6 +763,42 @@ public class Simulasyon {
             if (d < enKisa && !a.ustKattaMi()) {
                 enKisa = d;
                 enYakin = a;
+            }
+        }
+        return enYakin;
+    }
+
+    /** Haritada görünen bütün insanlar: parktakiler, yaya geçidindekiler ve araçtan inip yürüyenler. */
+    public List<Insan> gorunenInsanlar() {
+        List<Insan> hepsi = new ArrayList<>();
+        if (harita.getPark() != null) {
+            hepsi.addAll(harita.getPark().getInsanlar());
+        }
+        for (YayaGecidi g : harita.getYayaGecitleri()) {
+            hepsi.addAll(g.getBekleyenler());
+            hepsi.addAll(g.getGecenler());
+        }
+        for (Arac a : araclar) {
+            if (a.getZiyaret() != null) {
+                for (Insan i : a.getZiyaret().getInsanlar()) {
+                    if (i.getKonum() != null) {
+                        hepsi.add(i);
+                    }
+                }
+            }
+        }
+        return hepsi;
+    }
+
+    /** Tıklanan noktaya en yakın insan (INSAN_SECME_UZAKLIGI içinde); yoksa null. */
+    public Insan insanBul(Nokta p) {
+        Insan enYakin = null;
+        double enKisa = INSAN_SECME_UZAKLIGI;
+        for (Insan i : gorunenInsanlar()) {
+            double d = i.getKonum().uzaklik(p);
+            if (d < enKisa) {
+                enKisa = d;
+                enYakin = i;
             }
         }
         return enYakin;

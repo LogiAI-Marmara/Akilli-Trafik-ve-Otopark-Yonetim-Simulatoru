@@ -15,6 +15,8 @@ public class Harita {
     public static final double UST_BOSLUK = 130;
     /** Akıllı trafikte şeritteki her araç rotanın maliyetine bu kadar eklenir. */
     public static final double YOGUNLUK_CEZASI = 40;
+    /** Karşısından başka bir acil aracın geleceği şerit acil araca bu kadar pahalıdır: ikisi yolun ortasında karşılaşmasın. */
+    public static final double ACIL_KARSILASMA_CEZASI = 1500;
     /** Tıklanan nokta yaya geçidinin ortasına bu kadar yakınsa o geçit seçilir. */
     public static final double GECIT_SECME_UZAKLIGI = 20;
     /** Tıklanan nokta bir yolun ortasına bu kadar yakınsa o yol seçilir. */
@@ -30,6 +32,7 @@ public class Harita {
     private final List<Yol> yollar = new ArrayList<>();
     private final List<Otopark> otoparklar = new ArrayList<>();
     private final List<Bina> binalar = new ArrayList<>();
+    private Park park;              // yoksa null
     private boolean yogunlugaGoreRota = false;
 
     public Kavsak kavsakEkle(String ad, double x, double y, IsikKontrolcusu kontrolcu) {
@@ -87,10 +90,12 @@ public class Harita {
     }
 
     /**
-     * satir x sutun kavşaklı ızgara şehir: komşu kavşaklar yolla bağlıdır, kenara varan her yol bir kapıyla dışarı açılır.
+     * Şehrin ızgarası: 6 satır, 8 sütun kavşak. Komşu kavşaklar yolla bağlıdır, kenara varan her yol bir kapıyla dışarı açılır.
      * Kavşaklar soldan sağa, yukarıdan aşağıya numaralanır (K1, K2...).
      */
-    private static Kavsak[][] izgaraKur(Harita h, int satir, int sutun, IsikKontrolcusu kontrolcu) {
+    private static Kavsak[][] izgaraKur(Harita h, IsikKontrolcusu kontrolcu) {
+        int satir = 6;
+        int sutun = 8;
         h.genislik = 2 * YAN_BOSLUK + (sutun - 1) * SUTUN_ARASI;
         h.yukseklik = 2 * UST_BOSLUK + (satir - 1) * SATIR_ARASI;
         Kavsak[][] k = new Kavsak[satir][sutun];
@@ -130,27 +135,11 @@ public class Harita {
     private Serit solKenar(Kavsak[][] k, int i, int j) { return seritBul(k[i + 1][j], k[i][j]); }
     private Serit sagKenar(Kavsak[][] k, int i, int j) { return seritBul(k[i][j + 1], k[i + 1][j + 1]); }
 
-    /** Küçük şehir (TASARIM.md bölüm 2): 12 kavşak, 14 kapı, 4 otopark, 5 bina. Kuralların denendiği şehirdir. */
-    public static Harita ornekSehir(IsikKontrolcusu kontrolcu) {
+    /** Şehir (TASARIM.md bölüm 2): 48 kavşak, 28 kapı, 8 otopark, 10 bina, 8 yaya geçidi, bir park. */
+    public static Harita sehirKur(IsikKontrolcusu kontrolcu) {
         Harita h = new Harita();
-        Kavsak[][] k = izgaraKur(h, 3, 4, kontrolcu);
-        h.otoparkEkle("Merkez", h.altKenar(k, 0, 1), 8, 3, 2, 3, 20).setBina(h.binaEkle(BinaTuru.AVM, h.ustKenar(k, 0, 1)));
-        h.otoparkEkle("Çarşı", h.ustKenar(k, 1, 0), 6, 2, 1, 0, 15).setBina(h.binaEkle(BinaTuru.KARAKOL, h.altKenar(k, 1, 0)));
-        h.otoparkEkle("Hastane", h.sagKenar(k, 1, 2), 8, 2, 3, 2, 25).setBina(h.binaEkle(BinaTuru.HASTANE, h.altKenar(k, 1, 2)));
-        h.otoparkEkle("Park", h.ustKenar(k, 0, 2), 6, 2, 1, 2, 15).setBina(h.binaEkle(BinaTuru.OKUL, h.altKenar(k, 0, 2)));
-        h.binaEkle(BinaTuru.ITFAIYE, h.seritBul(k[1][3], k[0][3]));
-
-        k[0][3].yayaGecidiKur(h.seritBul(k[0][3], k[0][2]));
-        k[1][0].yayaGecidiKur(h.seritBul(k[1][0], k[1][1]));
-        k[1][1].yayaGecidiKur(h.seritBul(k[1][1], k[2][1]));
-        k[2][3].yayaGecidiKur(h.seritBul(k[2][3], k[2][2]));
-        return h;
-    }
-
-    /** Uygulamada açılan büyük şehir (TASARIM.md bölüm 2): 48 kavşak, 28 kapı, 8 otopark, 10 bina, 8 yaya geçidi. */
-    public static Harita buyukSehir(IsikKontrolcusu kontrolcu) {
-        Harita h = new Harita();
-        Kavsak[][] k = izgaraKur(h, 6, 8, kontrolcu);
+        Kavsak[][] k = izgaraKur(h, kontrolcu);
+        h.park = new Park(k[2][3].getKonum(), k[3][4].getKonum());
         // her otoparkın bloğunda, öbür yola bakan bir bina: park edenler yola çıkmadan oraya yürür
         h.otoparkEkle("Merkez", h.altKenar(k, 1, 3), 12, 3, 3, 4, 20).setBina(h.binaEkle(BinaTuru.AVM, h.ustKenar(k, 1, 3)));
         h.otoparkEkle("Çarşı", h.ustKenar(k, 2, 2), 10, 2, 2, 2, 15).setBina(h.binaEkle(BinaTuru.KARAKOL, h.altKenar(k, 2, 2)));
@@ -232,7 +221,7 @@ public class Harita {
                 if (!d.girilebilirMi(a)) {
                     continue;
                 }
-                double yeni = maliyet.get(s) + seritMaliyeti(d);
+                double yeni = maliyet.get(s) + seritMaliyeti(d, a);
                 if (!maliyet.containsKey(d) || yeni < maliyet.get(d)) {
                     maliyet.put(d, yeni);
                     onceki.put(d, s);
@@ -245,8 +234,11 @@ public class Harita {
         return null;
     }
 
-    private double seritMaliyeti(Serit s) {
+    private double seritMaliyeti(Serit s, Arac a) {
         double m = s.getUzunluk();
+        if (a.oncelikliMi() && s.karsiSerit().isAcilYolu()) {
+            m += ACIL_KARSILASMA_CEZASI;
+        }
         if (yogunlugaGoreRota) {
             m += s.getAraclar().size() * YOGUNLUK_CEZASI;
         }
@@ -342,4 +334,6 @@ public class Harita {
     public List<Yol> getYollar() { return yollar; }
     public List<Bina> getBinalar() { return binalar; }
     public List<Otopark> getOtoparklar() { return otoparklar; }
+    /** Şehir parkı; yoksa null. */
+    public Park getPark() { return park; }
 }

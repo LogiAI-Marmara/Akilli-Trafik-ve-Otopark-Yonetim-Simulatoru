@@ -9,7 +9,7 @@ public class Polis extends AcilArac {
     private static final String SERIT_RENGI = "#f4f4f2";
 
     public Polis(int id) {
-        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.KARAKOL);
+        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.KARAKOL, Eylem.OLAYA_GIDIYOR);
     }
 
     @Override

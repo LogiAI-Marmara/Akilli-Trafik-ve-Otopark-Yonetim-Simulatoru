@@ -11,13 +11,13 @@ import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Bina;
 import trafik.model.Harita;
+import trafik.model.Insan;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 import trafik.model.Serit;
 import trafik.model.Simulasyon;
 import trafik.model.YayaGecidi;
-import trafik.model.Ziyaret;
 
 /**
  * Simülasyonu üst üste duran iki Canvas'a çizer. Alttakinde yerinde duranlar (binalar, yollar, otoparklar) vardır; binlerce
@@ -33,6 +33,7 @@ public class HaritaCizici {
     private static final Color FREN_SERIDI = Cizim.KIRMIZI.deriveColor(0, 1, 1, 0.6);
 
     private static final double SECIM_HALKASI_YARICAPI = 15;
+    private static final double INSAN_HALKASI_YARICAPI = 6;
     private static final double SECIM_HALKASI_KALINLIGI = 2;
     private static final double ROTA_KALINLIGI = 3;
     private static final double ROTA_KESIGI = 7;
@@ -69,7 +70,7 @@ public class HaritaCizici {
     Gorunum getGorunum() { return gorunum; }
 
     /** hedefSeciliyor: seçili araca yeni hedef seçiliyor; seçilebilecek kapı ve otoparklar işaretlenir. */
-    public void ciz(Simulasyon sim, Arac secili, boolean hedefSeciliyor, double zaman) {
+    public void ciz(Simulasyon sim, Arac secili, Insan seciliInsan, boolean hedefSeciliyor, double zaman) {
         double w = hareketTuvali.getWidth();
         double h = hareketTuvali.getHeight();
         Harita harita = sim.getHarita();
@@ -94,16 +95,15 @@ public class HaritaCizici {
         GraphicsContext g = hareketTuvali.getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
         haritayaGec(g);
-        hareketlileriCiz(g, sim, secili, zaman);
+        hareketlileriCiz(g, sim, secili, seciliInsan, zaman);
         if (hedefSeciliyor) {
             hedefleriIsaretle(g, harita, zaman);
         }
         g.restore();
 
         havaCizici.ciz(g, sim.getHava(), w, h, zaman);
-        etiketCizici.ciz(g, sim, susler.getParkOrtasi());
-        etiketCizici.ipucu(hedefSeciliyor ? secili + " nereye gitsin? Bir kapıya ya da otoparka tıkla (vazgeçmek için boş yere tıkla)"
-                : "Tekerlek: yakınlaş   ·   Sürükle: kaydır   ·   Tıkla: araç, otopark, yaya geçidi ya da yol", hedefSeciliyor);
+        etiketCizici.ciz(g, sim, hedefSeciliyor ? secili + " nereye gitsin? Bir kapıya ya da otoparka tıkla (vazgeçmek için boş yere tıkla)"
+                : "Tekerlek: yakınlaş   ·   Sürükle: kaydır   ·   Tıkla: insan, araç, otopark, yaya geçidi ya da yol", hedefSeciliyor);
     }
 
     /** Çizim koordinatlarını haritanınkine çevirir (g.restore ile geri döner). */
@@ -132,12 +132,11 @@ public class HaritaCizici {
     }
 
     /** Değişenler: kapalı yollar, rezervasyonlar, seçili aracın rotası, araçlar, insanlar, ışıklar. */
-    private void hareketlileriCiz(GraphicsContext g, Simulasyon sim, Arac secili, double zaman) {
+    private void hareketlileriCiz(GraphicsContext g, Simulasyon sim, Arac secili, Insan seciliInsan, double zaman) {
         yolCizici.engelleriCiz(g, sim.getHarita());
         for (Otopark o : sim.getHarita().getOtoparklar()) {
             OtoparkCizici.durumuCiz(g, o);
         }
-        susler.gezginleriCiz(g, sim.getSure());
         if (secili != null) {
             rotaCiz(g, secili, zaman);
             frenMesafesiCiz(g, secili);
@@ -147,28 +146,18 @@ public class HaritaCizici {
                 aracCizici.ciz(g, a, zaman);
             }
         }
-        for (Arac a : sim.getAraclar()) {
-            yuruyenleriCiz(g, a.getZiyaret());
-        }
         if (secili != null) {
             Cizim.cember(g, secili.getMerkez(), SECIM_HALKASI_YARICAPI, SECIM_HALKASI_KALINLIGI, Cizim.AMBER);
         }
         yolCizici.isiklariCiz(g, sim.getHarita(), gorunum.gorunenAlan());
         for (YayaGecidi gecit : sim.getHarita().getYayaGecitleri()) {
-            yolCizici.yayaGecidiCiz(g, gecit, sim.isElektrikKesik());
+            yolCizici.yayaIsigiCiz(g, gecit, sim.isElektrikKesik());
         }
-    }
-
-    /** Park eden araçtan inip binaya giden ya da araca dönen insanlar. */
-    private static void yuruyenleriCiz(GraphicsContext g, Ziyaret z) {
-        if (z == null) {
-            return;
+        for (Insan i : sim.gorunenInsanlar()) {
+            InsanCizici.ciz(g, i);
         }
-        for (int i = 0; i < z.getInsanlar().size(); i++) {
-            Nokta p = z.yuruyenKonumu(i);
-            if (p != null) {
-                InsanCizici.ciz(g, z.getInsanlar().get(i), p);
-            }
+        if (seciliInsan != null) {
+            Cizim.cember(g, seciliInsan.getKonum(), INSAN_HALKASI_YARICAPI, SECIM_HALKASI_KALINLIGI / 2, Cizim.AMBER);
         }
     }
 

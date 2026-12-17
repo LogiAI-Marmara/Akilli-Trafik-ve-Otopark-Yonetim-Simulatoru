@@ -49,11 +49,13 @@ class SehirSusleri {
     private final List<Agac> agaclar = new ArrayList<>();
     private final List<Rectangle2D> doluAlanlar = new ArrayList<>();
     private final Random r = new Random(TOHUM);
-    private SehirParki park;
+    private final ParkCizici park;
 
     SehirSusleri(Harita harita) {
+        park = new ParkCizici(harita.getPark(), r);
         for (Otopark o : harita.getOtoparklar()) {
             doluAlanlar.add(Cizim.genislet(OtoparkCizici.kutu(o), DOLU_ALAN_PAYI));
+            doluAlanlar.add(Cizim.genislet(OtoparkCizici.rampaKutusu(o), DOLU_ALAN_PAYI));
             doluAlanlar.add(ikiNoktaKutusu(o.arkaOrta(), o.getBina().getKapi()));
         }
         for (Bina b : harita.getBinalar()) {
@@ -92,8 +94,9 @@ class SehirSusleri {
     /** uzaklik: bloğun şehrin ortasındaki bloktan kaç blok uzakta olduğu. */
     private void blokKur(Rectangle2D blok, double uzaklik) {
         if (uzaklik == 0) {
-            park = new SehirParki(blok, r);
-        } else if (uzaklik < OFIS_UZAKLIGI) {
+            return;                 // ortadaki blok parktır
+        }
+        if (uzaklik < OFIS_UZAKLIGI) {
             blokDoldur(blok, MEYDAN, 56, 80, 50, 70);
         } else if (uzaklik < DUKKAN_UZAKLIGI) {
             blokDoldur(blok, CARSI_ZEMINI, 38, 58, 34, 44);
@@ -181,11 +184,4 @@ class SehirSusleri {
             }
         }
     }
-
-    /** Parkta gezenler; sure: simülasyon süresi. */
-    void gezginleriCiz(GraphicsContext g, double sure) {
-        park.gezginleriCiz(g, sure);
-    }
-
-    Nokta getParkOrtasi() { return park.getOrta(); }
 }

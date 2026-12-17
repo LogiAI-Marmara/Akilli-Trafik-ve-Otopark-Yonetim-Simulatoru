@@ -28,6 +28,7 @@ public class Serit {
     private final List<Arac> araclar = new ArrayList<>();
     private Bina bina;              // sağ kenarında bina yoksa null
     private Kaza kaza;              // şeritte kaza yoksa null
+    private boolean acilYolu;       // görevdeki bir acil araç bu şeritte ya da buradan geçecek
     private Arac kavsagaSonGiren;   // bu şeritten kavşağa en son giren araç
 
     /** Şeridin geometrisini hesaplar ve kendini iki düğüme tanıtır. */
@@ -83,7 +84,6 @@ public class Serit {
     void aracCikar(Arac a) {
         araclar.remove(a);
     }
-
 
     /** a'nın hemen önündeki araç; a en öndeyse null. */
     public Arac ondekiArac(Arac a) {
@@ -153,11 +153,15 @@ public class Serit {
 
     /**
      * Bu şeritten sonrakine geçerken çizilen eğrinin kontrol noktası:
-     * iki şeridin doğrularının kesiştiği köşe. Düz gidişte bu, sonraki şeridin başıdır (eğri düz çizgi olur).
+     * iki şeridin doğrularının kesiştiği köşe. Düz gidişte köşe yoktur; iki noktanın ortası alınır ki araç hep aynı hızla
+     * ilerlesin.
      */
     public Nokta gecisKontrolNoktasi(Serit sonraki) {
         Nokta a = bitisNoktasi;
         Nokta b = sonraki.baslangicNoktasi;
+        if (yatayMi() == sonraki.yatayMi() && donusYonu(sonraki) == 0 && sonraki != karsiSerit()) {
+            return a.arasinda(b, 0.5);
+        }
         if (yatayMi()) {
             return new Nokta(b.getX(), a.getY());
         }
@@ -198,6 +202,8 @@ public class Serit {
 
     void setBina(Bina b) { bina = b; }
     public Bina getBina() { return bina; }
+    void setAcilYolu(boolean b) { acilYolu = b; }
+    boolean isAcilYolu() { return acilYolu; }
     void setKaza(Kaza k) { kaza = k; }
     public Kaza getKaza() { return kaza; }
     public Yol getYol() { return yol; }

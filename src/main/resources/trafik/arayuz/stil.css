@@ -137,7 +137,7 @@
     -fx-font-size: 13px;
 }
 
-/* Seçili aracın balonu */
+/* Seçili aracın balonu ve profil kartları */
 .balon {
     -fx-background-color: rgba(13, 17, 22, 0.94);
     -fx-background-radius: 8;
@@ -146,6 +146,12 @@
     -fx-padding: 8 12 9 12;
 }
 .balon-baslik { -fx-text-fill: #f2a93b; -fx-font-weight: bold; }
+.profil-is { -fx-text-fill: #b4bfca; -fx-font-size: 12.5px; }
+
+/* Uyarı kutusu */
+.dialog-pane, .dialog-pane > .button-bar > .container { -fx-background-color: #161b22; }
+.dialog-pane > .header-panel { -fx-background-color: #222a34; }
+.dialog-pane > .header-panel .label { -fx-text-fill: #f2a93b; -fx-font-size: 16px; -fx-font-weight: bold; }
 
 /* Tablolar */
 .table-view { -fx-background-color: #1c222b; -fx-border-color: #2a3340; -fx-table-cell-border-color: transparent; }

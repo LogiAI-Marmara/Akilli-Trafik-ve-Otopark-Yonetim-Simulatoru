@@ -2,10 +2,8 @@ package trafik.arayuz;
 
 import java.util.List;
 
-import javafx.geometry.Point2D;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import trafik.model.Arac;
 import trafik.model.ElektrikliOtomobil;
@@ -14,12 +12,8 @@ import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 import trafik.model.Ziyaret;
 
-/** Haritada seçili aracın yanında duran ve onu izleyen bilgi balonu: nereye gidiyor, ne yapıyor, ne kadar bekledi. */
+/** Seçili aracın bilgi balonu: nereye gidiyor, ne yapıyor, ne kadar bekledi. Yerini SecimKutusu belirler. */
 class AracBalonu extends VBox {
-    /** Balon aracın bu kadar sağında ve üstünde durur; haritanın dışına taşacaksa içeri kaydırılır. */
-    private static final double YANA = 22;
-    private static final double YUKARI = 14;
-
     private final Label baslik = new Label();
     private final Label bilgi = new Label();
     private final Button hedefDugmesi = new Button("Hedefini değiştir");
@@ -34,51 +28,39 @@ class AracBalonu extends VBox {
         // düğme gizliyken balonda yer kaplamasın
         hedefDugmesi.managedProperty().bind(hedefDugmesi.visibleProperty());
         getChildren().addAll(baslik, bilgi, hedefDugmesi);
-        setVisible(false);
+        // yalnızca insan seçiliyken balon gizlidir, yer de kaplamaz
+        managedProperty().bind(visibleProperty());
     }
 
-    /**
-     * Aracın bilgilerini yazar ve balonu aracın ekrandaki yerinin yanına taşır. a null ise balon gizlenir.
-     * hedefiDegisebilir: "Hedefini değiştir" düğmesi görünsün mü?
-     */
-    void guncelle(Arac a, Point2D yer, boolean hedefiDegisebilir) {
-        setVisible(a != null);
-        if (a == null) {
-            return;
-        }
+    /** Aracın bilgilerini yazar. hedefiDegisebilir: "Hedefini değiştir" düğmesi görünsün mü? */
+    void guncelle(Arac a, boolean hedefiDegisebilir) {
         hedefDugmesi.setVisible(hedefiDegisebilir);
         baslik.setText(a + (a.isEngelli() ? "  (engelli aracı)" : ""));
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
                 + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi())
-                + bataryaYazisi(a) + "\n" + insanlarYazisi(a));
-        Pane harita = (Pane) getParent();
-        setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
-        setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));
+                + bataryaYazisi(a) + inenlerYazisi(a));
     }
 
-    /** Aracın insanları: araçtaysalar "İçinde", indilerse nerede oldukları. */
-    private static String insanlarYazisi(Arac a) {
+    /** Park edip inenler varsa nerede oldukları; araçtakiler zaten profil kartlarında görünür. */
+    private static String inenlerYazisi(Arac a) {
         Ziyaret z = a.getZiyaret();
         if (z == null) {
-            return "İçinde: " + adlar(a.getInsanlar());
+            return "";
         }
         return switch (z.getAsama()) {
-            case BINAYA_GIDIYOR -> z.getBina().getAd() + " yolunda: " + adlar(z.getInsanlar());
-            case BINADA -> z.getBina().getAd() + " içinde: " + adlar(z.getInsanlar());
-            case ARACA_DONUYOR -> "Araca dönüyor: " + adlar(z.getInsanlar());
-            case BITTI -> "İçinde: " + adlar(z.getInsanlar());
+            case BINAYA_GIDIYOR -> "\n" + z.getBina().getAd() + " yolunda:" + adlar(z.getInsanlar());
+            case BINADA -> "\n" + z.getBina().getAd() + " içinde:" + adlar(z.getInsanlar());
+            case ARACA_DONUYOR -> "\nAraca dönüyor:" + adlar(z.getInsanlar());
+            case BITTI -> "";
         };
     }
 
-    /** Adlar, aralarında virgülle; liste boşsa "kimse yok". */
+    /** Her ad kendi satırında. */
     private static String adlar(List<Insan> insanlar) {
-        if (insanlar.isEmpty()) {
-            return "kimse yok";
-        }
-        String yazi = insanlar.get(0).getAd();
-        for (int i = 1; i < insanlar.size(); i++) {
-            yazi += ", " + insanlar.get(i).getAd();
+        String yazi = "";
+        for (Insan i : insanlar) {
+            yazi += "\n   " + i.getAd();
         }
         return yazi;
     }

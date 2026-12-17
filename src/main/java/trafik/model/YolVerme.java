@@ -11,8 +11,12 @@ class YolVerme {
     /** Acil araç bu kadar yaklaşınca otomobil kenara çekilir (aynı şeritte arkadan ya da karşıdan gelirken). */
     static final double KENARA_CEKILME_MESAFESI = 120;
 
+    /** Kavşaktan çıkan araç, arka tamponu kavşağı bu kadar geçmeden kenarda durmaz: acil araç arkasından dönerken ona değerdi. */
+    static final double KAVSAKTAN_CIKMA_PAYI = 12;
+
     private final List<Arac> araclar;
     private final List<Arac> acilAraclar = new ArrayList<>();   // yalnızca görevdekiler: her araç bütün şehri taramasın
+    private final List<Serit> isaretliler = new ArrayList<>();  // acil araçların yolu olarak işaretlenmiş şeritler
 
     /** araclar: şehirdeki araçların (Simulasyon'un tuttuğu) listesi. */
     YolVerme(List<Arac> araclar) {
@@ -27,6 +31,22 @@ class YolVerme {
                 acilAraclar.add(a);
             }
         }
+        yollariniIsaretle();
+    }
+
+    /** Acil araçların bulunduğu ve geçeceği şeritler işaretlenir; öbür acil araçlar rotalarını bunların karşısından geçirmez. */
+    private void yollariniIsaretle() {
+        for (Serit s : isaretliler) {
+            s.setAcilYolu(false);
+        }
+        isaretliler.clear();
+        for (Arac a : acilAraclar) {
+            isaretliler.add(a.getSerit());
+            isaretliler.addAll(a.getRota());
+        }
+        for (Serit s : isaretliler) {
+            s.setAcilYolu(true);
+        }
     }
 
     /**
@@ -35,7 +55,7 @@ class YolVerme {
      */
     double yanHedefi(Arac a) {
         if (a.oncelikliMi()) {
-            if (karsidanDahaOncelikliGeliyor(a)) {
+            if (karsidanDahaOncelikliGeliyor(a) && !yanindaAracVar(a)) {
                 return Arac.KENARA_CEKILME_PAYI;
             }
             return yolVerenVar(a) ? Arac.ORTAYA_KAYMA : 0;
@@ -45,11 +65,16 @@ class YolVerme {
     }
 
     /**
-     * Araca arkadan acil araç geliyor mu? Öyleyse kenarda durup bekler.
-     * Kavşağın içindeki araç durmaz: önce kavşaktan çıkar. Acil araç arkasındakine yol vermez, zaten önünden gidiyordur.
+     * Araca arkadan acil araç geliyor mu? Öyleyse kenara çekilir. Kavşağın içindeki araç çekilmez: önce kavşaktan çıkar.
+     * Acil araç arkasındakine yol vermez, zaten önünden gidiyordur.
      */
-    boolean arkadanGeliyor(Arac a) {
+    private boolean arkadanGeliyor(Arac a) {
         return !a.oncelikliMi() && a.getKonum() >= 0 && arkadanGeliyor(a.getSerit(), a.getKonum());
+    }
+
+    /** Araç, arkasındaki acil araç geçene kadar yerinde durmalı mı? Kavşağı yeterince geçmemişse kenardan ilerler. */
+    boolean durmali(Arac a) {
+        return a.getKonum() >= a.getUzunluk() + KAVSAKTAN_CIKMA_PAYI && arkadanGeliyor(a);
     }
 
     /**
@@ -96,6 +121,21 @@ class YolVerme {
         for (Arac acil : acilAraclar) {
             if (goreveGidiyor(acil) && acil.getId() < a.getId()
                     && karsidanGeliyor(acil, a.getSerit(), a.getKonum(), a.getUzunluk(), Double.MAX_VALUE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Acil aracın hemen sağında kenara çekilmiş araç var mı? Varken sağa kayarsa ona çarpar. */
+    private boolean yanindaAracVar(Arac acil) {
+        for (Arac a : araclar) {
+            if (a == acil || a.getDurum() != AracDurumu.YOLDA) {
+                continue;
+            }
+            double acilinOnu = seritteKonum(acil, a.getSerit());
+            if (!Double.isNaN(acilinOnu) && acilinOnu + Serit.GUVENLI_MESAFE > a.getKonum() - a.getUzunluk()
+                    && acilinOnu - acil.getUzunluk() - Serit.GUVENLI_MESAFE < a.getKonum()) {
                 return true;
             }
         }

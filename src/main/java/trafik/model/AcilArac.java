@@ -8,18 +8,25 @@ package trafik.model;
 public abstract class AcilArac extends Arac {
     private final String seritRengi;
     private final BinaTuru us;     // çıktığı ve görevden sonra döndüğü bina
+    private final Eylem gorev;     // içindekilerin işi
     private boolean siren = true;
     private Serit gorevSeridi;     // görevinin bittiği şerit; görev sürüyorsa null
 
-    protected AcilArac(int id, String renk, String seritRengi, double uzunluk, BinaTuru us) {
+    protected AcilArac(int id, String renk, String seritRengi, double uzunluk, BinaTuru us, Eylem gorev) {
         super(id, renk, uzunluk);
         this.seritRengi = seritRengi;
         this.us = us;
+        this.gorev = gorev;
     }
 
     @Override
     public boolean oncelikliMi() {
         return siren;
+    }
+
+    @Override
+    public Eylem getEylem() {
+        return gorevSeridi == null ? gorev : Eylem.USSE_DONUYOR;
     }
 
     /** Görev bitti. Siren hemen susmaz: bu şeritte kenarda duran araçların yanından ortadan geçmesi gerekir. */

@@ -2,8 +2,10 @@ package trafik.arayuz;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.event.EventTarget;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
@@ -13,6 +15,8 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 import trafik.kayit.KayitHatasi;
 import trafik.kayit.KayitYoneticisi;
@@ -21,6 +25,7 @@ import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Harita;
 import trafik.model.Hedef;
+import trafik.model.Insan;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.Simulasyon;
@@ -42,12 +47,14 @@ public class Uygulama extends Application {
     private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
     private HaritaCizici cizici;
     private KontrolPaneli panel;
-    private final AracBalonu balon = new AracBalonu(() -> hedefSeciliyor = true);
+    private final SecimKutusu secimKutusu = new SecimKutusu(() -> hedefSeciliyor = true);
     private Stage pencere;
     private OtoparkPenceresi otoparkPenceresi;   // en son açılan; hiç açılmadıysa null
     private RaporPenceresi raporPenceresi;       // en son açılan; hiç açılmadıysa null
     private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
-    private Arac secili;
+    private Alert uyari;                         // en son gösterilen uyarı; hiç gösterilmediyse null
+    private Arac secili;                         // en çok biri doludur: araç ya da insan
+    private Insan seciliInsan;
     private boolean hedefSeciliyor = false;      // sonraki tıklama seçili aracın yeni hedefini gösterir
     private boolean calisiyor = true;
     private double hizCarpani = 1;
@@ -66,7 +73,7 @@ public class Uygulama extends Application {
 
         Canvas sehirTuvali = new Canvas();
         Canvas canvas = new Canvas();          // üstteki tuval: hareket edenler, yazılar; fareyi de bu dinler
-        Pane haritaAlani = new Pane(sehirTuvali, canvas, balon);
+        Pane haritaAlani = new Pane(sehirTuvali, canvas, secimKutusu);
         haritaAlani.setMinSize(400, 300);
         canvas.widthProperty().bind(haritaAlani.widthProperty());
         canvas.heightProperty().bind(haritaAlani.heightProperty());
@@ -93,7 +100,8 @@ public class Uygulama extends Application {
         canvas.setOnMouseMoved(e -> {
             Nokta p = cizici.getGorunum().haritaya(e.getX(), e.getY());
             Harita harita = simulasyon.getHarita();
-            boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yayaGecidiBul(p) != null || harita.yolBul(p) != null;
+            boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.insanBul(p) != null || simulasyon.aracBul(p) != null
+                    || harita.otoparkBul(p) != null || harita.yayaGecidiBul(p) != null || harita.yolBul(p) != null;
             canvas.setCursor(tiklanabilir ? Cursor.HAND : Cursor.DEFAULT);
         });
 
@@ -110,6 +118,13 @@ public class Uygulama extends Application {
 
         Scene sahne = new Scene(kok, 1500, 860);
         sahne.getStylesheets().add(getClass().getResource("stil.css").toExternalForm());
+        // haritanın kendi tıklaması tiklandi'dedir (sürüklemek tıklamak sayılmasın diye); burası panel ve pencerenin kalanı
+        sahne.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.getTarget() != canvas && !secimKutusunda(e.getTarget())) {
+                hedefSeciliyor = false;
+                acikKutulariKapat();
+            }
+        });
         pencere.setTitle("Akıllı Trafik ve Otopark Yönetim Simülatörü");
         pencere.setScene(sahne);
         pencere.setMinWidth(1000);
@@ -140,12 +155,13 @@ public class Uygulama extends Application {
         if (secili != null && secili.getDurum() == AracDurumu.AYRILDI) {
             secili = null;
         }
+        if (seciliInsan != null && seciliInsan.getKonum() == null) {
+            seciliInsan = null;            // araca bindi, binaya girdi ya da karşıya geçip gitti
+        }
         boolean hedefiDegisebilir = secili != null && simulasyon.hedefiDegisebilirMi(secili);
         hedefSeciliyor = hedefSeciliyor && hedefiDegisebilir;
-        cizici.ciz(simulasyon, secili, hedefSeciliyor, gercekZaman);
-        Point2D seciliYeri = secili == null ? null : cizici.getGorunum().ekrana(secili.getMerkez());
-        boolean seciliEkranda = secili != null && cizici.getGorunum().ekrandaMi(seciliYeri);
-        balon.guncelle(seciliEkranda ? secili : null, seciliYeri, hedefiDegisebilir);
+        cizici.ciz(simulasyon, secili, seciliInsan, hedefSeciliyor, gercekZaman);
+        secimKutusunuGuncelle(hedefiDegisebilir);
         panelSayaci += dt;
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
@@ -159,25 +175,66 @@ public class Uygulama extends Application {
         }
     }
 
+    /** Seçili araç ya da insan ekrandaysa kutusu yanında durur. Hedef seçilirken kutu gizlenir, harita açık kalsın. */
+    private void secimKutusunuGuncelle(boolean hedefiDegisebilir) {
+        if (secili == null && seciliInsan == null || hedefSeciliyor) {
+            secimKutusu.gizle();
+            return;
+        }
+        Point2D yer = cizici.getGorunum().ekrana(secili != null ? secili.getMerkez() : seciliInsan.getKonum());
+        if (!cizici.getGorunum().ekrandaMi(yer)) {
+            secimKutusu.gizle();
+        } else if (secili != null) {
+            secimKutusu.aracGoster(secili, hedefiDegisebilir, yer);
+        } else {
+            secimKutusu.insanGoster(seciliInsan, yer);
+        }
+    }
+
+    /** Tıklanan şey seçim kutusunun içinde mi? */
+    private boolean secimKutusunda(EventTarget hedef) {
+        Node n = hedef instanceof Node tiklanan ? tiklanan : null;
+        while (n != null && n != secimKutusu) {
+            n = n.getParent();
+        }
+        return n != null;
+    }
+
+    /** Dışına tıklanınca bütün açılır kutular kapanır: araç balonu, profil, yol menüsü, uyarı, otopark ve rapor pencereleri. */
+    private void acikKutulariKapat() {
+        secili = null;
+        seciliInsan = null;
+        menu.hide();
+        otoparkPenceresiniKapat();
+        raporuKapat();
+        if (uyari != null) {
+            uyari.close();
+        }
+    }
+
     private void fareyiHatirla(MouseEvent e) {
         fareX = e.getX();
         fareY = e.getY();
     }
 
     private void tiklandi(MouseEvent e) {
-        menu.hide();
         Nokta p = cizici.getGorunum().haritaya(e.getX(), e.getY());
         if (hedefSeciliyor) {
             hedefiSec(p);
             return;
         }
-        secili = simulasyon.aracBul(p);
-        Otopark o = simulasyon.getHarita().otoparkBul(p);
-        if (o != null) {
-            otoparkPenceresiniAc(o);       // park etmiş araca tıklanınca araç da seçilir
+        acikKutulariKapat();
+        seciliInsan = simulasyon.insanBul(p);       // insan araçtan küçüktür: ikisi de yakınsa kastedilen odur
+        if (seciliInsan != null) {
             return;
         }
+        secili = simulasyon.aracBul(p);
         if (secili != null) {
+            return;
+        }
+        Otopark o = simulasyon.getHarita().otoparkBul(p);
+        if (o != null) {
+            otoparkPenceresiniAc(o);
             return;
         }
         YayaGecidi gecit = simulasyon.getHarita().yayaGecidiBul(p);
@@ -191,27 +248,27 @@ public class Uygulama extends Application {
         }
     }
 
-    /** Hedef seçilirken tıklanan kapı ya da otopark seçili aracın yeni hedefi olur; boş yere tıklamak vazgeçmektir. */
+    /** Hedef seçilirken tıklanan kapı ya da otopark seçili aracın yeni hedefi olur; boş yere tıklamak vazgeçmektir, seçim de kalkar. */
     private void hedefiSec(Nokta p) {
         hedefSeciliyor = false;
         Hedef hedef = simulasyon.getHarita().otoparkBul(p);
         if (hedef == null) {
             hedef = simulasyon.getHarita().kapiBul(p);
         }
-        if (hedef != null && !simulasyon.hedefDegistir(secili, hedef)) {
+        if (hedef == null) {
+            acikKutulariKapat();
+        } else if (!simulasyon.hedefDegistir(secili, hedef)) {
             uyar(Alert.AlertType.INFORMATION, "Hedef değiştirilemedi",
                     hedef.getAd() + " otoparkı kapalı ya da " + secili + " için uygun boş yer yok.");
         }
     }
 
     private void otoparkPenceresiniAc(Otopark o) {
-        otoparkPenceresiniKapat();
         otoparkPenceresi = new OtoparkPenceresi(pencere, simulasyon, o);
         otoparkPenceresi.show();
     }
 
     public void raporuAc() {
-        raporuKapat();
         raporPenceresi = new RaporPenceresi(pencere, simulasyon);
         raporPenceresi.show();
     }
@@ -293,19 +350,20 @@ public class Uygulama extends Application {
     }
 
     private void simulasyonuDegistir(Simulasyon yeni) {
-        otoparkPenceresiniKapat();     // açık pencereler eski simülasyonu gösteriyordu
-        raporuKapat();
+        acikKutulariKapat();           // eski simülasyonu gösteriyorlardı
         simulasyon = yeni;
-        secili = null;
         panel.simulasyonDegisti();
         panel.guncelle();
     }
 
     private void uyar(Alert.AlertType tur, String baslik, String mesaj) {
-        Alert alert = new Alert(tur, mesaj);
-        alert.setHeaderText(baslik);
-        alert.setTitle("Akıllı Trafik Simülatörü");
-        alert.show();
+        uyari = new Alert(tur, mesaj);
+        uyari.setHeaderText(baslik);
+        uyari.setTitle("Akıllı Trafik Simülatörü");
+        uyari.initOwner(pencere);
+        uyari.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);     // uzun mesaj kesilmesin
+        uyari.initModality(Modality.NONE);     // ana pencere tıklanabilir kalır, tıklanınca uyarı kapanır
+        uyari.show();
     }
 
     public Simulasyon getSimulasyon() { return simulasyon; }

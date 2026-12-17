@@ -137,7 +137,7 @@ class OtoparkTest {
     }
 
     @Test
-    void katliOtopark_alttanDolar_ustKatinYeriRampadir() throws OtoparkDoluHatasi {
+    void katliOtopark_alttanDolar_ustKataRampadanCikilir() throws OtoparkDoluHatasi {
         Otopark o = new Otopark("Test", serit, 200, 2, 2, 0, 0, 10);
         assertEquals(4, o.getKapasite());
         Arac ucuncu = null;
@@ -148,7 +148,11 @@ class OtoparkTest {
             ucuncu.parkEt(10);
             assertEquals(i == 3, ucuncu.ustKattaMi(), "zemin kat dolunca üst kata çıkılır");
         }
-        assertEquals(0, ucuncu.getMerkez().uzaklik(serit.kenarNoktasi(200, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2)), 1e-9);
+        // üst kata çıkan, ilerideki rampanın üst kolunun sonunda (koridorun ucunda) haritadan kaybolur
+        Nokta rampaSonu = serit.kenarNoktasi(o.alanBaslangici() + o.alanUzunlugu(),
+                Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2 - Otopark.RAMPA_KOLU);
+        assertEquals(0, ucuncu.getMerkez().uzaklik(rampaSonu), 1e-9);
+        assertTrue(o.icindeMi(serit.kenarNoktasi(o.tamBaslangic() + 1, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2)), "rampa da otoparktır");
     }
 
     /** Yer sayısı ne olursa olsun: yerler alanın içinde, birbirine ve girişe değmeden iki sıraya dizilir. */

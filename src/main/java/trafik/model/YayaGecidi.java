@@ -37,6 +37,7 @@ public class YayaGecidi {
 
     public void yayaGeldi(Insan i) {
         bekleyenler.add(i);
+        yerlestir();
     }
 
     /** Bekleme süresini ve başlamış geçişi ilerletir. */
@@ -45,8 +46,12 @@ public class YayaGecidi {
         if (gecisVarMi()) {
             gecisSuresi += dt;
             if (gecisSuresi >= GECIS_SURESI) {
+                for (Insan i : gecenler) {
+                    i.setKonum(null);        // karşıya vardı
+                }
                 gecenler.clear();
             }
+            yerlestir();
         }
     }
 
@@ -60,6 +65,7 @@ public class YayaGecidi {
         gecenler.addAll(bekleyenler);
         bekleyenler.clear();
         gecisSuresi = 0;
+        yerlestir();
     }
 
     /** Şu anda yolda yaya var mı? Varken bütün araçlara kırmızı yanar. */
@@ -67,17 +73,26 @@ public class YayaGecidi {
         return !gecenler.isEmpty();
     }
 
-    // ---- Çizim için konumlar: yayalar sırayla bir sol, bir sağ kaldırımdadır ----
+    // ---- Yayaların yeri: sırayla bir sol, bir sağ kaldırımdadırlar ----
+
+    private void yerlestir() {
+        for (int i = 0; i < bekleyenler.size(); i++) {
+            bekleyenler.get(i).setKonum(bekleyenKonumu(i));
+        }
+        for (int i = 0; i < gecenler.size(); i++) {
+            gecenler.get(i).setKonum(gecenKonumu(i));
+        }
+    }
 
     /** i. bekleyen yayanın haritadaki yeri. */
-    public Nokta bekleyenKonumu(int i) {
+    private Nokta bekleyenKonumu(int i) {
         int sira = i / 2;
         double yan = KALDIRIM_UZAKLIGI + (sira / SIRA_BOYU) * BEKLEME_ARALIGI;
         return nokta((sira % SIRA_BOYU) * BEKLEME_ARALIGI, i % 2 == 0 ? -yan : yan);
     }
 
     /** i. geçen yayanın haritadaki yeri: kendi kaldırımından karşıya doğru yürür. */
-    public Nokta gecenKonumu(int i) {
+    private Nokta gecenKonumu(int i) {
         double yan = KALDIRIM_UZAKLIGI * (1 - 2 * gecisSuresi / GECIS_SURESI);
         return nokta((i / 2 % SIRA_BOYU - 1) * YURUME_ARALIGI, i % 2 == 0 ? -yan : yan);
     }

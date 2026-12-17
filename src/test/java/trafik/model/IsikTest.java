@@ -128,7 +128,7 @@ class IsikTest {
     private YayaGecidi gecitKur(int sayi) {
         kavsak.yayaGecidiKur(bati.karsiSerit());
         for (int i = 0; i < sayi; i++) {
-            kavsak.getYayaGecidi().yayaGeldi(new Insan(new Random(i)));
+            kavsak.getYayaGecidi().yayaGeldi(new Insan(new Random(i), Eylem.ISE_GIDIYOR));
         }
         return kavsak.getYayaGecidi();
     }
@@ -169,7 +169,7 @@ class IsikTest {
         bekle(5);
         assertFalse(gecit.gecisVarMi());
         assertEquals(IsikRengi.YESIL, kavsak.isikRengi(kuzey), "beş araç dört yayadan kalabalık");
-        gecit.yayaGeldi(new Insan(new Random(9)));
+        gecit.yayaGeldi(new Insan(new Random(9), Eylem.ISE_GIDIYOR));
         bekle(5);
         assertTrue(gecit.gecisVarMi(), "beş yaya beş aracı beklemez");
     }

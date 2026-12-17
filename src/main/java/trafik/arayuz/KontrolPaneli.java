@@ -51,7 +51,7 @@ public class KontrolPaneli extends VBox {
     private final ToggleButton[] havaDugmeleri = new ToggleButton[HavaDurumu.values().length];
     private final ToggleButton hizliSar = new ToggleButton("Hızlı sar");
     private final Button elektrik = new Button();
-    private final Slider yogunluk = new Slider(10, 150, Simulasyon.BUYUK_SEHIR_YOGUNLUGU);
+    private final Slider yogunluk = new Slider(10, 150, Simulasyon.BASLANGIC_YOGUNLUGU);
     private final Slider hiz = new Slider(0.5, 4, 1);
     private final Label yogunlukYazisi = new Label();
     private final Label hizYazisi = new Label();

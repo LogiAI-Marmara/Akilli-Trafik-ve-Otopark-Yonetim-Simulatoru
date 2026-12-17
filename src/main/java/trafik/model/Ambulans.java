@@ -9,7 +9,7 @@ public class Ambulans extends AcilArac {
     private static final String SERIT_RENGI = "#e5534b";
 
     public Ambulans(int id) {
-        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.HASTANE);
+        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.HASTANE, Eylem.HASTAYA_GIDIYOR);
     }
 
     @Override

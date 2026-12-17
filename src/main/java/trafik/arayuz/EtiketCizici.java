@@ -1,5 +1,7 @@
 package trafik.arayuz;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import javafx.geometry.Point2D;
@@ -28,6 +30,7 @@ import trafik.model.Yol;
 /**
  * Haritanın üstündeki bütün yazılar. Yeri haritadan, boyu ekrandan gelir: ne kadar uzaktan bakılırsa bakılsın yazı
  * aynı büyüklükte ve okunur kalır. Ayrıntı etiketleri (bekleyen sayısı, bildirim, bina adı) yalnızca yakından görünür.
+ * Etiketler önem sırasıyla yazılır; yeri doluysa yakındaki ilk boş yere kayar, boş yer yoksa o karede yazılmaz.
  */
 class EtiketCizici {
     private static final Color ZEMIN = Color.web("#10151b", 0.92);
@@ -47,6 +50,8 @@ class EtiketCizici {
     private static final double YAN_PAY = 8;
     private static final double BOY = 21;
     private static final double KENAR_KALINLIGI = 1.6;
+    /** Üst üste gelen etiketler arasında bırakılan boşluk (piksel). */
+    private static final double ETIKET_ARASI = 3;
     /** Etiketin ait olduğu şeye uzaklığı (piksel). */
     private static final double ARALIK = 6;
     /** Bekleyen araç sayısı: ışığın gerisinde ve dışında (harita birimi). */
@@ -68,23 +73,21 @@ class EtiketCizici {
 
     private final Gorunum gorunum;
     private GraphicsContext g;       // o an çizilen kare
+    private final List<Rectangle2D> doluYerler = new ArrayList<>();   // bu karede yazılmış etiketler
 
     EtiketCizici(Gorunum gorunum) {
         this.gorunum = gorunum;
     }
 
-    void ciz(GraphicsContext g, Simulasyon sim, Nokta parkOrtasi) {
+    /** ipucu: sol altta ne yapılabileceğini söyleyen yazı; onemli ise amberdir. */
+    void ciz(GraphicsContext g, Simulasyon sim, String ipucu, boolean onemli) {
         this.g = g;
+        doluYerler.clear();
         Harita harita = sim.getHarita();
-        boolean yakin = gorunum.getOlcek() >= YAKIN_OLCEK;
-        if (yakin) {
-            for (Kavsak k : harita.getKavsaklar()) {
-                bekleyenSayilari(k, sim.isAkilliTrafik());
-            }
-            for (Bina b : harita.getBinalar()) {
-                binaEtiketi(b);
-            }
-            etiket("Şehir Parkı", gorunum.ekrana(parkOrtasi), YAZI, ZEMIN, null);
+        ustBilgi(sim);
+        koseYazisi(ipucu, gorunum.getYukseklik() - KOSE_BOSLUGU - BOY / 2, ETIKET_FONTU, onemli ? Cizim.AMBER : YAZI);
+        for (Yol y : harita.getYollar()) {
+            yolEtiketleri(y);
         }
         for (SehirGirisi kapi : harita.getGirisler()) {
             kapiEtiketi(kapi);
@@ -92,15 +95,18 @@ class EtiketCizici {
         for (Otopark o : harita.getOtoparklar()) {
             otoparkEtiketi(o);
         }
-        for (Yol y : harita.getYollar()) {
-            yolEtiketleri(y);
-        }
-        if (yakin) {
+        if (gorunum.getOlcek() >= YAKIN_OLCEK) {
+            etiket("Şehir Parkı", gorunum.ekrana(harita.getPark().getOrta()), YAZI, ZEMIN, null);
+            for (Bina b : harita.getBinalar()) {
+                binaEtiketi(b);
+            }
             for (Otopark o : harita.getOtoparklar()) {
                 bildirimler(o, sim.getSure());
             }
+            for (Kavsak k : harita.getKavsaklar()) {
+                bekleyenSayilari(k, sim.isAkilliTrafik());
+            }
         }
-        ustBilgi(sim);
     }
 
     // ---------------- Haritadaki şeylerin etiketleri ----------------
@@ -195,13 +201,18 @@ class EtiketCizici {
                 return;                       // en yenisi başta: kalanlar daha da eski
             }
             Color zemin = b.isUyari() ? UYARI_ZEMINI : BILDIRIM_ZEMINI;
-            g.setGlobalAlpha(Math.min(1, (BILDIRIM_SURESI - gecen) / BILDIRIM_SONME_SURESI));
-            if (sira == 0 && gorunum.ekrandaMi(p)) {
-                g.setFill(zemin);
-                g.fillPolygon(new double[] {p.getX() - KUYRUK_YARI_ENI, p.getX() + KUYRUK_YARI_ENI, giris.getX()},
-                        new double[] {p.getY(), p.getY(), giris.getY()}, 3);
+            Point2D istenen = p.add(0, yon * sira * (BOY + ETIKET_ARASI));
+            Point2D yer = gorunum.ekrandaMi(istenen) ? bosYer(istenen, etiketEni(b.getMesaj(), ETIKET_FONTU)) : null;
+            if (yer == null) {
+                return;
             }
-            etiket(b.getMesaj(), p.add(0, yon * sira * (BOY + 2)), b.isUyari() ? YAZI : BILDIRIM_YAZISI, zemin, null);
+            g.setGlobalAlpha(Math.min(1, (BILDIRIM_SURESI - gecen) / BILDIRIM_SONME_SURESI));
+            if (sira == 0) {
+                g.setFill(zemin);
+                g.fillPolygon(new double[] {yer.getX() - KUYRUK_YARI_ENI, yer.getX() + KUYRUK_YARI_ENI, giris.getX()},
+                        new double[] {yer.getY(), yer.getY(), giris.getY()}, 3);
+            }
+            yaziKutusu(b.getMesaj(), yer, ETIKET_FONTU, b.isUyari() ? YAZI : BILDIRIM_YAZISI, zemin, null);
             g.setGlobalAlpha(1);
             sira++;
         }
@@ -219,28 +230,50 @@ class EtiketCizici {
         koseYazisi(yazi, KOSE_BOSLUGU + BOY / 2, UST_BILGI_FONTU, Cizim.AMBER);
     }
 
-    /** Sol altta ne yapılabileceğini söyleyen yazı; ciz'den sonra çağrılır. */
-    void ipucu(String yazi, boolean onemli) {
-        koseYazisi(yazi, gorunum.getYukseklik() - KOSE_BOSLUGU - BOY / 2, ETIKET_FONTU, onemli ? Cizim.AMBER : YAZI);
-    }
-
     private void koseYazisi(String yazi, double y, Font font, Color renk) {
         yaziKutusu(yazi, new Point2D(KOSE_BOSLUGU + etiketEni(yazi, font) / 2, y), font, renk, ZEMIN, null);
     }
 
     // ---------------- Yazı kutusu ----------------
 
-    /** Ortası p olan yazı kutusu; ekranın dışındaysa çizilmez. kenar null ise çerçevesizdir. */
+    /** Ortası p'de ya da ona en yakın boş yerde olan yazı kutusu; p ekranın dışındaysa çizilmez. kenar null ise çerçevesizdir. */
     private void etiket(String yazi, Point2D p, Color renk, Color zemin, Color kenar) {
-        if (gorunum.ekrandaMi(p)) {
-            yaziKutusu(yazi, p, ETIKET_FONTU, renk, zemin, kenar);
+        Point2D yer = gorunum.ekrandaMi(p) ? bosYer(p, etiketEni(yazi, ETIKET_FONTU)) : null;
+        if (yer != null) {
+            yaziKutusu(yazi, yer, ETIKET_FONTU, renk, zemin, kenar);
         }
+    }
+
+    /** en genişliğindeki etiketin sığacağı, p'ye en yakın yer: önce kendisi, sonra bir ve iki satır altı ve üstü; hepsi doluysa null. */
+    private Point2D bosYer(Point2D p, double en) {
+        for (int satir : new int[] {0, 1, -1, 2, -2}) {
+            Point2D aday = p.add(0, satir * (BOY + ETIKET_ARASI));
+            if (bosMu(kutu(aday, en))) {
+                return aday;
+            }
+        }
+        return null;
+    }
+
+    private boolean bosMu(Rectangle2D k) {
+        for (Rectangle2D dolu : doluYerler) {
+            if (k.intersects(dolu)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Ortası p olan etiketin kapladığı yer. */
+    private static Rectangle2D kutu(Point2D p, double en) {
+        return new Rectangle2D(p.getX() - en / 2, p.getY() - BOY / 2, en, BOY);
     }
 
     private void yaziKutusu(String yazi, Point2D p, Font font, Color renk, Color zemin, Color kenar) {
         double en = etiketEni(yazi, font);
         double x = p.getX() - en / 2;
         double y = p.getY() - BOY / 2;
+        doluYerler.add(Cizim.genislet(kutu(p, en), 1));
         g.setFill(zemin);
         g.fillRoundRect(x, y, en, BOY, YAN_PAY, YAN_PAY);
         if (kenar != null) {

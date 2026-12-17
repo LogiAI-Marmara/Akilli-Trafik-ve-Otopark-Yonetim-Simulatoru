@@ -8,23 +8,31 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Uygulamada açılan büyük şehir: her yere yol var, araçlar her kapıdan girer, her otopark kullanılır, trafik akar. */
-class BuyukSehirTest {
+/** Şehir: her yere yol var, araçlar her kapıdan girer, her otopark kullanılır, trafik akar. */
+class SehirTest {
     private static final double DT = 1.0 / 30;
     private Harita harita;
 
     @BeforeEach
     void kur() {
-        harita = Harita.buyukSehir(new AkilliKontrol());
+        harita = Harita.sehirKur(new AkilliKontrol());
     }
 
     @Test
-    void kucukSehrinYaklasikDortKati() {
-        Harita kucuk = Harita.ornekSehir(new AkilliKontrol());
-        double kat = harita.getGenislik() * harita.getYukseklik() / (kucuk.getGenislik() * kucuk.getYukseklik());
-        assertTrue(kat > 3.5, "alan " + kat + " kat");
+    void kavsakKapiOtoparkVeGecitSayisi() {
         assertEquals(48, harita.getKavsaklar().size());
         assertEquals(28, harita.getGirisler().size());
+        assertEquals(8, harita.getOtoparklar().size());
+        assertEquals(8, harita.getYayaGecitleri().size());
+    }
+
+    @Test
+    void otoparklarRampalariylaKendiSokaklarinaSigar() {
+        for (Otopark o : harita.getOtoparklar()) {
+            assertTrue(o.rampaVarMi());
+            assertTrue(o.tamBaslangic() >= 0, o + " rampası kavşağa taşıyor");
+            assertTrue(o.tamBaslangic() + o.tamUzunluk() <= o.getSerit().getUzunluk(), o + " rampası kavşağa taşıyor");
+        }
     }
 
     @Test

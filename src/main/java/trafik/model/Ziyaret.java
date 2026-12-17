@@ -30,6 +30,10 @@ public class Ziyaret {
         this.yol = new ArrayList<>(otopark.yurumeYolu(otopark.yerIndeksi(arac)));
         yol.add(bina.getKapi());
         this.yolUzunlugu = Nokta.yolUzunlugu(yol);
+        for (Insan i : insanlar) {
+            i.setEylem(bina.getTur().getZiyaret());
+        }
+        yerlestir();
     }
 
     /** Ziyareti ilerletir. İnsanlar, aracın park süresi dolduğunda araçta olacak kadar önce binadan çıkar. */
@@ -37,12 +41,16 @@ public class Ziyaret {
         if (asama == ZiyaretAsamasi.BINADA) {
             if (arac.getParkKalanSure() <= yurumeMesafesi() / YURUME_HIZI) {
                 bina.ciktilar(insanlar);
+                for (Insan i : insanlar) {
+                    i.setEylem(Eylem.EVE_DONUYOR);
+                }
                 yurunen = 0;
                 asama = ZiyaretAsamasi.ARACA_DONUYOR;
             }
             return;
         }
         yurunen += YURUME_HIZI * dt;
+        yerlestir();
         if (yurunen < yurumeMesafesi()) {
             return;
         }
@@ -57,21 +65,21 @@ public class Ziyaret {
         }
     }
 
+    /** Herkesi yürüme yolunda sırasına göre yerine koyar; henüz yola çıkmayan ya da varan görünmez. */
+    private void yerlestir() {
+        for (int i = 0; i < insanlar.size(); i++) {
+            double mesafe = yurunen - i * YURUME_ARALIGI;
+            boolean yolda = mesafe > 0 && mesafe < yolUzunlugu;
+            if (asama == ZiyaretAsamasi.ARACA_DONUYOR) {
+                mesafe = yolUzunlugu - mesafe;
+            }
+            insanlar.get(i).setKonum(yolda ? Nokta.yolUzerinde(yol, mesafe) : null);
+        }
+    }
+
     /** En arkadaki insan da varana kadar öndekinin yürümesi gereken mesafe. */
     private double yurumeMesafesi() {
         return yolUzunlugu + (insanlar.size() - 1) * YURUME_ARALIGI;
-    }
-
-    /** i. insanın haritadaki yeri; yürümüyorsa (araçta ya da binada) null. */
-    public Nokta yuruyenKonumu(int i) {
-        double mesafe = yurunen - i * YURUME_ARALIGI;
-        if (asama == ZiyaretAsamasi.BINADA || asama == ZiyaretAsamasi.BITTI || mesafe <= 0 || mesafe >= yolUzunlugu) {
-            return null;
-        }
-        if (asama == ZiyaretAsamasi.ARACA_DONUYOR) {
-            mesafe = yolUzunlugu - mesafe;
-        }
-        return Nokta.yolUzerinde(yol, mesafe);
     }
 
     public ZiyaretAsamasi getAsama() { return asama; }

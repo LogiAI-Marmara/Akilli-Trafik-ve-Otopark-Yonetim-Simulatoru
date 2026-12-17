@@ -21,7 +21,8 @@ import trafik.model.ParkYeri;
 import trafik.model.YerTipi;
 
 /**
- * Otoparkın 3D görünümü: beton katlar üst üste, her katta koridorun iki yanında karşılıklı park yerleri. Fareyle döndürülür.
+ * Otoparkın 3D görünümü: beton katlar üst üste, her katta koridorun iki yanında karşılıklı park yerleri, katların iki ucunda
+ * rampalar. Fareyle döndürülür.
  * Yerleşim ve bütün ölçüler modeldeki otoparktan (yer ve kat sayısından) gelir; kamera yapıyı dolduracak kadar yaklaşır.
  * Eksenler: x şerit boyunca, y aşağı (üst kat eksi yöndedir), z yoldan otoparkın içine doğru. Ortası (0, 0, 0)'dır.
  */
@@ -32,6 +33,7 @@ class KatGorunumu3D extends KatGorunumu {
     private static final Color ZEMIN = Color.web("#8d9690");
     private static final Color BETON = Color.web("#55595e");
     private static final Color DUVAR = Color.web("#6b7076");
+    private static final Color RAMPA = Color.web("#8a8378");
     private static final Color KOLON = Color.web("#787d83");
     private static final Color CIZGI = Color.web("#f4f4f0");
     private static final Color YAZI = Color.web("#ffffff");
@@ -68,6 +70,7 @@ class KatGorunumu3D extends KatGorunumu {
     private static final double EN_DIK_EGIM = 90;
 
     private final double en;             // döşemenin x ve z yönündeki boyu
+    private final double tamEn;          // rampalarla birlikte x yönündeki boy
     private final double derinlik;
     private final Group yapi = new Group();      // döşemeler, duvarlar, çizgiler ve yazılar: hiç değişmez
     private final Group araclar = new Group();   // her güncellemede yeniden kurulur
@@ -81,13 +84,14 @@ class KatGorunumu3D extends KatGorunumu {
         super(otopark);
         en = otopark.alanUzunlugu() + 2 * KENAR_PAYI;
         derinlik = Otopark.DERINLIK + 2 * KENAR_PAYI;
+        tamEn = otopark.rampaVarMi() ? en + 2 * Otopark.RAMPA_BOYU : en;
         for (int kat = 0; kat < otopark.getKatSayisi(); kat++) {
             katKur(kat);
         }
         for (int i = 0; i < otopark.getKapasite(); i++) {
             yerCiz(i);
         }
-        ekle(kutu(en + 2 * ZEMIN_PAYI, 1, derinlik + 2 * ZEMIN_PAYI, ZEMIN, 0, katY(0) + DOSEME_KALINLIGI, 0));
+        ekle(kutu(tamEn + 2 * ZEMIN_PAYI, 1, derinlik + 2 * ZEMIN_PAYI, ZEMIN, 0, katY(0) + DOSEME_KALINLIGI, 0));
 
         Group dunya = new Group(yapi, araclar);
         dunya.getTransforms().addAll(egim, donus);
@@ -128,7 +132,7 @@ class KatGorunumu3D extends KatGorunumu {
         double yariBoy = katY(0) + DOSEME_KALINLIGI;
         double uzaklik = 0;
         for (int kose = 0; kose < 8; kose++) {
-            double x = (kose & 1) == 0 ? -en / 2 : en / 2;
+            double x = (kose & 1) == 0 ? -tamEn / 2 : tamEn / 2;
             double y = (kose & 2) == 0 ? -yariBoy : yariBoy;
             double z = (kose & 4) == 0 ? -derinlik / 2 : derinlik / 2;
             Point3D p = egim.transform(donus.transform(x, y, z));
@@ -147,8 +151,21 @@ class KatGorunumu3D extends KatGorunumu {
         double duvarY = ust - DUVAR_YUKSEKLIGI / 2;
         double kenarX = en / 2 - DUVAR_KALINLIGI / 2;
         double kenarZ = derinlik / 2 - DUVAR_KALINLIGI / 2;
-        ekle(kutu(DUVAR_KALINLIGI, DUVAR_YUKSEKLIGI, derinlik, DUVAR, -kenarX, duvarY, 0));
-        ekle(kutu(DUVAR_KALINLIGI, DUVAR_YUKSEKLIGI, derinlik, DUVAR, kenarX, duvarY, 0));
+        boolean yukariRampa = kat + 1 < otopark.getKatSayisi();
+        boolean asagiRampa = kat > 0;
+        double duvarBoyu = (derinlik - Otopark.KORIDOR) / 2;
+        for (int yan = -1; yan <= 1; yan += 2) {
+            // iki uçtaki duvarda koridorun önü, oraya rampa kolu bağlanıyorsa açıktır: alt kol z > 0, üst kol z < 0 tarafındadır
+            for (int uc = -1; uc <= 1; uc += 2) {
+                ekle(kutu(DUVAR_KALINLIGI, DUVAR_YUKSEKLIGI, duvarBoyu, DUVAR, uc * kenarX, duvarY, yan * (derinlik - duvarBoyu) / 2));
+                if (!(yan > 0 ? yukariRampa : asagiRampa)) {
+                    ekle(kutu(DUVAR_KALINLIGI, DUVAR_YUKSEKLIGI, Otopark.KORIDOR / 2, DUVAR, uc * kenarX, duvarY, yan * Otopark.RAMPA_KOLU));
+                }
+                if (yan > 0 && yukariRampa) {
+                    rampaKur(uc, ust);
+                }
+            }
+        }
         // zemin katta yola bakan ve arkadaki duvarda giriş boşluğu vardır; girişin ortası x = girisX
         double bosluk = kat == 0 ? Otopark.GIRIS_GENISLIGI : 0;
         for (int yan = -1; yan <= 1; yan += 2) {
@@ -168,6 +185,45 @@ class KatGorunumu3D extends KatGorunumu {
         ekle(ad);
         if (kat + 1 < otopark.getKatSayisi()) {
             kolonlariKur(ust);
+        }
+    }
+
+    /**
+     * altY yüksekliğindeki kattan bir üsttekine giden rampa, yapının uc (1 ya da -1) tarafında: alt kol dışarı doğru yarım kat
+     * yükselir, düzlükte dönülür, üst kol geri gelirken kalan yarım katı çıkar.
+     */
+    private void rampaKur(int uc, double altY) {
+        double egim = Otopark.RAMPA_BOYU - Otopark.RAMPA_DUZLUGU;
+        double yarimKat = KAT_YUKSEKLIGI / 2;
+        double kolEni = Otopark.KORIDOR / 2;
+        rampaKoluKur(uc, altY, altY - yarimKat, Otopark.RAMPA_KOLU);
+        rampaKoluKur(uc, altY - KAT_YUKSEKLIGI, altY - yarimKat, -Otopark.RAMPA_KOLU);
+        double duzlukX = uc * (en / 2 + egim + Otopark.RAMPA_DUZLUGU / 2);
+        double duzlukY = altY - yarimKat;
+        ekle(kutu(Otopark.RAMPA_DUZLUGU, DOSEME_KALINLIGI, Otopark.KORIDOR, RAMPA, duzlukX, duzlukY + DOSEME_KALINLIGI / 2, 0));
+        ekle(kutu(DUVAR_KALINLIGI, DUVAR_YUKSEKLIGI, Otopark.KORIDOR, DUVAR,
+                uc * (en / 2 + Otopark.RAMPA_BOYU - DUVAR_KALINLIGI / 2), duzlukY - DUVAR_YUKSEKLIGI / 2, 0));
+        // düzlüğü yere bağlayan ayak
+        double yer = katY(0) + DOSEME_KALINLIGI;
+        double ayakUstu = duzlukY + DOSEME_KALINLIGI;
+        ekle(kutu(KOLON_KALINLIGI, yer - ayakUstu, kolEni, KOLON, duzlukX, (yer + ayakUstu) / 2, 0));
+    }
+
+    /** Rampanın bir kolu: yapının kenarında icY, düzlükte disY yüksekliğinde olan eğik döşeme ve dış kenarındaki duvar. */
+    private void rampaKoluKur(int uc, double icY, double disY, double z) {
+        double egim = Otopark.RAMPA_BOYU - Otopark.RAMPA_DUZLUGU;
+        double boy = Math.hypot(egim, disY - icY);
+        double ortaX = uc * (en / 2 + egim / 2);
+        double ortaY = (icY + disY) / 2;
+        double aci = Math.toDegrees(Math.atan2(disY - icY, uc * egim));
+        double kolEni = Otopark.KORIDOR / 2;
+        Box doseme = kutu(boy, DOSEME_KALINLIGI, kolEni, RAMPA, ortaX, ortaY + DOSEME_KALINLIGI / 2, z);
+        Box duvar = kutu(boy, DUVAR_YUKSEKLIGI, DUVAR_KALINLIGI, DUVAR, ortaX, ortaY - DUVAR_YUKSEKLIGI / 2,
+                z + Math.signum(z) * (kolEni - DUVAR_KALINLIGI) / 2);
+        for (Box b : new Box[] {doseme, duvar}) {
+            b.setRotationAxis(Rotate.Z_AXIS);
+            b.setRotate(aci);
+            ekle(b);
         }
     }
 

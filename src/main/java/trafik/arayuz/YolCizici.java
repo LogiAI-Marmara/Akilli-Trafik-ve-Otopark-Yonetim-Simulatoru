@@ -5,7 +5,6 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 import trafik.model.Harita;
-import trafik.model.Insan;
 import trafik.model.IsikRengi;
 import trafik.model.Kavsak;
 import trafik.model.Nokta;
@@ -196,22 +195,14 @@ class YolCizici {
         };
     }
 
-    /** Düğmeli geçidin ışığı, bekleyen ve geçen yayalar. */
-    void yayaGecidiCiz(GraphicsContext g, YayaGecidi gecit, boolean elektrikKesik) {
+    /** Düğmeli geçidin yaya ışığı. */
+    void yayaIsigiCiz(GraphicsContext g, YayaGecidi gecit, boolean elektrikKesik) {
         Color renk = elektrikKesik ? SONUK_LAMBA : gecit.gecisVarMi() ? Cizim.YESIL : Cizim.KIRMIZI;
         double yari = ISIK_LAMBA_YARICAPI;
         for (int yon = -1; yon <= 1; yon += 2) {
             Nokta p = gecit.nokta(-YAYA_ISIGI_GERISI, yon * YayaGecidi.KALDIRIM_UZAKLIGI);
             Cizim.kutu(g, new Rectangle2D(p.getX() - yari, p.getY() - yari, 2 * yari, 2 * yari), ISIK_KUTUSU);
             Cizim.daire(g, p, yari * 0.8, renk);
-        }
-        int i = 0;
-        for (Insan bekleyen : gecit.getBekleyenler()) {
-            InsanCizici.ciz(g, bekleyen, gecit.bekleyenKonumu(i++));
-        }
-        i = 0;
-        for (Insan gecen : gecit.getGecenler()) {
-            InsanCizici.ciz(g, gecen, gecit.gecenKonumu(i++));
         }
     }
 }

@@ -126,10 +126,10 @@ class SimulasyonTest {
         assertTrue(a.getSerit() == k1g3 || a.getDurum() == AracDurumu.AYRILDI);
     }
 
-    // ---- Örnek şehir ----
+    // ---- Şehir: Çarşı otoparkı K19->K20 şeridindedir; araçlar bir önceki şeritten (K18->K19) gelir ----
 
     private Simulasyon sehirKur(boolean akilliOtopark) {
-        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 1);
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 1);
         sim.setYogunluk(0);
         sim.setAkilliOtopark(akilliOtopark);
         return sim;
@@ -143,14 +143,14 @@ class SimulasyonTest {
         return carsi;
     }
 
-    private Arac batidanParkEtmekIsteyenArac(Simulasyon sim) {
+    private Arac parkEtmekIsteyenArac(Simulasyon sim) {
         Harita h = sim.getHarita();
         Otomobil a = new Otomobil(1, "#fff", 60);
-        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
+        a.seriteGir(h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0);
         sim.getAraclar().add(a);
         a.setParkEtmekIstiyor(true);
         Otopark o = sim.getOtoparkYonetimi().otoparkSec(a);
-        a.setHedef(o != null ? o : (SehirGirisi) dugum(h, "Doğu 2"));
+        a.setHedef(o != null ? o : (SehirGirisi) dugum(h, "Doğu 3"));
         sim.yonSec(a);
         return a;
     }
@@ -182,7 +182,7 @@ class SimulasyonTest {
     void klasikOtopark_enYakinaGider_doluysaBaskasinaYonlenir() {
         Simulasyon sim = sehirKur(false);
         Otopark carsi = carsiyiDoldur(sim);
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         assertSame(carsi, a.getHedefOtopark(), "klasik modda doluluğa bakılmaz, en yakın otopark seçilir");
 
         for (double t = 0; t < 60 && sim.getIstatistik().getYenidenYonlendirme() == 0; t += DT) {
@@ -202,7 +202,7 @@ class SimulasyonTest {
     void akilliOtopark_doluyuAtlar_yerAyirir_boşunaDolasmaz() {
         Simulasyon sim = sehirKur(true);
         Otopark carsi = carsiyiDoldur(sim);
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         Otopark secilen = a.getHedefOtopark();
         assertNotNull(secilen);
         assertNotSame(carsi, secilen);
@@ -219,7 +219,7 @@ class SimulasyonTest {
     void otoparkKapaninca_rezervasyonIptal_veAracBaskaOtoparkaYonlenir() {
         Simulasyon sim = sehirKur(true);
         Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         assertSame(carsi, a.getHedefOtopark());
 
         sim.otoparkDurumDegistir(carsi);
@@ -240,7 +240,7 @@ class SimulasyonTest {
                 carsidakiSahte = sahte;
             }
         }
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         assertNull(a.getHedefOtopark(), "bütün otoparklar dolu");
         assertTrue(a.isParkEtmekIstiyor(), "park isteği kalır");
         assertEquals(0, sim.getIstatistik().getParkBulamayan(), "araç hâlâ şehirde, bulamadı sayılmaz");
@@ -265,7 +265,7 @@ class SimulasyonTest {
         Simulasyon sim = sehirKur(true);
         Otopark carsi = sim.getHarita().otoparkBul("Çarşı");
         Arac sahte = doldur(carsi);
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         Otopark secilen = a.getHedefOtopark();
         assertNotSame(carsi, secilen);
 
@@ -283,8 +283,8 @@ class SimulasyonTest {
         // Kural: yolda arayan araç yol boyunca YOLDA_ARAMA_MESAFESI'nden uzaktaki otoparkı almaz.
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Otopark carsi = h.otoparkBul("Çarşı");      // K5->K6: Batı girişinden bir şerit ötede
-        Otopark park = h.otoparkBul("Park");        // K3->K4: şehrin öbür ucunda
+        Otopark carsi = h.otoparkBul("Çarşı");      // K19->K20: bir şerit ötede
+        Otopark park = h.otoparkBul("Park");        // K30->K29: 400 birimden uzakta
         Arac carsidakiSahte = null;
         for (Otopark o : h.getOtoparklar()) {
             if (o == carsi) {
@@ -294,7 +294,7 @@ class SimulasyonTest {
             }
         }
         Otomobil a = new Otomobil(1, "#fff", 60);
-        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
+        a.seriteGir(h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0);
         OtoparkYonetimi yonetim = sim.getOtoparkYonetimi();
         assertNull(yonetim.otoparkSec(a, Simulasyon.YOLDA_ARAMA_MESAFESI), "boş yer yalnızca uzakta");
         assertTrue(park.yerIndeksi(a) < 0, "uzaktaki yer ayrılmaz");
@@ -311,7 +311,7 @@ class SimulasyonTest {
         for (Otopark o : sim.getHarita().getOtoparklar()) {
             doldur(o);
         }
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         for (double t = 0; t < 300 && a.getDurum() != AracDurumu.AYRILDI; t += DT) {
             sim.adim(DT);
         }
@@ -323,40 +323,40 @@ class SimulasyonTest {
     void yolKapaninca_aracYonunuYeniler() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
-        assertEquals("K5->K6", a.getSonrakiSerit().toString());
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0, (SehirGirisi) dugum(h, "Doğu 3"));
+        assertEquals("K19->K20", a.getSonrakiSerit().toString());
 
-        sim.yolDurumDegistir(h.yolBul("K5-K6"));
+        sim.yolDurumDegistir(h.yolBul("K19-K20"));
         assertNotNull(a.getSonrakiSerit());
-        assertNotEquals("K5->K6", a.getSonrakiSerit().toString());
+        assertNotEquals("K19->K20", a.getSonrakiSerit().toString());
     }
 
     @Test
     void yolCalismasi_yoluKapatir_suresiBitinceKendiligindenAcilir() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
-        Yol yol = h.yolBul("K5-K6");
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0, (SehirGirisi) dugum(h, "Doğu 3"));
+        Yol yol = h.yolBul("K19-K20");
         sim.yolCalismasiBaslat(yol, 2);
         assertTrue(yol.isKapali());
-        assertNotEquals("K5->K6", a.getSonrakiSerit().toString(), "araç çalışma olan yoldan geçmez");
+        assertNotEquals("K19->K20", a.getSonrakiSerit().toString(), "araç çalışma olan yoldan geçmez");
 
         calistir(sim, 2.1);
         assertFalse(yol.isKapali(), "süre bitince yol açılır");
-        assertEquals("K5->K6", a.getSonrakiSerit().toString(), "araç yine kısa yola döner");
+        assertEquals("K19->K20", a.getSonrakiSerit().toString(), "araç yine kısa yola döner");
     }
 
     @Test
     void onunde_yalnizcaAyniSerittVeOnundeyken() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
-        Otopark carsi = h.otoparkBul("Çarşı");                  // K5 -> K6 şeridinin ortasında
-        Serit k5k6 = carsi.getSerit();
-        Arac a = aracKoy(sim, k5k6, 0, (SehirGirisi) dugum(h, "Doğu 2"));
+        Otopark carsi = h.otoparkBul("Çarşı");                  // K19 -> K20 şeridinin ortasında
+        Serit k19k20 = carsi.getSerit();
+        Arac a = aracKoy(sim, k19k20, 0, (SehirGirisi) dugum(h, "Doğu 3"));
         assertTrue(a.onunde(carsi));
         assertFalse(a.onunde(h.otoparkBul("Merkez")), "başka şeritteki otopark önünde değil");
 
-        Arac gecmis = aracKoy(sim, k5k6, carsi.getSeritKonumu() + 20, (SehirGirisi) dugum(h, "Doğu 2"));
+        Arac gecmis = aracKoy(sim, k19k20, carsi.getSeritKonumu() + 20, (SehirGirisi) dugum(h, "Doğu 3"));
         assertFalse(gecmis.onunde(carsi), "otoparkı geçmiş araç için otopark önünde değil");
     }
 
@@ -364,8 +364,8 @@ class SimulasyonTest {
     void aracRotasiniSaklar_kavsaktaRotaninIlkSeridineGecer() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
-        Serit bas = h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5"));
-        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 2");
+        Serit bas = h.seritBul(dugum(h, "K18"), dugum(h, "K19"));
+        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 3");
         Arac a = aracKoy(sim, bas, 0, dogu);
         assertEquals(h.rotaBul(bas, dogu, a), a.getRota(), "araç hesaplanan en kısa rotayı saklar");
         assertSame(a.getRota().get(0), a.getSonrakiSerit());
@@ -382,7 +382,7 @@ class SimulasyonTest {
     void yolKapaninca_saklananRotadaKapaliSeritKalmaz() {
         Simulasyon sim = sehirKur(false);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0, (SehirGirisi) dugum(h, "Doğu 2"));
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0, (SehirGirisi) dugum(h, "Doğu 3"));
         Yol kapanan = a.getRota().get(1).getYol();
         sim.yolDurumDegistir(kapanan);
         assertFalse(a.getRota().isEmpty());
@@ -506,15 +506,15 @@ class SimulasyonTest {
         // Kural: önce yola çıkan (numarası küçük) ortadan gider, öteki kenara kayar; gövdeleri üst üste binmez.
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Serit giden = h.seritBul(dugum(h, "K5"), dugum(h, "K6"));
+        Serit giden = h.seritBul(dugum(h, "K19"), dugum(h, "K20"));
         Serit gelen = giden.karsiSerit();
         Arac polis = new Polis(901);
         polis.seriteGir(gelen, 10);
-        polis.setHedef((SehirGirisi) dugum(h, "Batı 2"));
+        polis.setHedef((SehirGirisi) dugum(h, "Batı 3"));
         sim.getAraclar().add(polis);
         sim.yonSec(polis);
-        Arac ambulans = ambulansKoy(sim, giden, 10, (SehirGirisi) dugum(h, "Doğu 2"));   // numarası 900
-        aracKoy(sim, giden, 110, (SehirGirisi) dugum(h, "Doğu 2"));                  // yol veren araç: ambulans ortaya kayar
+        Arac ambulans = ambulansKoy(sim, giden, 10, (SehirGirisi) dugum(h, "Doğu 3"));   // numarası 900
+        aracKoy(sim, giden, 110, (SehirGirisi) dugum(h, "Doğu 3"));                  // yol veren araç: ambulans ortaya kayar
 
         boolean polisKenara = false;
         for (double t = 0; t < 20 && polis.getSerit() == gelen; t += DT) {
@@ -552,10 +552,10 @@ class SimulasyonTest {
         // Kural: aynı şeritten önce giren araç başka yöne dönse de, arka tamponu kavşaktan çıkana kadar arkadaki onu takip eder.
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Serit giris = h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5"));
-        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey 2"));
+        Serit giris = h.seritBul(dugum(h, "K18"), dugum(h, "K19"));
+        Arac oncu = aracKoy(sim, giris, giris.getUzunluk() - 1, (SehirGirisi) dugum(h, "Kuzey 3"));
         Arac arkadaki = aracKoy(sim, giris, giris.getUzunluk() - 1 - oncu.getUzunluk() - Serit.GUVENLI_MESAFE,
-                (SehirGirisi) dugum(h, "Doğu 2"));
+                (SehirGirisi) dugum(h, "Doğu 3"));
         assertNotSame(oncu.getSonrakiSerit(), arkadaki.getSonrakiSerit(), "farklı yönlere dönerler");
         for (double t = 0; t < 10; t += DT) {
             sim.adim(DT);
@@ -571,7 +571,7 @@ class SimulasyonTest {
     void kullaniciHedefDegistirir_eskiYerBosalir_yeniYerAyrilir() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Arac a = parkEtmekIsteyenArac(sim);
         Otopark eski = a.getHedefOtopark();
         Otopark park = h.otoparkBul("Park");
         assertNotSame(park, eski);
@@ -593,11 +593,15 @@ class SimulasyonTest {
 
     @Test
     void bataryasiAzalanArac_sarjYeriOlanOtoparkaGider_sarjiGunlugeYazilir() {
-        // Çarşı en yakın otoparktır ama şarj yeri yoktur; araç şarj yeri olan bir otoparka gitmeli.
+        // Çarşı en yakın otoparktır ama şarj yerleri doludur; araç şarj yeri boş olan bir otoparka gitmeli.
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
+        for (int i = 0; i < 2; i++) {
+            assertTrue(h.otoparkBul("Çarşı").rezerveEt(new ElektrikliOtomobil(1000 + i, new Random(1), 0, 0)));
+        }
+        assertFalse(h.otoparkBul("Çarşı").sarjYeriVarMi(true));
         ElektrikliOtomobil a = new ElektrikliOtomobil(1, new Random(1), 10, 0);      // %20 dolu
-        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
+        a.seriteGir(h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0);
         sim.getAraclar().add(a);
         a.setParkEtmekIstiyor(true);
         Otopark secilen = sim.getOtoparkYonetimi().otoparkSec(a);
@@ -622,25 +626,33 @@ class SimulasyonTest {
     void parkEdenAractakiInsanlar_binayaGider_ayniAracaGeriBiner() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K5"), dugum(h, "K6")), 20, (SehirGirisi) dugum(h, "Doğu 2"));
-        Insan ayse = new Insan(new Random(1));
-        Insan ali = new Insan(new Random(2));
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K19"), dugum(h, "K20")), 20, (SehirGirisi) dugum(h, "Doğu 3"));
+        Insan ayse = new Insan(new Random(1), Eylem.GEZIYOR);
+        Insan ali = new Insan(new Random(2), Eylem.GEZIYOR);
         a.bindir(ayse);
         a.bindir(ali);
         assertTrue(sim.hedefDegistir(a, h.otoparkBul("Çarşı")));
         parkEdeneKadarCalistir(sim, a, 30);
-        calistir(sim, Arac.PARK_KAYMA_SURESI + 0.1);
+        while (a.getDurum() != AracDurumu.PARKTA) {
+            sim.adim(DT);
+        }
         Bina karakol = h.binaBul(BinaTuru.KARAKOL);
         assertTrue(a.getInsanlar().isEmpty(), "park edince inerler");
+        assertEquals(Eylem.KARAKOLA_GIDIYOR, ayse.getEylem(), "işleri otoparkın yanındaki binadır");
 
+        sim.adim(DT);
+        assertTrue(sim.gorunenInsanlar().contains(ayse), "yürürken haritada görünür");
+        assertSame(ayse, sim.insanBul(ayse.getKonum()), "ve tıklanabilir");
         calistir(sim, 25);
         assertEquals(List.of(ayse, ali), karakol.getIceridekiler());
+        assertNull(ayse.getKonum(), "binadayken görünmez");
         assertEquals(AracDurumu.PARKTA, a.getDurum());
         for (double t = 0; t < 150 && a.getDurum() != AracDurumu.YOLDA; t += DT) {
             sim.adim(DT);
         }
         assertTrue(karakol.getIceridekiler().isEmpty());
         assertEquals(List.of(ayse, ali), a.getInsanlar(), "aynı insanlar aynı araçla çıkar");
+        assertEquals(Eylem.EVE_DONUYOR, ayse.getEylem());
     }
 
     @Test
@@ -648,8 +660,8 @@ class SimulasyonTest {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
         Bina karakol = h.binaBul(BinaTuru.KARAKOL);
-        Arac a = aracKoy(sim, karakol.getSerit(), karakol.getSeritKonumu() - 5, (SehirGirisi) dugum(h, "Batı 3"));
-        Arac arkadaki = aracKoy(sim, karakol.getSerit(), 20, (SehirGirisi) dugum(h, "Batı 3"));
+        Arac a = aracKoy(sim, karakol.getSerit(), karakol.getSeritKonumu() - 5, (SehirGirisi) dugum(h, "Batı 4"));
+        Arac arkadaki = aracKoy(sim, karakol.getSerit(), 20, (SehirGirisi) dugum(h, "Batı 4"));
         Polis polis = new Polis(50);
         sim.acilAracGonder(polis);
         sim.adim(DT);
@@ -666,41 +678,40 @@ class SimulasyonTest {
     void kaza_seritKapanir_ekipGelir_sonraSeritAcilir() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
-        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 2");
-        Serit k6k7 = h.seritBul(dugum(h, "K6"), dugum(h, "K7"));
-        Arac kazali = aracKoy(sim, k6k7, 150, dogu);
-        Arac uzaktaki = aracKoy(sim, h.seritBul(dugum(h, "K5"), dugum(h, "K6")), 20, dogu);
-        assertSame(k6k7, uzaktaki.getSonrakiSerit());
+        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 3");
+        Serit k20k21 = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
+        Arac kazali = aracKoy(sim, k20k21, 150, dogu);
+        Arac uzaktaki = aracKoy(sim, h.seritBul(dugum(h, "K19"), dugum(h, "K20")), 20, dogu);
+        assertSame(k20k21, uzaktaki.getSonrakiSerit());
 
         sim.kazaYaptir(kazali);
-        Kaza kaza = k6k7.getKaza();
-        assertTrue(k6k7.isKapali());
-        assertFalse(k6k7.karsiSerit().isKapali(), "yalnızca kazanın olduğu şerit kapanır");
-        assertNotSame(k6k7, uzaktaki.getSonrakiSerit(), "diğer araçlar başka yoldan gider");
+        Kaza kaza = k20k21.getKaza();
+        assertTrue(k20k21.isKapali());
+        assertFalse(k20k21.karsiSerit().isKapali(), "yalnızca kazanın olduğu şerit kapanır");
+        assertNotSame(k20k21, uzaktaki.getSonrakiSerit(), "diğer araçlar başka yoldan gider");
 
         for (double t = 0; t < 60 && !kaza.ekipVardiMi(); t += DT) {
             sim.adim(DT);
             assertEquals(150, kazali.getKonum(), "kazalı araç yerinde durur");
         }
         assertTrue(kaza.ekipVardiMi(), "polis ve ambulans kaza yerine varır");
-        assertTrue(k6k7.isKapali(), "müdahale bitene kadar şerit kapalı");
+        assertTrue(k20k21.isKapali(), "müdahale bitene kadar şerit kapalı");
 
         calistir(sim, Kaza.MUDAHALE_SURESI + 0.1);
-        assertFalse(k6k7.isKapali(), "müdahale bitince şerit açılır");
+        assertFalse(k20k21.isKapali(), "müdahale bitince şerit açılır");
         assertEquals(AracDurumu.AYRILDI, kazali.getDurum());
         calistir(sim, 10);
         for (AcilArac e : kaza.getEkip()) {
             assertFalse(e.oncelikliMi(), "görevden dönen araç siren çalmaz");
         }
-        calistir(sim, 60);
+        calistir(sim, 90);
         assertTrue(sim.getAraclar().isEmpty(), "ekip üssüne döner");
     }
 
     /** Arka arkaya kazalarda ekipler birbirini kilitlemez, hiçbir ekip aracı şehirden çıkıp kazayı bekletmez. */
     @Test
     void sikKazalarda_herKazaKisaSuredeKaldirilir() {
-        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 6);
-        sim.setYogunluk(60);
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 6);
         double enUzun = 90;
         Map<Kaza, Double> baslangic = new HashMap<>();
         for (int adim = 1; adim < 400 * 30; adim++) {
@@ -722,8 +733,7 @@ class SimulasyonTest {
     /** Uzun koşu: aynı şeritte araçlar üst üste binmez, otopark kapasitesi aşılmaz, trafik akar. */
     @Test
     void uzunSimulasyon_carpismaYok_trafikAkar() {
-        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 42);
-        sim.setYogunluk(40);
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 42);
         int cikan300 = 0;
         for (int adim = 0; adim < 600 * 30; adim++) {
             sim.adim(DT);
@@ -741,6 +751,54 @@ class SimulasyonTest {
         for (Otopark o : sim.getHarita().getOtoparklar()) {
             assertTrue(o.doluYerSayisi() <= o.getKapasite());
         }
+    }
+
+    /**
+     * Acil araçlar, yol verenlerin arasından geçerken, kavşakta dönerken ve birbirleriyle karşılaşırken kimseye değmez;
+     * otoparka giren ve çıkan araçlar da buna dahildir.
+     */
+    @Test
+    void acilAraclar_baskaAracaDegmez() {
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 4);
+        for (int adim = 1; adim < 240 * 30; adim++) {
+            sim.adim(DT);
+            if (adim % (8 * 30) == 0) {
+                int id = sim.yeniId();
+                sim.acilAracGonder(id % 3 == 0 ? new Polis(id) : id % 3 == 1 ? new Ambulans(id) : new Itfaiye(id));
+            }
+            if (adim % (25 * 30) == 0) {
+                sim.kazaOlustur();
+            }
+            for (Arac a : sim.getAraclar()) {
+                for (Arac b : sim.getAraclar()) {
+                    if (a instanceof AcilArac && a != b && b.getDurum() != AracDurumu.PARKTA) {
+                        assertFalse(degiyorMu(a, b), "t=" + adim * DT + " " + a + " " + a.getMerkez() + " ile " + b + " " + b.getMerkez());
+                    }
+                }
+            }
+        }
+    }
+
+    /** Dönük iki gövde kesişiyor mu? Birinin bir kenarı boyunca bakınca gövdelerin izleri ayrıysa kesişmezler. */
+    private static boolean degiyorMu(Arac a, Arac b) {
+        if (a.getMerkez().uzaklik(b.getMerkez()) > 40) {
+            return false;
+        }
+        for (double aci : new double[] {a.getAci(), a.getAci() + Math.PI / 2, b.getAci(), b.getAci() + Math.PI / 2}) {
+            double ara = Math.abs((b.getMerkez().getX() - a.getMerkez().getX()) * Math.cos(aci)
+                    + (b.getMerkez().getY() - a.getMerkez().getY()) * Math.sin(aci));
+            if (ara >= yariIz(a, aci) + yariIz(b, aci)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Gövdenin, aci yönündeki izinin yarısı (acil araç 10, otomobil 9 birim geniştir; kenarda 0,3 birim pay). */
+    private static double yariIz(Arac a, double aci) {
+        double genislik = a instanceof AcilArac ? 10 : 9;
+        return (a.getUzunluk() / 2 - 0.3) * Math.abs(Math.cos(a.getAci() - aci))
+                + (genislik / 2 - 0.3) * Math.abs(Math.sin(a.getAci() - aci));
     }
 
     private static void ustUsteBinmeYok(Serit s) {
@@ -761,8 +819,7 @@ class SimulasyonTest {
     }
 
     private static double ortalamaBekleme(boolean akilliTrafik) {
-        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 7);
-        sim.setYogunluk(35);
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 7);
         sim.setAkilliTrafik(akilliTrafik);
         calistir(sim, 600);
         return sim.getIstatistik().ortalamaBekleme();

@@ -9,7 +9,7 @@ public class Itfaiye extends AcilArac {
     private static final String SERIT_RENGI = "#f2c94c";
 
     public Itfaiye(int id) {
-        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.ITFAIYE);
+        super(id, RENK, SERIT_RENGI, UZUNLUK, BinaTuru.ITFAIYE, Eylem.YANGINA_GIDIYOR);
     }
 
     @Override

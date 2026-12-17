@@ -7,6 +7,7 @@ import java.util.List;
 /**
  * Bir şeridin sağ kenarındaki otopark. Bir ya da birkaç katlıdır; her katta ortada araç yolu (koridor), iki yanında karşılıklı iki
  * sıra yer vardır. Girişin hizasında yer yoktur: araçlar buradan koridora girer, insanlar karşıdan yürüyüp çıkar.
+ * Katlar koridorun iki ucundaki rampalarla bağlıdır: ilerideki uçtan yukarı çıkılır, gerideki uçtan aşağı inilir.
  * Yerler zemin kattan başlayarak numaralanır, araçlar alttan doldurur. Önce şarj yerleri, sonra engelli yerleri, sonra normal yerler gelir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark implements Hedef {
@@ -16,10 +17,17 @@ public class Otopark implements Hedef {
     /** İki sıranın arasındaki araç yolunun genişliği. */
     public static final double KORIDOR = 20;
     /** Girişin şerit boyunca genişliği. */
-    public static final double GIRIS_GENISLIGI = 18;
+    public static final double GIRIS_GENISLIGI = 22;
     /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
     public static final double YOLA_UZAKLIK = 11;
     public static final double DERINLIK = 2 * YER_BOYU + KORIDOR;
+    /** Rampa koridorun ucundan bu kadar uzar; son RAMPA_DUZLUGU kadarı iki kolun birleştiği, yarım kat yüksekteki düzlüktür. */
+    public static final double RAMPA_BOYU = 40;
+    public static final double RAMPA_DUZLUGU = 12;
+    /** Rampanın iki kolu yan yanadır; her kolun ortası koridorun ortasından bu kadar uzaktadır (eni koridorun yarısı). */
+    public static final double RAMPA_KOLU = KORIDOR / 4;
+    /** Girişte giren araç ortadan bu kadar geride, çıkan bu kadar ileride durur: yan yana sığarlar. */
+    private static final double GIRIS_KOLU = 5;
     /** Yürüme kaldırımının ortası otoparkın arka kenarından bu kadar uzaktadır. */
     public static final double ARKA_KALDIRIM = 6;
 
@@ -294,26 +302,72 @@ public class Otopark implements Hedef {
         return konum - giristenOnceki() * YER_GENISLIGI - GIRIS_GENISLIGI / 2;
     }
 
-    /** i. park yerinin haritadaki ortası. Üst kattaki yerler için rampanın yeridir: koridorun giriş hizası. */
+    /** Katlar arasında rampa var mı? */
+    public boolean rampaVarMi() {
+        return getKatSayisi() > 1;
+    }
+
+    /** Rampalar dahil, otoparkın şerit boyunca başladığı konum ve uzunluğu. */
+    public double tamBaslangic() {
+        return rampaVarMi() ? alanBaslangici() - RAMPA_BOYU : alanBaslangici();
+    }
+
+    public double tamUzunluk() {
+        return rampaVarMi() ? alanUzunlugu() + 2 * RAMPA_BOYU : alanUzunlugu();
+    }
+
+    /** i. park yerinin, kendi katındaki yeri (üst katlar zemin katın tam üstündedir). */
     public Nokta yerKonumu(int i) {
-        if (katNo(i) > 0) {
-            return koridorNoktasi(0);
-        }
         return serit.kenarNoktasi(konum + yerIleri(i), YOLA_UZAKLIK + yerIceri(i));
     }
 
-    /** Koridorun ortasında, girişin ileri kadar ilerisindeki nokta. */
-    private Nokta koridorNoktasi(double ileri) {
-        return serit.kenarNoktasi(konum + ileri, YOLA_UZAKLIK + DERINLIK / 2);
+    /** Koridorda, girişin ileri kadar ilerisinde ve koridorun ortasından ice kadar içerideki nokta. */
+    private Nokta koridorNoktasi(double ileri, double ice) {
+        return serit.kenarNoktasi(konum + ileri, YOLA_UZAKLIK + DERINLIK / 2 + ice);
     }
 
-    /** Aracın şeritten i. yere kadar izlediği yolun köşeleri: giriş, koridor, yerin önü, yer. Üst kata giden rampada biter. */
-    List<Nokta> parkYolu(int i, double aracUzunlugu) {
+    /**
+     * Aracın şeritten i. yere kadar izlediği yolun köşeleri: giriş, koridor, yerin önü, yer. Üst kata giden koridorun
+     * ilerideki ucundan rampaya çıkar, düzlükte döner ve üst katın koridoruna varınca haritadan kaybolur.
+     */
+    List<Nokta> girisYolu(int i, double aracUzunlugu) {
+        List<Nokta> yol = new ArrayList<>(List.of(girisNoktasi(aracUzunlugu), serit.konumHesapla(konum - GIRIS_KOLU)));
         if (katNo(i) > 0) {
-            return List.of(girisNoktasi(aracUzunlugu), serit.konumHesapla(konum), koridorNoktasi(0));
+            double uc = alanBaslangici() + alanUzunlugu() - konum;
+            double donus = uc + RAMPA_BOYU - RAMPA_DUZLUGU / 2;
+            yol.addAll(List.of(koridorNoktasi(-GIRIS_KOLU, RAMPA_KOLU), koridorNoktasi(donus, RAMPA_KOLU),
+                    koridorNoktasi(donus, -RAMPA_KOLU), koridorNoktasi(uc, -RAMPA_KOLU)));
+        } else {
+            yol.addAll(List.of(koridorNoktasi(-GIRIS_KOLU, 0), koridorNoktasi(yerIleri(i), 0), yerKonumu(i)));
         }
-        return List.of(girisNoktasi(aracUzunlugu), serit.konumHesapla(konum), koridorNoktasi(0),
-                koridorNoktasi(yerIleri(i)), yerKonumu(i));
+        return yol;
+    }
+
+    /** i. yerden şeride çıkan yolun köşeleri. Üst kattan gelen, koridorun gerideki ucunda rampadan inerken görünür. */
+    List<Nokta> cikisYolu(int i) {
+        Nokta serideCikis = serit.konumHesapla(cikisKonumu());
+        if (katNo(i) > 0) {
+            double uc = alanBaslangici() - konum;
+            double donus = uc - RAMPA_BOYU + RAMPA_DUZLUGU / 2;
+            return List.of(koridorNoktasi(uc, -RAMPA_KOLU), koridorNoktasi(donus, -RAMPA_KOLU), koridorNoktasi(donus, RAMPA_KOLU),
+                    koridorNoktasi(GIRIS_KOLU, RAMPA_KOLU), serideCikis);
+        }
+        return List.of(yerKonumu(i), koridorNoktasi(yerIleri(i), 0), koridorNoktasi(GIRIS_KOLU, 0), serideCikis);
+    }
+
+    /** Çıkan aracın gövde ortasının şeride vardığı yer. */
+    double cikisKonumu() {
+        return konum + GIRIS_KOLU;
+    }
+
+    /** Otoparktan çıkmakta olan araç var mı? Çıkışta tek sıra vardır: ikincisi yerinde bekler. */
+    boolean cikanVarMi() {
+        for (Arac a : iceridekiAraclar()) {
+            if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Park eden aracın burnunun baktığı yön (radyan): yakın sırada yola, uzak sırada yoldan öteye. */
@@ -322,9 +376,15 @@ public class Otopark implements Hedef {
         return uzakSiradaMi(i) ? sagYon : sagYon + Math.PI;
     }
 
-    /** İnenlerin i. yerden otoparkın arkasına yürüdüğü yolun köşeleri: koridordan geçip giriş hizasından çıkarlar. */
+    /**
+     * İnenlerin i. yerden otoparkın arkasına yürüdüğü yolun köşeleri: koridordan geçip giriş hizasından çıkarlar.
+     * Üst kattakiler merdivenle iner, o hizada görünürler.
+     */
     List<Nokta> yurumeYolu(int i) {
-        return List.of(yerKonumu(i), koridorNoktasi(katNo(i) > 0 ? 0 : yerIleri(i)), koridorNoktasi(0), arkaOrta());
+        if (katNo(i) > 0) {
+            return List.of(koridorNoktasi(0, 0), arkaOrta());
+        }
+        return List.of(yerKonumu(i), koridorNoktasi(yerIleri(i), 0), koridorNoktasi(0, 0), arkaOrta());
     }
 
     /** Arkadaki kaldırımın ortası: binaya giden yol buradan ayrılır. */
@@ -337,15 +397,18 @@ public class Otopark implements Hedef {
         return serit.konumHesapla(konum - aracUzunlugu / 2);
     }
 
-    /** Nokta otopark alanının içinde mi? Noktayı şeridin yönüne ve sağına göre ölçeriz. */
+    /** Nokta otopark alanının (ya da rampalarının) içinde mi? Noktayı şeridin yönüne ve sağına göre ölçeriz. */
     public boolean icindeMi(Nokta p) {
         Nokta bas = serit.getBaslangicNoktasi();
         double dx = p.getX() - bas.getX();
         double dy = p.getY() - bas.getY();
         double ileri = dx * serit.getYonX() + dy * serit.getYonY();
         double sag = -dx * serit.getYonY() + dy * serit.getYonX();
-        return ileri >= alanBaslangici() && ileri <= alanBaslangici() + alanUzunlugu()
+        boolean alanda = ileri >= alanBaslangici() && ileri <= alanBaslangici() + alanUzunlugu()
                 && sag >= YOLA_UZAKLIK && sag <= YOLA_UZAKLIK + DERINLIK;
+        boolean rampada = ileri >= tamBaslangic() && ileri <= tamBaslangic() + tamUzunluk()
+                && Math.abs(sag - YOLA_UZAKLIK - DERINLIK / 2) <= KORIDOR / 2;
+        return alanda || rampada;
     }
 
     void setBina(Bina b) { bina = b; }

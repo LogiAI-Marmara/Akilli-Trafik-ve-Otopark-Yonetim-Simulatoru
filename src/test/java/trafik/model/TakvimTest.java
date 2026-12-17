@@ -31,7 +31,7 @@ class TakvimTest {
 
     /** Saat baslangic'tan sonraki iki takvim saatinde giren araç. */
     private static int ikiSaatteGiren(double baslangicSaati) {
-        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 3);
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 3);
         sim.setSure(baslangicSaati * Takvim.BIR_SAAT);
         for (int i = 0; i < 2 * Takvim.BIR_SAAT * 30; i++) {
             sim.adim(1.0 / 30);

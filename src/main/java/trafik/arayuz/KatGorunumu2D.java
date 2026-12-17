@@ -37,6 +37,12 @@ class KatGorunumu2D extends KatGorunumu {
         katlar.getChildren().clear();
         for (int kat = 0; kat < otopark.getKatSayisi(); kat++) {
             katlar.add(new Label(Otopark.katAdi(kat)), 0, satir(kat), 1, 2);
+            if (kat + 1 < otopark.getKatSayisi()) {
+                katlar.add(new Label("rampa ↑"), 1 + otopark.siraBoyu(), satir(kat), 1, 2);
+            }
+            if (kat > 0) {
+                katlar.add(new Label("rampa ↓"), 2 + otopark.siraBoyu(), satir(kat), 1, 2);
+            }
         }
         for (int i = 0; i < otopark.getKapasite(); i++) {
             Rectangle kutu = yerKutusu(otopark.getYer(i));

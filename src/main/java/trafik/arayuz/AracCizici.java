@@ -38,7 +38,7 @@ class AracCizici {
     private static final double ACIL_ARAC_GENISLIGI = 10;
     private static final double GOVDE_KOSESI = 4;
     /** Kaza yapan araç yola bu kadar çapraz durur (derece). */
-    private static final double KAZA_SAVRULMASI = 28;
+    private static final double KAZA_SAVRULMASI = 14;
     /** Gölge gövdenin bu kadar sağına ve arkasına düşer. */
     private static final double GOLGE_KAYMASI = 1.5;
     /** Tavan ve camlar gövde kenarından bu kadar içeridedir. */
