@@ -53,6 +53,7 @@ public class Simulasyon {
 
     private boolean akilliTrafik;
     private HavaDurumu hava = HavaDurumu.ACIK;
+    private boolean elektrikKesik = false;
     private double sure = 0;
     private double yogunluk = 30;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
     private double uretimSayaci = 0;
@@ -345,14 +346,15 @@ public class Simulasyon {
     }
 
     /**
-     * Sıkışma çözümü: durma çizgisinde yeşil ışıkta SIKISMA_SURESI'nden uzun bekleyen araç, gideceği şerit
+     * Sıkışma çözümü: durma çizgisinde yeşil (ya da sönük) ışıkta SIKISMA_SURESI'nden uzun bekleyen araç, gideceği şerit
      * doluysa yer olan başka bir şeride döner (gerekirse U dönüşü). Yoksa bir bloğu çevreleyen dolu şeritler
      * birbirini sonsuza kadar bekleyebilir. Rota, dönülen şeritten hedefe devam eder.
      */
     private void sikismayiCoz(Arac a) {
         Serit s = a.getSerit();
         if (a.getDurusSuresi() < SIKISMA_SURESI || a.getKonum() < s.getUzunluk() - DURMA_CIZGISI_PAYI
-                || !(s.getBitis() instanceof Kavsak kavsak) || kavsak.isikRengi(s) != IsikRengi.YESIL) {
+                || !(s.getBitis() instanceof Kavsak kavsak)
+                || kavsak.isikRengi(s) == IsikRengi.KIRMIZI || kavsak.isikRengi(s) == IsikRengi.SARI) {
             return;
         }
         Serit sonraki = a.getSonrakiSerit();
@@ -575,6 +577,15 @@ public class Simulasyon {
         harita.setYogunlugaGoreRota(akilli);
     }
 
+    /** Şehrin elektriğini keser ya da verir: kesikken ışıklar söner, kavşakta ilk duran ilk geçer. */
+    public void setElektrikKesik(boolean kesik) {
+        elektrikKesik = kesik;
+        for (Kavsak k : harita.getKavsaklar()) {
+            k.setElektrikKesik(kesik);
+        }
+        olayEkle(kesik ? "Elektrik kesildi, ışıklar söndü" : "Elektrik geldi, ışıklar yandı");
+    }
+
     public void setAkilliOtopark(boolean akilli) {
         otoparkYonetimi.setAkilli(akilli);
     }
@@ -680,6 +691,7 @@ public class Simulasyon {
     public Istatistik getIstatistik() { return istatistik; }
     public List<Arac> getAraclar() { return araclar; }
     public List<String> getOlaylar() { return olaylar; }
+    public boolean isElektrikKesik() { return elektrikKesik; }
     public HavaDurumu getHava() { return hava; }
     public double getSure() { return sure; }
     public double getYogunluk() { return yogunluk; }

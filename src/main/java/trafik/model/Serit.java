@@ -90,6 +90,11 @@ public class Serit {
         return (i > 0) ? araclar.get(i - 1) : null;
     }
 
+    /** Kavşağa en yakın araç; şerit boşsa null. */
+    public Arac ilkArac() {
+        return araclar.isEmpty() ? null : araclar.get(0);
+    }
+
     /** Şeridin en arkasındaki (girişe en yakın) araç; şerit boşsa null. */
     public Arac sonArac() {
         return araclar.isEmpty() ? null : araclar.get(araclar.size() - 1);

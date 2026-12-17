@@ -1,5 +1,5 @@
 package trafik.model;
 
 public enum IsikRengi {
-    YESIL, SARI, KIRMIZI
+    YESIL, SARI, KIRMIZI, SONUK
 }

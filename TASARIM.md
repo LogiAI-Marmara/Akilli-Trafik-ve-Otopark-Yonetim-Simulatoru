@@ -89,7 +89,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `YolVerme` | sınıf | Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman ortadan gider |
 | `HavaDurumu` | enum | ACIK, YAGMURLU, KARLI; her birinin hız ve fren katsayısı |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
-| `IsikRengi` | enum | YESIL, SARI, KIRMIZI |
+| `IsikRengi` | enum | YESIL, SARI, KIRMIZI, SONUK (elektrik kesik) |
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
@@ -210,6 +210,9 @@ hedef şeride ulaşınca `onceki` bağlantılarından geriye doğru rota çıkar
 ### Kavşağa giriş izni — `Kavsak.gecisIzniVar(gelen, arac)`
 - Işık YESIL ve sonraki şerit açık ve sonraki şeritte bu araca yer varsa (`Serit.yerVarMi`) izin var.
 - Işık SARI ise: fren yapan araç geçmez; fren yapmayan araç yalnızca durma mesafesi kalan yolun `SARIDA_GECME_KATSAYISI` (2) katından uzunsa geçer.
+- Işık SONUK ise (elektrik kesintisi) **ilk duran ilk geçer**: kavşak en az 2 sn boş kalmalı (sürücüler sıranın kimde olduğunu anlar), araç çizgide en az 1 sn durmuş olmalı ve çizgidekiler
+  içinde en uzun süredir duran o olmalıdır. Önü kapalı olan araç sırada sayılmaz. Acil araç varsa durup beklemeden önce o geçer.
+  Elektrik gelince ışık sarıdan başlar: içerideki araç çıkmadan kimseye yeşil yanmaz.
 - `SehirGirisi.gecisIzniVar` her zaman true (araç şehirden çıkar).
 
 ### Kavşak içindeki çizim
@@ -231,6 +234,7 @@ kayitTarihi=2026-12-11 23:40
 sure=312.5
 yogunluk=30.0
 hava=ACIK
+elektrikKesik=false
 akilliTrafik=true
 akilliOtopark=true
 istatistik=giren;cikan;parkEden;parkBulamayan;yenidenYonlendirme;gelir;toplamBekleme;beklemeOlculen
@@ -254,6 +258,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 **Haritada görünenler**
 - Asfalt yollar, kesikli orta çizgi, durma çizgileri; kapalı yolda kırmızı-beyaz bariyer ve "KAPALI".
 - Kaza: çapraz duran, dörtlüleri yanan araç; kırmızı şerit, başında bariyer; "ekip yolda" ya da "müdahale 8 sn" etiketi.
+- Elektrik kesikken ışıklar gri, binaların pencereleri ve sokak lambaları karanlıktır.
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
 - Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
 - Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
@@ -261,7 +266,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Seçili aracın etrafında halka ve hedefine kadar kesikli rota çizgisi.
 
 **Kontrol paneli** (üç sekme: Kontrol, İstatistik, Olaylar; saat ve başlat/duraklat hep üstte)
-- Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans / Polis / İtfaiye gönder, Kaza oluştur, Kaydet, Yükle.
+- Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans / Polis / İtfaiye gönder, Kaza oluştur, Elektriği kes / ver, Kaydet, Yükle.
 - Simülasyon hızı (0,5x-4x), trafik yoğunluğu (araç/dk, 5-60; saat katsayısı ve sonuç yanında yazar).
 - Hava durumu: Açık / Yağmurlu / Karlı.
 - Trafik modu: Sabit süreli / Akıllı. Otopark modu: Klasik / Akıllı.
@@ -294,7 +299,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
-sabit ve akıllı ışık kararları, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
+sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.

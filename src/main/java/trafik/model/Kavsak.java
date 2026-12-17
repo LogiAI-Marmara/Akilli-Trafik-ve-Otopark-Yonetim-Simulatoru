@@ -2,7 +2,8 @@ package trafik.model;
 
 /**
  * Işıklı kavşak. Her an gelen şeritlerden yalnızca biri yeşildir (ya da sarıdır), diğerleri kırmızıdır;
- * böylece kavşağın içinde araçların yolları kesişmez.
+ * böylece kavşağın içinde araçların yolları kesişmez. Elektrik kesilince ışıklar söner; o zaman her araç çizgide
+ * durur ve ilk duran ilk geçer, kavşağa aynı anda tek araç girer.
  */
 public class Kavsak extends Dugum {
     /** Kavşak alanının yarı genişliği: şeritler kavşak merkezinden bu kadar önce biter. */
@@ -12,7 +13,14 @@ public class Kavsak extends Dugum {
     /** Sarıda fren yapmayan araç, durma mesafesi kalan yolun bu kadar katından uzunsa geçer. */
     public static final double SARIDA_GECME_KATSAYISI = 2;
 
+    /** Işıklar sönükken araç çizgide en az bu kadar durup bakar (sn). */
+    public static final double DUR_BAK_SURESI = 1;
+    /** Işıklar sönükken kavşak boşalınca sürücüler sıranın kimde olduğunu anlayana kadar geçen süre (sn). */
+    public static final double SIRA_ANLASMA_SURESI = 2;
+
     private IsikKontrolcusu kontrolcu;
+    private boolean elektrikKesik = false;
+    private double bosSure = 0;    // kavşağın içi ne zamandır boş
     private int yesilIndeks = 0;   // gelenSeritler listesinde yeşil olan şeridin sırası
     private boolean sari = false;  // true ise yeşil şerit şu an sarı yanıyor
     private double gecenSure = 0;  // şu anki fazın (yeşil ya da sarı) süresi
@@ -29,6 +37,10 @@ public class Kavsak extends Dugum {
 
     /** Işıkları dt saniye ilerletir. */
     public void guncelle(double dt) {
+        bosSure = icerideAracYok() ? bosSure + dt : 0;
+        if (elektrikKesik) {
+            return;
+        }
         gecenSure += dt;
         int acil = acilSeritIndeksi();
         if (!sari) {
@@ -75,6 +87,9 @@ public class Kavsak extends Dugum {
     }
 
     public IsikRengi isikRengi(Serit gelen) {
+        if (elektrikKesik) {
+            return IsikRengi.SONUK;
+        }
         if (getGelenSeritler().indexOf(gelen) != yesilIndeks) {
             return IsikRengi.KIRMIZI;
         }
@@ -88,7 +103,7 @@ public class Kavsak extends Dugum {
     @Override
     public boolean gecisIzniVar(Serit gelen, Arac arac) {
         IsikRengi renk = isikRengi(gelen);
-        if (renk == IsikRengi.KIRMIZI) {
+        if (renk == IsikRengi.KIRMIZI || renk == IsikRengi.SONUK && !sirasiGeldiMi(gelen, arac)) {
             return false;
         }
         if (renk == IsikRengi.SARI) {
@@ -100,9 +115,51 @@ public class Kavsak extends Dugum {
                 return false;
             }
         }
+        return onuAcikMi(arac);
+    }
+
+    /**
+     * Işıklar sönükken geçiş sırası: kavşak boş olmalı. Acil araç varsa önce o geçer. Yoksa
+     * kavşak SIRA_ANLASMA_SURESI boş kalınca, çizgide DUR_BAK_SURESI
+     * durmuş araçlardan en uzun süredir duran geçer; önü kapalı olan sırada sayılmaz, yoksa herkesi bekletirdi.
+     */
+    private boolean sirasiGeldiMi(Serit gelen, Arac arac) {
+        if (!icerideAracYok()) {
+            return false;
+        }
+        int acil = acilSeritIndeksi();
+        if (acil >= 0) {
+            return getGelenSeritler().get(acil) == gelen;
+        }
+        if (bosSure < SIRA_ANLASMA_SURESI || !cizgideDurduMu(gelen, arac)) {
+            return false;
+        }
+        for (Serit s : getGelenSeritler()) {
+            Arac diger = s.ilkArac();
+            if (diger != null && cizgideDurduMu(s, diger) && onuAcikMi(diger)
+                    && diger.getDurusSuresi() > arac.getDurusSuresi()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean cizgideDurduMu(Serit s, Arac a) {
+        return a.getKonum() >= s.getUzunluk() - Simulasyon.DURMA_CIZGISI_PAYI && a.getDurusSuresi() >= DUR_BAK_SURESI;
+    }
+
+    /** Aracın gideceği şerit belli, ona açık ve orada yer var mı? */
+    private static boolean onuAcikMi(Arac arac) {
         Serit sonraki = arac.getSonrakiSerit();
         return sonraki != null && sonraki.girilebilirMi(arac)
                 && (arac.oncelikliMi() || sonraki.yerVarMi(arac.getUzunluk()));
+    }
+
+    /** Elektrik kesilir ya da gelir. Gelince ışık sarıdan başlar: içerideki araç çıkmadan kimseye yeşil yanmaz. */
+    void setElektrikKesik(boolean kesik) {
+        elektrikKesik = kesik;
+        sari = true;
+        gecenSure = 0;
     }
 
     public void setKontrolcu(IsikKontrolcusu kontrolcu) {

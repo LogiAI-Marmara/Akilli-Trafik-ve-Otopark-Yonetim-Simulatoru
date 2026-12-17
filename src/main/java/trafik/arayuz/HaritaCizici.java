@@ -52,6 +52,7 @@ public class HaritaCizici {
     private static final Color SOLUK_YAZI = Color.web("#8b97a5");
     private static final Color YESIL = Color.web("#4cc38a");
     private static final Color SARI = Color.web("#f2c94c");
+    private static final Color SONUK_LAMBA = Color.web("#4a5360");
     private static final Color ORTA_CIZGI = Color.web("#e0b450", 0.45);
     private static final Color DURMA_CIZGISI = Color.web("#ffffff", 0.55);
     private static final Color YAYA_GECIDI = Color.web("#ffffff", 0.16);
@@ -221,9 +222,11 @@ public class HaritaCizici {
         g.setFill(ZEMIN);
         g.fillRect(0, 0, Harita.GENISLIK, Harita.YUKSEKLIK);
 
-        susler.ciz(g);
+        susler.ciz(g, !sim.isElektrikKesik());
         yollariCiz(g, harita);
-        sokakLambalariCiz(g, harita);
+        if (!sim.isElektrikKesik()) {
+            sokakLambalariCiz(g, harita);
+        }
         for (Otopark o : harita.getOtoparklar()) {
             otoparkCiz(g, o);
         }
@@ -411,6 +414,9 @@ public class HaritaCizici {
         }
         if (r == IsikRengi.SARI) {
             return SARI;
+        }
+        if (r == IsikRengi.SONUK) {
+            return SONUK_LAMBA;
         }
         return KIRMIZI;
     }
@@ -607,8 +613,9 @@ public class HaritaCizici {
 
     /** Sol üstte saat, iki modun durumu ve hava (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
     private void ustBilgiCiz(GraphicsContext g, Simulasyon sim) {
+        String isiklar = sim.isElektrikKesik() ? "SÖNÜK (İLK DURAN GEÇER)" : sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ";
         String yazi = Takvim.saatYazisi(sim.getSure())
-                + (Takvim.yogunlukCarpani(sim.getSure()) > 1 ? "  YOĞUN SAAT" : "") + "     IŞIKLAR: " + (sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ")
+                + (Takvim.yogunlukCarpani(sim.getSure()) > 1 ? "  YOĞUN SAAT" : "") + "     IŞIKLAR: " + isiklar
                 + "     OTOPARK: " + (sim.isAkilliOtopark() ? "AKILLI" : "KLASİK")
                 + "     HAVA: " + sim.getHava().getAd().toUpperCase(TURKCE);
         bilgiKutusu(g, yazi, KOSE_BOSLUGU, UST_BILGI_YUKSEKLIGI, UST_BILGI_FONTU, AMBER);

@@ -189,7 +189,8 @@ class SehirSusleri {
         return enAz + r.nextInt(enFazla - enAz + 1);
     }
 
-    void ciz(GraphicsContext g) {
+    /** elektrikVar false ise binaların pencereleri yanmaz. */
+    void ciz(GraphicsContext g, boolean elektrikVar) {
         g.setFill(BLOK);
         for (Rectangle2D b : bloklar) {
             g.fillRoundRect(b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight(), BLOK_KOSESI, BLOK_KOSESI);
@@ -198,7 +199,7 @@ class SehirSusleri {
             parkCiz(g);
         }
         for (Bina b : binalar) {
-            b.ciz(g);
+            b.ciz(g, elektrikVar);
         }
     }
 

@@ -48,6 +48,7 @@ public class KayitYoneticisi {
         satirlar.add("sonrakiId=" + sim.getSonrakiId());
         satirlar.add("yogunluk=" + sim.getYogunluk());
         satirlar.add("hava=" + sim.getHava());
+        satirlar.add("elektrikKesik=" + sim.isElektrikKesik());
         satirlar.add("akilliTrafik=" + sim.isAkilliTrafik());
         satirlar.add("akilliOtopark=" + sim.isAkilliOtopark());
         Istatistik i = sim.getIstatistik();
@@ -124,6 +125,11 @@ public class KayitYoneticisi {
             case "sonrakiId" -> sim.sonrakiIdYukle(Integer.parseInt(deger));
             case "yogunluk" -> sim.setYogunluk(Double.parseDouble(deger));
             case "hava" -> sim.setHava(havaBul(deger));
+            case "elektrikKesik" -> {
+                if (mantiksal(deger)) {
+                    sim.setElektrikKesik(true);
+                }
+            }
             case "akilliTrafik" -> sim.setAkilliTrafik(mantiksal(deger));
             case "akilliOtopark" -> sim.setAkilliOtopark(mantiksal(deger));
             case "istatistik" -> {

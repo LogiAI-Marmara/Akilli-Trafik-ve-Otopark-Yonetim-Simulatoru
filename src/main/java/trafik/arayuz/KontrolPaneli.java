@@ -47,6 +47,7 @@ public class KontrolPaneli extends VBox {
     private final ToggleButton klasikOtopark = new ToggleButton("Klasik");
     private final ToggleButton akilliOtopark = new ToggleButton("Akıllı");
     private final ToggleButton[] havaDugmeleri = new ToggleButton[HavaDurumu.values().length];
+    private final Button elektrik = new Button();
     private final Slider yogunluk = new Slider(5, 60, 30);
     private final Slider hiz = new Slider(0.5, 4, 1);
     private final Label yogunlukYazisi = new Label();
@@ -100,6 +101,13 @@ public class KontrolPaneli extends VBox {
         Button kaza = dugme("Kaza oluştur");
         kaza.setOnAction(e -> uygulama.kazaOlustur());
 
+        elektrik.getStyleClass().add("dugme");
+        elektrik.setOnAction(e -> {
+            Simulasyon sim = uygulama.getSimulasyon();
+            sim.setElektrikKesik(!sim.isElektrikKesik());
+            elektrikYazisi();
+        });
+
         HBox isikSecici = modSecici(sabitIsik, akilliIsik);
         sabitIsik.setOnAction(e -> modlariUygula());
         akilliIsik.setOnAction(e -> modlariUygula());
@@ -142,7 +150,7 @@ public class KontrolPaneli extends VBox {
 
         VBox kontrol = sekmeIcerigi(
                 bolum("ACİL ARAÇ GÖNDER"), satir(ambulans, polis, itfaiye),
-                bolum("OLAY ÇIKAR"), satir(kaza),
+                bolum("OLAY ÇIKAR"), satir(kaza, elektrik),
                 bolum("TRAFİK IŞIKLARI"), isikSecici,
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,
@@ -270,6 +278,10 @@ public class KontrolPaneli extends VBox {
         sim.setAkilliOtopark(akilliOtopark.isSelected());
     }
 
+    private void elektrikYazisi() {
+        elektrik.setText(uygulama.getSimulasyon().isElektrikKesik() ? "Elektriği ver" : "Elektriği kes");
+    }
+
     private void kaydiriciYazilari() {
         Simulasyon sim = uygulama.getSimulasyon();
         double carpan = Takvim.yogunlukCarpani(sim.getSure());
@@ -287,6 +299,7 @@ public class KontrolPaneli extends VBox {
         havaDugmeleri[sim.getHava().ordinal()].setSelected(true);
         yogunluk.setValue(sim.getYogunluk());
         kaydiriciYazilari();
+        elektrikYazisi();
         bekleyenSerisi.getData().clear();
         sonGrafikSaniyesi = -1;
 

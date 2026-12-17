@@ -42,7 +42,7 @@ class Bina {
         }
     }
 
-    void ciz(GraphicsContext g) {
+    void ciz(GraphicsContext g, boolean elektrikVar) {
         g.setFill(GOLGE);
         g.fillRect(alan.getMinX() + GOLGE_KAYMASI, alan.getMinY() + GOLGE_KAYMASI, alan.getWidth(), alan.getHeight());
         g.setFill(renk);
@@ -50,8 +50,10 @@ class Bina {
         g.setFill(renk.brighter().deriveColor(0, 1, 1, 0.25));
         g.fillRect(alan.getMinX() + CATI_KENARI, alan.getMinY() + CATI_KENARI,
                 alan.getWidth() - 2 * CATI_KENARI, alan.getHeight() - 2 * CATI_KENARI);
-        pencereleriCiz(g, sicakPencereler, SICAK_PENCERE);
-        pencereleriCiz(g, sogukPencereler, SOGUK_PENCERE);
+        if (elektrikVar) {
+            pencereleriCiz(g, sicakPencereler, SICAK_PENCERE);
+            pencereleriCiz(g, sogukPencereler, SOGUK_PENCERE);
+        }
     }
 
     private void pencereleriCiz(GraphicsContext g, List<Nokta> pencereler, Color renk) {

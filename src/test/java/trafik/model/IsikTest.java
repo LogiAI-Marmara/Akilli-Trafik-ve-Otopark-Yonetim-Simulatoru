@@ -80,6 +80,36 @@ class IsikTest {
     }
 
     @Test
+    void elektrikKesikken_ilkDuranIlkGecer_veKavsagaTekAracGirer() {
+        kur(new AkilliKontrol());
+        kavsak.setElektrikKesik(true);
+        bekle(Kavsak.SIRA_ANLASMA_SURESI);
+        assertEquals(IsikRengi.SONUK, kavsak.isikRengi(bati));
+        Arac ilk = cizgideDuranArac(bati, kuzey.karsiSerit(), 5);
+        Arac ikinci = cizgideDuranArac(kuzey, bati.karsiSerit(), 3);
+        Arac yeni = cizgideDuranArac(dogu, bati.karsiSerit(), 0.5);
+        assertTrue(kavsak.gecisIzniVar(bati, ilk));
+        assertFalse(kavsak.gecisIzniVar(kuzey, ikinci), "ondan uzun duran var");
+        assertFalse(kavsak.gecisIzniVar(dogu, yeni), "henüz durup bakmadı");
+
+        ilk.kavsaktanGec();
+        assertFalse(kavsak.gecisIzniVar(kuzey, ikinci), "kavşakta araç varken kimse girmez");
+        kavsak.guncelle(0.5);
+        ilk.ilerle(100, 100);                               // kavşaktan çıktı
+        assertFalse(kavsak.gecisIzniVar(kuzey, ikinci), "kavşak yeni boşaldı");
+        bekle(Kavsak.SIRA_ANLASMA_SURESI);
+        assertTrue(kavsak.gecisIzniVar(kuzey, ikinci));
+    }
+
+    private static Arac cizgideDuranArac(Serit s, Serit sonraki, double durus) {
+        Otomobil a = new Otomobil(1, "#fff", 60);
+        a.seriteGir(s, s.getUzunluk());
+        a.setRota(List.of(sonraki));
+        a.ilerle(durus, 0);
+        return a;
+    }
+
+    @Test
     void ambulansGelenYoneHemenYesilVerilir() {
         kur(new SabitSureliKontrol());
         Ambulans ambulans = new Ambulans(9);
