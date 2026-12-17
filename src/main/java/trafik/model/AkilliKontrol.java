@@ -5,6 +5,7 @@ import java.util.List;
 /**
  * Akıllı ışık: kavşağa gelen şeritlerdeki bekleyen araçları sayar.
  * Yeşili en çok aracın beklediği yöne verir; kimse beklemiyorsa yeşili boşuna değiştirmez.
+ * Yaya geçidini de bir yön gibi tartar: bekleyen yaya, en uzun araç kuyruğu kadar kalabalıksa yayalar geçer.
  */
 public class AkilliKontrol implements IsikKontrolcusu {
     /** Yeşil en az bu kadar saniye yanar, araç gelmese de. */
@@ -13,11 +14,16 @@ public class AkilliKontrol implements IsikKontrolcusu {
     public static final double EN_FAZLA_YESIL = 15;
     /** Durma çizgisine bu kadar yakın araç varsa yeşil uzatılır. */
     public static final double YAKLASMA_MESAFESI = 80;
+    /** Yaya bu kadar bekleyince araç kuyruğuna bakılmadan geçirilir (sn). */
+    public static final double EN_FAZLA_YAYA_BEKLEMESI = 45;
 
     @Override
     public boolean yesilBitsinMi(Kavsak kavsak, double yesilSuresi) {
         if (yesilSuresi < EN_AZ_YESIL) {
             return false;
+        }
+        if (kavsak.getYayaGecidi() != null && yayalarGecsinMi(kavsak, kavsak.getYayaGecidi())) {
+            return true;
         }
         if (enCokBekleyenSerit(kavsak) < 0) {
             return false;                     // başka yönde bekleyen yok: yeşil devam
@@ -36,6 +42,18 @@ public class AkilliKontrol implements IsikKontrolcusu {
             secilen = (kavsak.getYesilIndeks() + 1) % kavsak.getGelenSeritler().size();
         }
         return secilen;
+    }
+
+    @Override
+    public boolean yayalarGecsinMi(Kavsak kavsak, YayaGecidi gecit) {
+        if (!gecit.istekVarMi()) {
+            return false;
+        }
+        int enUzunKuyruk = 0;
+        for (Serit s : kavsak.getGelenSeritler()) {
+            enUzunKuyruk = Math.max(enUzunKuyruk, s.bekleyenAracSayisi());
+        }
+        return gecit.getBekleyenler().size() >= enUzunKuyruk || gecit.getEnUzunBekleme() >= EN_FAZLA_YAYA_BEKLEMESI;
     }
 
     /**

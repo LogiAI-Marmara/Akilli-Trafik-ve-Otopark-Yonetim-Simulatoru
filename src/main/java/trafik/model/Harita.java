@@ -12,6 +12,8 @@ public class Harita {
     public static final double YUKSEKLIK = 740;
     /** Akıllı trafikte şeritteki her araç rotanın maliyetine bu kadar eklenir. */
     public static final double YOGUNLUK_CEZASI = 40;
+    /** Tıklanan nokta yaya geçidinin ortasına bu kadar yakınsa o geçit seçilir. */
+    public static final double GECIT_SECME_UZAKLIGI = 20;
     /** Tıklanan nokta bir yolun ortasına bu kadar yakınsa o yol seçilir. */
     public static final double YOL_SECME_UZAKLIGI = 16;
 
@@ -87,6 +89,12 @@ public class Harita {
         h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 2, 1, 0, 15);    // K5 -> K6
         h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 2, 3, 2, 25);  // K8 -> K12
         h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 2, 1, 2, 15);     // K3 -> K4
+
+        // yaya geçitleri: otoparkların yanındaki, insanların çok olduğu dört kavşakta
+        k[0][3].yayaGecidiKur(h.seritBul(k[0][3], k[0][2]));   // K4, Park
+        k[1][0].yayaGecidiKur(h.seritBul(k[1][0], k[1][1]));   // K5, Çarşı
+        k[1][1].yayaGecidiKur(h.seritBul(k[1][1], k[2][1]));   // K6, Şehir Parkı
+        k[1][3].yayaGecidiKur(h.seritBul(k[1][3], k[2][3]));   // K8, Hastane
         return h;
     }
 
@@ -222,6 +230,27 @@ public class Harita {
         for (Otopark o : otoparklar) {
             if (o.getAd().equals(ad)) {
                 return o;
+            }
+        }
+        return null;
+    }
+
+    /** Bütün yaya geçitleri. */
+    public List<YayaGecidi> getYayaGecitleri() {
+        List<YayaGecidi> gecitler = new ArrayList<>();
+        for (Kavsak k : kavsaklar) {
+            if (k.getYayaGecidi() != null) {
+                gecitler.add(k.getYayaGecidi());
+            }
+        }
+        return gecitler;
+    }
+
+    /** Tıklanan noktaya GECIT_SECME_UZAKLIGI'ndan yakın yaya geçidi; yoksa null. */
+    public YayaGecidi yayaGecidiBul(Nokta p) {
+        for (YayaGecidi g : getYayaGecitleri()) {
+            if (g.getOrta().uzaklik(p) < GECIT_SECME_UZAKLIGI) {
+                return g;
             }
         }
         return null;

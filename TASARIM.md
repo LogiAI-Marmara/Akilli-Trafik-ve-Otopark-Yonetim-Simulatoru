@@ -21,6 +21,7 @@ Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşa
 |---|---|---|
 | Trafik ışıkları | Her yön sırayla 6 sn yeşil (sabit süre) | Bekleyen aracı en çok olan yöne yeşil; kimse beklemiyorsa yeşil uzar, yeşil yön boşalınca erken biter |
 | Rota | En kısa yol (uzunluk) | En kısa yol + yoğunluk cezası (şeritteki her araç maliyeti artırır), araçlar sıkışık yoldan kaçar |
+| Yaya geçidi | İstek varsa yayalar tur sonunda (son yönden sonra) geçer | Bekleyen yaya sayısı en uzun araç kuyruğuyla karşılaştırılır; yayalar kalabalıksa hemen geçer |
 | Otopark | Araç en yakın otoparka gider; doluysa kapıdan döner, sıradakini dener | Merkezi yönetim boş yeri olan en yakın otoparkta araca yer **rezerve eder**; araç boşuna dolaşmaz |
 
 Her iki modda da: acil araca öncelik, otopark ücretinin doluluğa göre artması (dinamik ücret).
@@ -56,6 +57,7 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 
 - Araçlar otoparkı alttan doldurur; özel yerler (şarj, engelli) zemin kattadır. Haritada yalnızca zemin kat çizilir: üst kata giden araç
   iki yerin arasındaki rampadan girer ve haritadan kaybolur. Bütün katlar otopark penceresinde görünür.
+- Düğmeli yaya geçitleri dört kavşağın birer kolundadır, otoparkların yanında: K4 (K3 kolu), K5 (K6 kolu), K6 (K10 kolu), K8 (K12 kolu).
 - Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); diğer bloklarda binalar vardır. Bunlar yalnızca süstür, modelde yoktur.
 
 ### Geometri
@@ -77,7 +79,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 |---|---|---|
 | `Nokta` | sınıf | x, y koordinatı; uzaklık, iki nokta arası ara nokta, Bezier eğrisi noktası |
 | `Dugum` | **abstract** | Haritadaki bir düğüm: ad, konum, gelen ve çıkan şeritler. Soyut metotlar: `getYaricap()`, `gecisIzniVar(Serit gelen, Arac arac)` |
-| `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Işık kontrolcüsünü kullanır, acil araca öncelik verir |
+| `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Yaya geçidi varsa yeşillerin arasında yayalara sıra verir. Işık kontrolcüsünü kullanır, acil araca öncelik verir |
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
 | `Hedef` | **interface** | Aracın gidebileceği yer: bir şerit ve üzerindeki nokta. `SehirGirisi`, `Otopark` ve `Kaza` uygular; rota ve araç hangisine gidildiğini bilmeden çalışır |
 | `Takvim` | sınıf | Simülasyon süresini takvim tarihine ve saatine çevirir; saate göre trafik katsayısını verir |
@@ -92,10 +94,12 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `YolVerme` | sınıf | Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman ortadan gider |
 | `HavaDurumu` | enum | ACIK, YAGMURLU, KARLI; her birinin hız ve fren katsayısı |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
+| `YayaGecidi` | sınıf | Düğmeli yaya geçidi: bekleyen ve geçen yayalar, ışığa istek, geçiş süresi, çizim konumları |
+| `Insan` | sınıf | Bir insan: adı ve kıyafetinin rengi |
 | `IsikRengi` | enum | YESIL, SARI, KIRMIZI, SONUK (elektrik kesik) |
-| `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
-| `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
-| `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
+| `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine, sıradaki yeşile ve yayaların geçip geçmeyeceğine karar verir |
+| `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil; istek varsa tur sonunda yayalar |
+| `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç ve yaya sayısına göre karar |
 | `Otopark` | sınıf | Bir ya da birkaç katın `ParkYeri` dizisi (`katNo(i)`), rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
 | `ParkYeri` | sınıf | Tek bir park yeri: tipi ve içindeki araç (boş, rezerve ya da dolu); bir aracın buraya uygun olup olmadığını söyler |
 | `YerTipi` | enum | NORMAL, ENGELLI, SARJ |
@@ -124,6 +128,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Baslat` | `main` metodu; JavaFX'i başlatır (tek jar paketinde ana sınıf budur) |
 | `Uygulama` | `Application`'dan türer; pencere, üst çubuk, animasyon döngüsü (`AnimationTimer`), fare tıklamaları |
 | `HaritaCizici` | Canvas üzerine yolları, ışıkları, otoparkları, seçili aracın rotasını ve yazıları çizer; süsleri ve araçları aşağıdaki sınıflara çizdirir. Yol genişliği modeldeki `Serit.GENISLIK`'ten türetilir |
+| `InsanCizici` | Bir insanı üstten çizer |
 | `HavaCizici` | Haritanın üstüne yağmur ya da kar çizer |
 | `SehirSusleri` | Şehrin süsleri: bloklar, binalar, park ağaçları, gölet (sabit tohumla rastgele yerleşim; modelde yoktur) |
 | `Bina` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
@@ -148,6 +153,11 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
 3. **Işıklar:** her `Kavsak.guncelle(dt)`:
    - Gelen şeritlerden birinde acil araç varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
    - Yoksa YESIL fazında `kontrolcu.yesilBitsinMi(...)` true ise SARI'ya geçilir; SARI 1,5 sn sürer, sonra `kontrolcu.sonrakiYesil(...)` yeşil olur.
+   - **Yaya geçidi** (`YayaGecidi`): her geçide gündüz dakikada ortalama 10 yaya gelir (araçlar gibi yoğun saatte 1,6, gece 0,4 kat); kullanıcı geçide
+     tıklayarak da ekler. 4 yaya birikince ya da ilk gelen 20 sn bekleyince ışığa istek gider. Sarı bitip kavşak boşalınca kontrolcüye
+     `yayalarGecsinMi` sorulur: evet ise bütün yönler kırmızı kalır ve bekleyenlerin hepsi 5 sn'de karşıya geçer, sonra yeni yeşil yanar.
+     İki yeşil arasında en çok bir kez geçilir. Başlamış geçiş kesilmez; acil araç yaklaşırken yeni geçiş başlamaz.
+     Elektrik kesikken istek varsa yayalar kavşağın ilk boş anında (2 sn boş kalınca) geçer, araçlar onları bekler.
 4. **Araçlar:** her araç durumuna göre:
    - **YOLDA:** `bosluk` hesaplanır = aracın ön tamponunun gidebileceği en uzak mesafe:
      - öndeki aracın arka tamponuna kadar, 6 birim güvenlik payı bırakarak (öndeki yoksa ve sonraki şerit belliyse, sonraki şeritteki son araca bakılır);
@@ -236,6 +246,8 @@ eski şeridin üzerinde, şerit sonundan geriye doğru çizilir (U dönüşünde
 ### Akıllı ışık — `AkilliKontrol`
 - `yesilBitsinMi`: en az 3 sn yeşil kalır. Başka yönde bekleyen yoksa yeşil devam eder. 15 sn'yi geçtiyse biter. Yeşil şeritte kavşağa son 80 birimde yaklaşan araç kalmadıysa erken biter.
 - `sonrakiYesil`: bekleyen aracı en çok olan şerit; eşitlikte sıradaki.
+- `yayalarGecsinMi`: istek varsa ve bekleyen yaya en uzun araç kuyruğu kadar kalabalıksa (ya da 45 sn beklenmişse) evet. Bu durumda yeşil de
+  en az süresi dolunca hemen biter. `SabitSureliKontrol` ise yalnızca son yönün yeşilinden sonra evet der.
 
 ## 5. Veri saklama
 
@@ -261,7 +273,7 @@ sarj=Elektrikli #42;Merkez;130.5;21.1          (araç;otopark;zaman;kWh)
 otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çıkış;ücret)
 ```
 
-- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Yoldaki araçlar ve kazalar kaydedilmez.
+- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Yoldaki araçlar, yayalar ve kazalar kaydedilmez.
 - **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi rastgele).
 - Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
 
@@ -275,6 +287,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Kaza: çapraz duran, dörtlüleri yanan araç; kırmızı şerit, başında bariyer; "ekip yolda" ya da "müdahale 8 sn" etiketi.
 - Elektrik kesikken ışıklar gri, binaların pencereleri ve sokak lambaları karanlıktır.
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
+- Düğmeli yaya geçidi: parlak çizgiler, yaya ışığı, kaldırımda bekleyen ve karşıya geçen yayalar; bekleyen sayısı kutusunun kenarı istek gidince amber olur.
 - Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, kat sayısı, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
 - Engelli yerleri mavi (♿), şarj yerleri yeşil (⚡) zeminlidir; engelli aracının tavanında mavi, elektrikli aracınkinde yeşil kare vardır.
 - Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
@@ -296,6 +309,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini, fren mesafesini ve elektrikliyse bataryasını gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
   Balondaki "Hedefini değiştir" düğmesine basılınca kapılar ve otoparklar işaretlenir; tıklanan yer aracın yeni hedefi olur (`Simulasyon.hedefDegistir`).
   Akıllı modda seçilen otoparkta yer ayrılır, yer yoksa hedef değişmez; klasik modda araç gidip görür.
+- Yaya geçidine tıkla: geçide bir yaya gelir (birkaç tıklamayla ışığa istek gönderilir).
 - Otoparka tıkla: penceresi açılır: fareyle döndürülebilen 3D katlar, giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
 - Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Aynı menüden o yolda kaza oluşturulabilir. Her durumda bütün araçlar yön seçimini yeniler.
 
@@ -318,7 +332,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
-sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
+sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, yaya isteği ve iki ışığın yayalara sıra vermesi, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.

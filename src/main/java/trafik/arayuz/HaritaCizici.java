@@ -22,6 +22,7 @@ import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Bildirim;
 import trafik.model.Harita;
+import trafik.model.Insan;
 import trafik.model.IsikRengi;
 import trafik.model.Kavsak;
 import trafik.model.Kaza;
@@ -32,6 +33,7 @@ import trafik.model.Serit;
 import trafik.model.Simulasyon;
 import trafik.model.Takvim;
 import trafik.model.YerTipi;
+import trafik.model.YayaGecidi;
 import trafik.model.Yol;
 
 /**
@@ -57,6 +59,7 @@ public class HaritaCizici {
     private static final Color ORTA_CIZGI = Color.web("#e0b450", 0.45);
     private static final Color DURMA_CIZGISI = Color.web("#ffffff", 0.55);
     private static final Color YAYA_GECIDI = Color.web("#ffffff", 0.16);
+    private static final Color DUGMELI_GECIT = Color.web("#ffffff", 0.75);
     private static final Color PARK_CIZGISI = Color.web("#ffffff", 0.22);
     private static final Color KAPALI_YOL = Color.web("#3a1618", 0.55);
     private static final Color CUKUR = Color.web("#3b2c1c");
@@ -126,6 +129,9 @@ public class HaritaCizici {
     private static final double SAYI_KUTU_ENI = 14;
     private static final double SAYI_KUTU_BOYU = 12;
     private static final double KUTU_KENAR_KALINLIGI = 1;
+    /** Yaya ışığı bekleyenlerin kavşak tarafında, sayı kutusu öbür tarafındadır. */
+    private static final double YAYA_ISIGI_GERISI = 7;
+    private static final double YAYA_SAYISI_ILERISI = 24;
 
     // ---- Otoparklar ----
     private static final double OTOPARK_KENAR_KALINLIGI = 1.5;
@@ -253,6 +259,9 @@ public class HaritaCizici {
             cember(g, m, SECIM_HALKASI_YARICAPI);
         }
         isiklariCiz(g, harita, sim.isAkilliTrafik());
+        for (YayaGecidi gecit : harita.getYayaGecitleri()) {
+            yayaGecidiCiz(g, gecit, sim.isElektrikKesik());
+        }
         for (Yol y : harita.getYollar()) {
             kazaEtiketiCiz(g, y.getGidis());
             kazaEtiketiCiz(g, y.getDonus());
@@ -269,7 +278,7 @@ public class HaritaCizici {
 
         ustBilgiCiz(g, sim);
         ipucuCiz(g, h, hedefSeciliyor ? secili + " nereye gitsin? Bir kapıya ya da otoparka tıkla (vazgeçmek için boş yere tıkla)"
-                : "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat, yol çalışması ya da kaza",
+                : "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yaya geçidine tıkla: yaya ekle   ·   Yola tıkla: kapat, yol çalışması ya da kaza",
                 hedefSeciliyor ? AMBER : SOLUK_YAZI);
     }
 
@@ -299,10 +308,12 @@ public class HaritaCizici {
             }
             // kavşaktan çıkan her kolda, şeridin başlangıcının gerisinde yaya geçidi (yolun tam genişliğinde)
             for (Serit s : k.getCikanSeritler()) {
+                // düğmeli geçidin çizgileri parlaktır
+                boolean dugmeli = k.getYayaGecidi() != null && k.getYayaGecidi().getKol() == s;
                 for (double t = -asfaltYarisi; t <= asfaltYarisi; t += YAYA_CIZGISI_ARALIGI) {
                     double yan = t - Serit.YOL_ORTASINA_UZAKLIK;
                     cizgi(g, s.kenarNoktasi(-YAYA_GECIDI_BOYU - YAYA_GECIDI_PAYI, yan), s.kenarNoktasi(-YAYA_GECIDI_PAYI, yan),
-                            YAYA_CIZGISI_KALINLIGI, YAYA_GECIDI);
+                            YAYA_CIZGISI_KALINLIGI, dugmeli ? DUGMELI_GECIT : YAYA_GECIDI);
                 }
             }
         }
@@ -418,6 +429,31 @@ public class HaritaCizici {
                     ortaliYazi(g, String.valueOf(bekleyen), r, SAYI_FONTU, YAZI);
                 }
             }
+        }
+    }
+
+    /** Düğmeli geçidin ışığı, bekleyen ve geçen yayalar. İstek gidince sayı kutusunun kenarı amber olur. */
+    private void yayaGecidiCiz(GraphicsContext g, YayaGecidi gecit, boolean elektrikKesik) {
+        Color renk = elektrikKesik ? SONUK_LAMBA : gecit.gecisVarMi() ? YESIL : KIRMIZI;
+        for (int yon = -1; yon <= 1; yon += 2) {
+            Nokta p = gecit.nokta(-YAYA_ISIGI_GERISI, yon * YayaGecidi.KALDIRIM_UZAKLIGI);
+            g.setFill(ISIK_KUTUSU);
+            g.fillRect(p.getX() - ISIK_LAMBA_YARICAPI, p.getY() - ISIK_LAMBA_YARICAPI, 2 * ISIK_LAMBA_YARICAPI, 2 * ISIK_LAMBA_YARICAPI);
+            g.setFill(renk);
+            daire(g, p, ISIK_LAMBA_YARICAPI * 0.8);
+        }
+        List<Insan> bekleyenler = gecit.getBekleyenler();
+        for (int i = 0; i < bekleyenler.size(); i++) {
+            InsanCizici.ciz(g, bekleyenler.get(i), gecit.bekleyenKonumu(i));
+        }
+        for (int i = 0; i < gecit.getGecenler().size(); i++) {
+            InsanCizici.ciz(g, gecit.getGecenler().get(i), gecit.gecenKonumu(i));
+        }
+        if (!bekleyenler.isEmpty()) {
+            Nokta r = gecit.nokta(YAYA_SAYISI_ILERISI, YayaGecidi.KALDIRIM_UZAKLIGI);
+            kutu(g, r.getX() - SAYI_KUTU_ENI / 2, r.getY() - SAYI_KUTU_BOYU / 2, SAYI_KUTU_ENI, SAYI_KUTU_BOYU,
+                    SAYI_KUTUSU, gecit.istekVarMi() ? AMBER : SOLUK_YAZI);
+            ortaliYazi(g, String.valueOf(bekleyenler.size()), r, SAYI_FONTU, YAZI);
         }
     }
 

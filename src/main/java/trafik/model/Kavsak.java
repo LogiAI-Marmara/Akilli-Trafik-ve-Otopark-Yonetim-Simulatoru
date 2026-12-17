@@ -4,6 +4,7 @@ package trafik.model;
  * Işıklı kavşak. Her an gelen şeritlerden yalnızca biri yeşildir (ya da sarıdır), diğerleri kırmızıdır;
  * böylece kavşağın içinde araçların yolları kesişmez. Elektrik kesilince ışıklar söner; o zaman her araç çizgide
  * durur ve ilk duran ilk geçer, kavşağa aynı anda tek araç girer.
+ * Yaya geçidi varsa iki yeşilin arasında yayalar geçebilir; o sırada bütün yönler kırmızıdır.
  */
 public class Kavsak extends Dugum {
     /** Kavşak alanının yarı genişliği: şeritler kavşak merkezinden bu kadar önce biter. */
@@ -23,6 +24,8 @@ public class Kavsak extends Dugum {
     private double bosSure = 0;    // kavşağın içi ne zamandır boş
     private int yesilIndeks = 0;   // gelenSeritler listesinde yeşil olan şeridin sırası
     private boolean sari = false;  // true ise yeşil şerit şu an sarı yanıyor
+    private YayaGecidi yayaGecidi; // yoksa null
+    private boolean yayalarGecti = false;   // son yeşilden sonra yayalara sıra verildi mi
     private double gecenSure = 0;  // şu anki fazın (yeşil ya da sarı) süresi
 
     public Kavsak(String ad, Nokta konum, IsikKontrolcusu kontrolcu) {
@@ -38,11 +41,21 @@ public class Kavsak extends Dugum {
     /** Işıkları dt saniye ilerletir. */
     public void guncelle(double dt) {
         bosSure = icerideAracYok() ? bosSure + dt : 0;
+        if (yayaGecidi != null) {
+            yayaGecidi.guncelle(dt);
+        }
+        if (yayalarGeciyorMu()) {
+            return;                    // başlayan geçiş bitene kadar ışık değişmez
+        }
+        int acil = acilSeritIndeksi();
         if (elektrikKesik) {
+            // ışık yok: istek varsa yayalar kavşağın ilk boş anında geçer
+            if (yayaGecidi != null && yayaGecidi.istekVarMi() && acil < 0 && bosSure >= SIRA_ANLASMA_SURESI) {
+                yayaGecidi.gecisiBaslat();
+            }
             return;
         }
         gecenSure += dt;
-        int acil = acilSeritIndeksi();
         if (!sari) {
             boolean bitir;
             if (acil >= 0) {
@@ -55,11 +68,26 @@ public class Kavsak extends Dugum {
                 gecenSure = 0;
             }
         } else if (gecenSure >= SARI_SURESI && icerideAracYok()) {
-            // sarı bitti ve kavşak boşaldı: yeni yeşil
+            // sarı bitti ve kavşak boşaldı: sıra yayalarda mı, yoksa yeni yeşil mi?
+            if (yayaGecidi != null && acil < 0 && !yayalarGecti && kontrolcu.yayalarGecsinMi(this, yayaGecidi)) {
+                yayaGecidi.gecisiBaslat();
+                yayalarGecti = true;
+                return;
+            }
             yesilIndeks = (acil >= 0) ? acil : kontrolcu.sonrakiYesil(this);
             sari = false;
+            yayalarGecti = false;
             gecenSure = 0;
         }
+    }
+
+    private boolean yayalarGeciyorMu() {
+        return yayaGecidi != null && yayaGecidi.gecisVarMi();
+    }
+
+    /** Kavşaktan çıkan kol şeridinin yoluna düğmeli yaya geçidi koyar. */
+    void yayaGecidiKur(Serit kol) {
+        yayaGecidi = new YayaGecidi(kol);
     }
 
     /** Kavşak kutusunda araç yok mu? Kavşaktan çıkan şeritlerde arka tamponu henüz şeride girmemiş araç arar. */
@@ -90,7 +118,7 @@ public class Kavsak extends Dugum {
         if (elektrikKesik) {
             return IsikRengi.SONUK;
         }
-        if (getGelenSeritler().indexOf(gelen) != yesilIndeks) {
+        if (yayalarGeciyorMu() || getGelenSeritler().indexOf(gelen) != yesilIndeks) {
             return IsikRengi.KIRMIZI;
         }
         return sari ? IsikRengi.SARI : IsikRengi.YESIL;
@@ -119,12 +147,12 @@ public class Kavsak extends Dugum {
     }
 
     /**
-     * Işıklar sönükken geçiş sırası: kavşak boş olmalı. Acil araç varsa önce o geçer. Yoksa
+     * Işıklar sönükken geçiş sırası: kavşak boş olmalı, yayalar geçmiyor olmalı. Acil araç varsa önce o geçer. Yoksa
      * kavşak SIRA_ANLASMA_SURESI boş kalınca, çizgide DUR_BAK_SURESI
      * durmuş araçlardan en uzun süredir duran geçer; önü kapalı olan sırada sayılmaz, yoksa herkesi bekletirdi.
      */
     private boolean sirasiGeldiMi(Serit gelen, Arac arac) {
-        if (!icerideAracYok()) {
+        if (!icerideAracYok() || yayalarGeciyorMu()) {
             return false;
         }
         int acil = acilSeritIndeksi();
@@ -167,6 +195,8 @@ public class Kavsak extends Dugum {
     }
 
     public IsikKontrolcusu getKontrolcu() { return kontrolcu; }
+    /** Yaya geçidi; yoksa null. */
+    public YayaGecidi getYayaGecidi() { return yayaGecidi; }
     public int getYesilIndeks() { return yesilIndeks; }
     public Serit getYesilSerit() { return getGelenSeritler().get(yesilIndeks); }
 }

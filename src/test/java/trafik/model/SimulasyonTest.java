@@ -17,6 +17,7 @@ class SimulasyonTest {
     private static final IsikKontrolcusu HEP_AYNI = new IsikKontrolcusu() {
         public boolean yesilBitsinMi(Kavsak k, double sure) { return false; }
         public int sonrakiYesil(Kavsak k) { return k.getYesilIndeks(); }
+        public boolean yayalarGecsinMi(Kavsak k, YayaGecidi g) { return false; }
         public String getAd() { return "Test"; }
     };
 

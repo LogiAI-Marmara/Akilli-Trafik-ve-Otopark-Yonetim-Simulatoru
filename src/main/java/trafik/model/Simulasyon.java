@@ -16,6 +16,8 @@ public class Simulasyon {
     public static final double ENGELLI_ORANI = 0.1;
     /** Yeni araçların elektrikli olma olasılığı. */
     public static final double ELEKTRIKLI_ORANI = 0.25;
+    /** Her yaya geçidine gündüz dakikada gelen yaya; yoğun saatte artar, gece azalır. */
+    public static final double YAYA_YOGUNLUGU = 10;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
     /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn): takvimde 1-2 saat. */
@@ -83,6 +85,13 @@ public class Simulasyon {
         while (uretimSayaci >= 1) {
             uretimSayaci -= 1;
             aracUret();
+        }
+
+        double yayaOlasiligi = YAYA_YOGUNLUGU * Takvim.yogunlukCarpani(sure) * dt / 60;    // bu adımda yaya gelme olasılığı
+        for (YayaGecidi g : harita.getYayaGecitleri()) {
+            if (rastgele.nextDouble() < yayaOlasiligi) {
+                yayaEkle(g);
+            }
         }
 
         for (Yol y : harita.getYollar()) {
@@ -634,6 +643,11 @@ public class Simulasyon {
         yonSec(a);
         olayEkle(a + " için yeni hedef: " + yeni.getAd());
         return true;
+    }
+
+    /** Geçide karşıya geçmek isteyen bir yaya gelir (kendiliğinden ya da kullanıcı geçide tıklayınca). */
+    public void yayaEkle(YayaGecidi g) {
+        g.yayaGeldi(new Insan(rastgele));
     }
 
     /** Takvimi bir saat ileri alır (yoğun saati beklemeden görmek için); araçlar yerinde kalır. */

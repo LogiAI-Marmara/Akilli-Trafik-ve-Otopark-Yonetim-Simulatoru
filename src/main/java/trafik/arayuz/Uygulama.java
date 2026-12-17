@@ -23,6 +23,7 @@ import trafik.model.Hedef;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.Simulasyon;
+import trafik.model.YayaGecidi;
 import trafik.model.Yol;
 
 /**
@@ -66,7 +67,7 @@ public class Uygulama extends Application {
         canvas.setOnMouseMoved(e -> {
             Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
             Harita harita = simulasyon.getHarita();
-            boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yolBul(p) != null;
+            boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yayaGecidiBul(p) != null || harita.yolBul(p) != null;
             canvas.setCursor(tiklanabilir ? Cursor.HAND : Cursor.DEFAULT);
         });
 
@@ -144,6 +145,11 @@ public class Uygulama extends Application {
             return;
         }
         if (secili != null) {
+            return;
+        }
+        YayaGecidi gecit = simulasyon.getHarita().yayaGecidiBul(p);
+        if (gecit != null) {
+            simulasyon.yayaEkle(gecit);
             return;
         }
         Yol y = simulasyon.getHarita().yolBul(p);
