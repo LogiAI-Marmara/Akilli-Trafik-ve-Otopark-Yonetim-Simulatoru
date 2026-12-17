@@ -12,6 +12,7 @@ import trafik.model.ElektrikliOtomobil;
 import trafik.model.Insan;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
+import trafik.model.Ziyaret;
 
 /** Haritada seçili aracın yanında duran ve onu izleyen bilgi balonu: nereye gidiyor, ne yapıyor, ne kadar bekledi. */
 class AracBalonu extends VBox {
@@ -50,14 +51,28 @@ class AracBalonu extends VBox {
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
                 + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi())
-                + bataryaYazisi(a) + "\nİçinde: " + insanYazisi(a.getInsanlar()));
+                + bataryaYazisi(a) + "\n" + insanlarYazisi(a));
         Pane harita = (Pane) getParent();
         setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
         setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));
     }
 
+    /** Aracın insanları: araçtaysalar "İçinde", indilerse nerede oldukları. */
+    private static String insanlarYazisi(Arac a) {
+        Ziyaret z = a.getZiyaret();
+        if (z == null) {
+            return "İçinde: " + adlar(a.getInsanlar());
+        }
+        return switch (z.getAsama()) {
+            case BINAYA_GIDIYOR -> z.getBina().getAd() + " yolunda: " + adlar(z.getInsanlar());
+            case BINADA -> z.getBina().getAd() + " içinde: " + adlar(z.getInsanlar());
+            case ARACA_DONUYOR -> "Araca dönüyor: " + adlar(z.getInsanlar());
+            case BITTI -> "İçinde: " + adlar(z.getInsanlar());
+        };
+    }
+
     /** Adlar, aralarında virgülle; liste boşsa "kimse yok". */
-    private static String insanYazisi(List<Insan> insanlar) {
+    private static String adlar(List<Insan> insanlar) {
         if (insanlar.isEmpty()) {
             return "kimse yok";
         }
@@ -87,7 +102,8 @@ class AracBalonu extends VBox {
         return switch (a.getDurum()) {
             case YOLDA -> yoldaYazisi(a);
             case PARKA_GIRIYOR -> "otoparka giriyor";
-            case PARKTA -> String.format("%s, %.0f sn sonra çıkacak", katYazisi(a), a.getParkKalanSure());
+            case PARKTA -> katYazisi(a) + (a.getParkKalanSure() > 0
+                    ? String.format(", %.0f sn sonra çıkacak", a.getParkKalanSure()) : ", yolcularını bekliyor");
             case PARKTAN_CIKIYOR -> "otoparktan çıkıyor";
             case AYRILDI -> "şehirden ayrıldı";
         };

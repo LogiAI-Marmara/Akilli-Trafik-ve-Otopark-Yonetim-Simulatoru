@@ -46,6 +46,7 @@ public abstract class Arac {
     private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
+    private Ziyaret ziyaret;          // park etmişken inenlerin bina ziyareti; yoksa null
     private boolean kazali;           // kaza yaptı, ekip gelene kadar yerinde durur
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
@@ -155,10 +156,11 @@ public abstract class Arac {
         insanlar.add(i);
     }
 
-    /** Olduğu yerde durur ve kaldırılana kadar hareket etmez. */
+    /** Olduğu yerde, kaldırıma doğru savrulmuş durur (karşıdan ortadan gelen acil araca değmesin); kaldırılana kadar hareket etmez. */
     void kazaYap() {
         kazali = true;
         hiz = 0;
+        yanKayma = KENARA_CEKILME_PAYI;
     }
 
     void parkEt(double sure) {
@@ -204,6 +206,7 @@ public abstract class Arac {
     /** Aracın izleyeceği rotayı (şu anki şeritten sonraki şeritler) verir. */
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
     void setHava(HavaDurumu h) { hava = h; }
+    void setZiyaret(Ziyaret z) { ziyaret = z; }
     void setHedef(Hedef h) { hedef = h; }
     public void setEngelli(boolean e) { engelli = e; }
     void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
@@ -300,6 +303,7 @@ public abstract class Arac {
     /** Kavşakta geçilecek şerit; rota boşsa null. */
     public Serit getSonrakiSerit() { return rota.isEmpty() ? null : rota.get(0); }
     public List<Serit> getRota() { return rota; }
+    public Ziyaret getZiyaret() { return ziyaret; }
     public List<Insan> getInsanlar() { return insanlar; }
     public Hedef getHedef() { return hedef; }
     /** Hedef bir otoparksa o otopark, değilse null. */

@@ -21,6 +21,7 @@ import javafx.scene.text.TextAlignment;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Bildirim;
+import trafik.model.Bina;
 import trafik.model.Harita;
 import trafik.model.Insan;
 import trafik.model.IsikRengi;
@@ -35,6 +36,7 @@ import trafik.model.Takvim;
 import trafik.model.YerTipi;
 import trafik.model.YayaGecidi;
 import trafik.model.Yol;
+import trafik.model.Ziyaret;
 
 /**
  * Simülasyonu Canvas'a çizer. Model koordinatları (1140 x 740) pencereye sığacak şekilde ölçeklenir.
@@ -240,7 +242,11 @@ public class HaritaCizici {
             sokakLambalariCiz(g, harita);
         }
         for (Otopark o : harita.getOtoparklar()) {
+            BinaCizici.yurumeYoluCiz(g, o);
             otoparkCiz(g, o);
+        }
+        for (Bina b : harita.getBinalar()) {
+            BinaCizici.ciz(g, b);
         }
         if (secili != null) {
             rotaCiz(g, secili, zaman);
@@ -250,6 +256,9 @@ public class HaritaCizici {
             if (!a.ustKattaMi()) {
                 aracCizici.ciz(g, a, zaman);
             }
+        }
+        for (Arac a : sim.getAraclar()) {
+            yuruyenleriCiz(g, a.getZiyaret());
         }
         if (secili != null) {
             Nokta m = secili.getMerkez();
@@ -457,6 +466,19 @@ public class HaritaCizici {
         }
     }
 
+    /** Park eden araçtan inip binaya giden ya da araca dönen insanlar. */
+    private static void yuruyenleriCiz(GraphicsContext g, Ziyaret z) {
+        if (z == null) {
+            return;
+        }
+        for (int i = 0; i < z.getInsanlar().size(); i++) {
+            Nokta p = z.yuruyenKonumu(i);
+            if (p != null) {
+                InsanCizici.ciz(g, z.getInsanlar().get(i), p);
+            }
+        }
+    }
+
     private static Color isikRengi(IsikRengi r) {
         if (r == IsikRengi.YESIL) {
             return YESIL;
@@ -576,11 +598,13 @@ public class HaritaCizici {
 
     /** Otoparkın kapladığı alanı içine alan kutu, her yandan pay kadar genişletilmiş (süsler binaları buradan uzak tutar). */
     static Rectangle2D otoparkKutusu(Otopark o, double pay) {
-        Serit s = o.getSerit();
-        double bas = o.alanBaslangici();
-        double son = bas + o.alanUzunlugu();
-        Nokta a = s.kenarNoktasi(bas, Otopark.YOLA_UZAKLIK);
-        Nokta b = s.kenarNoktasi(son, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK);
+        return kenarKutusu(o.getSerit(), o.alanBaslangici(), o.alanUzunlugu(), Otopark.YOLA_UZAKLIK, Otopark.DERINLIK, pay);
+    }
+
+    /** Şeridin sağındaki dikdörtgen alan: bas konumundan uzunluk kadar, yoldan uzaklık kadar ötede, derinlik kadar; her yandan pay kadar geniş. */
+    static Rectangle2D kenarKutusu(Serit s, double bas, double uzunluk, double uzaklik, double derinlik, double pay) {
+        Nokta a = s.kenarNoktasi(bas, uzaklik);
+        Nokta b = s.kenarNoktasi(bas + uzunluk, uzaklik + derinlik);
         double minX = Math.min(a.getX(), b.getX());
         double minY = Math.min(a.getY(), b.getY());
         return new Rectangle2D(minX - pay, minY - pay,
@@ -741,7 +765,7 @@ public class HaritaCizici {
 
     // ---------------- Küçük çizim yardımcıları ----------------
 
-    private static void cizgi(GraphicsContext g, Nokta a, Nokta b, double kalinlik, Color renk) {
+    static void cizgi(GraphicsContext g, Nokta a, Nokta b, double kalinlik, Color renk) {
         g.setStroke(renk);
         g.setLineWidth(kalinlik);
         g.strokeLine(a.getX(), a.getY(), b.getX(), b.getY());

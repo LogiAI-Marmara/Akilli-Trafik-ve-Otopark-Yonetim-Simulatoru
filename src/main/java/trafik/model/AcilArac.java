@@ -7,12 +7,14 @@ package trafik.model;
  */
 public abstract class AcilArac extends Arac {
     private final String seritRengi;
+    private final BinaTuru us;     // çıktığı ve görevden sonra döndüğü bina
     private boolean siren = true;
     private Serit gorevSeridi;     // görevinin bittiği şerit; görev sürüyorsa null
 
-    protected AcilArac(int id, String renk, String seritRengi, double uzunluk) {
+    protected AcilArac(int id, String renk, String seritRengi, double uzunluk, BinaTuru us) {
         super(id, renk, uzunluk);
         this.seritRengi = seritRengi;
+        this.us = us;
     }
 
     @Override
@@ -37,6 +39,7 @@ public abstract class AcilArac extends Arac {
         }
     }
 
+    public BinaTuru getUs() { return us; }
     /** Gövdenin ortasındaki şeridin rengi. */
     public String getSeritRengi() { return seritRengi; }
 }

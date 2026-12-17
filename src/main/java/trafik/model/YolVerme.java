@@ -54,8 +54,8 @@ class YolVerme {
      */
     private boolean arkadanGeliyor(Serit s, double konum) {
         for (Arac acil : araclar) {
-            if (!goreveGidiyor(acil)) {
-                continue;
+            if (!goreveGidiyor(acil) || acil.isKenarda()) {
+                continue;                 // kendisi de kenara çekilmiş acil araç geçmeye çalışmıyordur; önü açılsın
             }
             double acilinOnu = seritteKonum(acil, s);
             if (!Double.isNaN(acilinOnu) && acilinOnu - acil.getUzunluk() < konum

@@ -24,6 +24,7 @@ public class Harita {
     private final List<SehirGirisi> girisler = new ArrayList<>();
     private final List<Yol> yollar = new ArrayList<>();
     private final List<Otopark> otoparklar = new ArrayList<>();
+    private final List<Bina> binalar = new ArrayList<>();
     private boolean yogunlugaGoreRota = false;
 
     public Kavsak kavsakEkle(String ad, double x, double y, IsikKontrolcusu kontrolcu) {
@@ -51,7 +52,25 @@ public class Harita {
         return o;
     }
 
-    /** TASARIM.md bölüm 2'deki şehir: 4x3 ızgara kavşak, 14 kapı, 4 otopark. */
+    /** Şeridin ortasına bina ekler. */
+    public Bina binaEkle(BinaTuru tur, Serit serit) {
+        Bina b = new Bina(tur, serit);
+        serit.setBina(b);
+        binalar.add(b);
+        return b;
+    }
+
+    /** Verilen türdeki bina; yoksa null. */
+    public Bina binaBul(BinaTuru tur) {
+        for (Bina b : binalar) {
+            if (b.getTur() == tur) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** TASARIM.md bölüm 2'deki şehir: 4x3 ızgara kavşak, 14 kapı, 4 otopark, 5 bina. */
     public static Harita ornekSehir(IsikKontrolcusu kontrolcu) {
         Harita h = new Harita();
         double[] xler = {180, 440, 700, 960};
@@ -85,16 +104,23 @@ public class Harita {
             h.yolEkle(h.girisEkle("Doğu " + (satir + 1), GENISLIK, yler[satir]), k[satir][3]);
         }
 
-        h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 3, 2, 3, 20);   // K7 -> K6
-        h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 2, 1, 0, 15);    // K5 -> K6
-        h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 2, 3, 2, 25);  // K8 -> K12
-        h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 2, 1, 2, 15);     // K3 -> K4
+        Otopark merkez = h.otoparkEkle("Merkez", h.seritBul(k[1][2], k[1][1]), 8, 3, 2, 3, 20);   // K7 -> K6
+        Otopark carsi = h.otoparkEkle("Çarşı", h.seritBul(k[1][0], k[1][1]), 6, 2, 1, 0, 15);    // K5 -> K6
+        Otopark hastane = h.otoparkEkle("Hastane", h.seritBul(k[1][3], k[2][3]), 8, 2, 3, 2, 25);  // K8 -> K12
+        Otopark park = h.otoparkEkle("Park", h.seritBul(k[0][2], k[0][3]), 6, 2, 1, 2, 15);     // K3 -> K4
+
+        // her otoparkın bloğunda, öbür yola bakan bir bina: park edenler yola çıkmadan oraya yürür
+        merkez.setBina(h.binaEkle(BinaTuru.AVM, h.seritBul(k[0][1], k[0][2])));    // K2 -> K3
+        carsi.setBina(h.binaEkle(BinaTuru.KARAKOL, h.seritBul(k[2][1], k[2][0])));         // K10 -> K9
+        hastane.setBina(h.binaEkle(BinaTuru.HASTANE, h.seritBul(k[2][3], k[2][2])));   // K12 -> K11
+        park.setBina(h.binaEkle(BinaTuru.OKUL, h.seritBul(k[1][3], k[1][2])));         // K8 -> K7
+        h.binaEkle(BinaTuru.ITFAIYE, h.seritBul(k[1][3], k[0][3]));                    // K8 -> K4
 
         // yaya geçitleri: otoparkların yanındaki, insanların çok olduğu dört kavşakta
         k[0][3].yayaGecidiKur(h.seritBul(k[0][3], k[0][2]));   // K4, Park
         k[1][0].yayaGecidiKur(h.seritBul(k[1][0], k[1][1]));   // K5, Çarşı
         k[1][1].yayaGecidiKur(h.seritBul(k[1][1], k[2][1]));   // K6, Şehir Parkı
-        k[1][3].yayaGecidiKur(h.seritBul(k[1][3], k[2][3]));   // K8, Hastane
+        k[2][3].yayaGecidiKur(h.seritBul(k[2][3], k[2][2]));   // K12, Hastane
         return h;
     }
 
@@ -261,5 +287,6 @@ public class Harita {
     public List<Kavsak> getKavsaklar() { return kavsaklar; }
     public List<SehirGirisi> getGirisler() { return girisler; }
     public List<Yol> getYollar() { return yollar; }
+    public List<Bina> getBinalar() { return binalar; }
     public List<Otopark> getOtoparklar() { return otoparklar; }
 }

@@ -206,7 +206,7 @@ public class Uygulama extends Application {
         kaza.setOnAction(o -> {
             if (!simulasyon.kazaOlustur(y)) {
                 uyar(Alert.AlertType.INFORMATION, "Kaza oluşturulamadı",
-                        "Bu yolda uygun araç yok: araç kavşaktan çıkıp biraz ilerlemiş olmalı, şeritte başka kaza olmamalı.");
+                        "Bu yolda uygun araç yok: araç kavşaktan çıkıp biraz ilerlemiş olmalı, şeritte başka kaza ya da bina olmamalı.");
             }
         });
         menu.getItems().setAll(kapat, calisma, kaza);
@@ -231,9 +231,7 @@ public class Uygulama extends Application {
     }
 
     public void acilAracGonder(AcilArac a) {
-        if (!simulasyon.acilAracGonder(a)) {
-            uyar(Alert.AlertType.INFORMATION, a.getTurAdi() + " gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
-        }
+        simulasyon.acilAracGonder(a);
     }
 
     public void kazaOlustur() {

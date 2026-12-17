@@ -10,6 +10,7 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.TextAlignment;
+import trafik.model.Bina;
 import trafik.model.Harita;
 import trafik.model.Kavsak;
 import trafik.model.Nokta;
@@ -42,7 +43,7 @@ class SehirSusleri {
     private static final int PARK_SATIRI = 2;
 
     // ---- Binalar ----
-    /** Bina sıraları blok kenarından bu kadar içeride başlar. */
+    /** SusBinasi sıraları blok kenarından bu kadar içeride başlar. */
     private static final double BINA_BLOK_PAYI = 3;
     /** Blokta bundan az yer kalınca yeni bina dikilmez. */
     private static final double EN_DAR_YER = 18;
@@ -54,6 +55,8 @@ class SehirSusleri {
     private static final double BINA_ARALIGI = 4;
     /** Kenarı bundan kısa bina dikilmez. */
     private static final double EN_KUCUK_BINA = 10;
+    /** Modeldeki binaların ve yürüme yollarının çevresinde bu genişlikte süs binası dikilmez. */
+    private static final double BINA_CEVRESI = 8;
     /** Otoparkların çevresinde bu genişlikte bina dikilmez (otopark ve yazısı görünsün). */
     private static final double OTOPARK_CEVRESI = 30;
     private static final int EN_FAZLA_PENCERE = 4;
@@ -76,7 +79,7 @@ class SehirSusleri {
     private static final double GOLET_KENAR_KALINLIGI = 2;
 
     private final List<Rectangle2D> bloklar = new ArrayList<>();
-    private final List<Bina> binalar = new ArrayList<>();
+    private final List<SusBinasi> binalar = new ArrayList<>();
     private final List<Agac> agaclar = new ArrayList<>();
     private Rectangle2D parkAlani;
 
@@ -96,9 +99,13 @@ class SehirSusleri {
         xler.sort(null);
         yler.sort(null);
 
-        List<Rectangle2D> otoparkCevreleri = new ArrayList<>();
+        List<Rectangle2D> doluAlanlar = new ArrayList<>();
         for (Otopark o : harita.getOtoparklar()) {
-            otoparkCevreleri.add(HaritaCizici.otoparkKutusu(o, OTOPARK_CEVRESI));
+            doluAlanlar.add(HaritaCizici.otoparkKutusu(o, OTOPARK_CEVRESI));
+            doluAlanlar.add(yurumeYoluKutusu(o.arkaOrta(), o.getBina().getKapi()));
+        }
+        for (Bina b : harita.getBinalar()) {
+            doluAlanlar.add(BinaCizici.kutu(b, BINA_CEVRESI));
         }
 
         Random r = new Random(TOHUM);
@@ -114,10 +121,17 @@ class SehirSusleri {
                     parkAlani = blok;
                     agacDik(r, blok);
                 } else {
-                    binaDik(r, blok, otoparkCevreleri);
+                    binaDik(r, blok, doluAlanlar);
                 }
             }
         }
+    }
+
+    /** İki ucu a ve b olan yürüme yolunu içine alan kutu. */
+    private static Rectangle2D yurumeYoluKutusu(Nokta a, Nokta b) {
+        double x = Math.min(a.getX(), b.getX()) - BINA_CEVRESI;
+        double y = Math.min(a.getY(), b.getY()) - BINA_CEVRESI;
+        return new Rectangle2D(x, y, Math.abs(a.getX() - b.getX()) + 2 * BINA_CEVRESI, Math.abs(a.getY() - b.getY()) + 2 * BINA_CEVRESI);
     }
 
     /** Izgara çizgisi ile blok kenarı arasındaki boşluk: haritanın kenarıysa küçük bir pay, yolsa kaldırımın ötesi. */
@@ -138,7 +152,7 @@ class SehirSusleri {
                 double gen = Math.min(rastgeleTamsayi(r, BINA_EN_AZ, BINA_EN_FAZLA), blok.getMaxX() - BINA_BLOK_PAYI - x);
                 double yari = BINA_ARALIGI / 2;
                 Rectangle2D alan = new Rectangle2D(x + yari, y + yari, gen - BINA_ARALIGI, satir - BINA_ARALIGI);
-                Bina bina = new Bina(alan, r.nextDouble());
+                SusBinasi bina = new SusBinasi(alan, r.nextDouble());
                 if (!engeleDegiyor(alan, engeller) && alan.getWidth() > EN_KUCUK_BINA && alan.getHeight() > EN_KUCUK_BINA) {
                     pencereleriYerlestir(r, bina);
                     binalar.add(bina);
@@ -149,12 +163,12 @@ class SehirSusleri {
         }
     }
 
-    private void pencereleriYerlestir(Random r, Bina bina) {
+    private void pencereleriYerlestir(Random r, SusBinasi bina) {
         Rectangle2D alan = bina.getAlan();
         int sayi = r.nextInt(EN_FAZLA_PENCERE + 1);
         for (int i = 0; i < sayi; i++) {
-            double x = alan.getMinX() + PENCERE_PAYI + r.nextDouble() * (alan.getWidth() - 2 * PENCERE_PAYI - Bina.PENCERE_BOYU);
-            double y = alan.getMinY() + PENCERE_PAYI + r.nextDouble() * (alan.getHeight() - 2 * PENCERE_PAYI - Bina.PENCERE_BOYU);
+            double x = alan.getMinX() + PENCERE_PAYI + r.nextDouble() * (alan.getWidth() - 2 * PENCERE_PAYI - SusBinasi.PENCERE_BOYU);
+            double y = alan.getMinY() + PENCERE_PAYI + r.nextDouble() * (alan.getHeight() - 2 * PENCERE_PAYI - SusBinasi.PENCERE_BOYU);
             bina.pencereEkle(new Nokta(x, y), r.nextDouble() < SICAK_PENCERE_ORANI);
         }
     }
@@ -198,7 +212,7 @@ class SehirSusleri {
         if (parkAlani != null) {
             parkCiz(g);
         }
-        for (Bina b : binalar) {
+        for (SusBinasi b : binalar) {
             b.ciz(g, elektrikVar);
         }
     }

@@ -111,6 +111,10 @@ public class Simulasyon {
             kazayiIlerlet(k, dt);
         }
 
+        for (Bina b : harita.getBinalar()) {
+            acilAracCikar(b);
+        }
+
         for (Arac a : new ArrayList<>(araclar)) {
             if (a.getDurum() == AracDurumu.YOLDA) {
                 yoldaIlerlet(a, dt);
@@ -156,11 +160,15 @@ public class Simulasyon {
         if (!s.girilebilirMi(a) || !s.bosMu(-a.getUzunluk(), 0) || yolVerme.yolVermesiGerekir(s, 0, a.getUzunluk())) {
             return false;
         }
+        yolaCikar(a, s, 0);
+        return true;
+    }
+
+    private void yolaCikar(Arac a, Serit s, double konum) {
         insanlariBindir(a);
-        a.seriteGir(s, 0);
+        a.seriteGir(s, konum);
         araclar.add(a);
         istatistik.aracGirdi();
-        return true;
     }
 
     /** Yeni araca rastgele sayıda insan bindirir. */
@@ -171,29 +179,24 @@ public class Simulasyon {
         }
     }
 
-    /** Acil aracı rastgele bir kapıdan, ona en uzak kapıya gönderir. Bütün kapılar doluysa false. */
-    public boolean acilAracGonder(AcilArac a) {
-        SehirGirisi giris = rastgeleKapidanSok(a);
-        if (giris == null) {
-            return false;
-        }
-        a.setHedef(enUzakKapi(giris.getKonum()));
-        yonSec(a);
-        olayEkle(a + " yola çıktı: " + giris.getAd() + " → " + a.getHedef().getAd());
-        return true;
+    /** Acil aracı üssünden (ambulans: hastane, polis: karakol...) üssüne en uzak kapıya gönderir. */
+    public void acilAracGonder(AcilArac a) {
+        Bina us = harita.binaBul(a.getUs());
+        a.setHedef(enUzakKapi(us.getOrta()));
+        us.cikisBekle(a);
     }
 
-    /** Acil aracı rastgele sırayla ilk boş kapıdan şehre sokar; girdiği kapıyı, hepsi doluysa null döndürür. */
-    private SehirGirisi rastgeleKapidanSok(AcilArac a) {
-        List<SehirGirisi> kapilar = harita.getGirisler();
-        int ilk = rastgele.nextInt(kapilar.size());
-        for (int i = 0; i < kapilar.size(); i++) {
-            SehirGirisi giris = kapilar.get((ilk + i) % kapilar.size());
-            if (sehreSok(a, giris)) {
-                return giris;
-            }
+    /** Binanın sıradaki acil aracını, önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar da yer varsa) yola çıkarır. */
+    private void acilAracCikar(Bina b) {
+        AcilArac a = b.siradakiAcil();
+        Serit s = b.getSerit();
+        double konum = b.getSeritKonumu();
+        if (a != null && s.bosMu(konum - a.getUzunluk() - CIKIS_PAYI, konum) && !yolVerme.yolVermesiGerekir(s, konum, a.getUzunluk())) {
+            b.siradakiCikti();
+            yolaCikar(a, s, konum);
+            yonSec(a);
+            olayEkle(a + " yola çıktı: " + b.getAd() + " → " + a.getHedef().getAd());
         }
-        return null;
     }
 
     private SehirGirisi enUzakKapi(Nokta p) {
@@ -235,6 +238,10 @@ public class Simulasyon {
         Otopark o = a.getHedefOtopark();
         if (o != null && a.onunde(o) && a.getKonum() >= o.getSeritKonumu() - Arac.VARIS_PAYI) {
             parkEtmeyiDene(a, o);
+        } else if (a.getHedef() instanceof Bina && a.duragiOnunde()
+                && a.getKonum() >= a.getHedef().getSeritKonumu() - Arac.VARIS_PAYI) {
+            a.sehirdenAyril();                  // görevden dönen acil araç üssüne girdi
+            istatistik.aracCikti(a);
         } else if (a.getKonum() >= s.getUzunluk() && !yolVeriyor && s.getBitis().gecisIzniVar(s, a)) {
             // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı; acil araca yol veren araç önce onu bekler
             if (s.getBitis() instanceof SehirGirisi) {
@@ -257,7 +264,7 @@ public class Simulasyon {
     /**
      * Aracın ön tamponunun bu adımda en fazla gidebileceği mesafe:
      * öndeki araca (yoksa sonraki şeridin son aracına) güvenli mesafe kalana kadar, kavşakta başka yöne dönen
-     * öncüye kadar, otopark girişine kadar,
+     * öncüye kadar, otopark girişine kadar, çıkacak acil aracı olan binanın önüne kadar,
      * geçiş izni yoksa durma çizgisine kadar.
      */
     double boslukHesapla(Arac a) {
@@ -277,6 +284,15 @@ public class Simulasyon {
 
         if (a.duragiOnunde()) {
             bosluk = Math.min(bosluk, a.getHedef().getSeritKonumu() - a.getKonum());
+        }
+
+        Bina bina = s.getBina();
+        if (bina != null && bina.siradakiAcil() != null && !a.oncelikliMi()) {
+            // acil araç çıkabilsin diye binanın önü boş bırakılır; önüne gelmiş araç yoluna devam eder
+            double durak = bina.getSeritKonumu() - bina.siradakiAcil().getUzunluk() - CIKIS_PAYI - Serit.GUVENLI_MESAFE;
+            if (a.getKonum() <= durak) {
+                bosluk = Math.min(bosluk, durak - a.getKonum());
+            }
         }
 
         if (!s.getBitis().gecisIzniVar(s, a)) {
@@ -357,10 +373,10 @@ public class Simulasyon {
                 }
             }
         }
-        // hiçbir yere yol yok: açık herhangi bir yöne dön
+        // hiçbir yere yol yok: açık herhangi bir yöne dön (kapıya değil: kazaya giden ekip şehirden çıkmasın)
         List<Serit> acik = new ArrayList<>();
         for (Serit d : harita.devamSeritleri(s)) {
-            if (d.girilebilirMi(a)) {
+            if (d.girilebilirMi(a) && d.getBitis() instanceof Kavsak) {
                 acik.add(d);
             }
         }
@@ -387,7 +403,9 @@ public class Simulasyon {
         }
         Serit secilen = null;
         for (Serit d : kavsak.getCikanSeritler()) {
-            if (d != sonraki && d.girilebilirMi(a) && d.yerVarMi(a.getUzunluk())) {
+            // kapıya giden şeride yalnızca zaten şehirden çıkacak araç sapabilir
+            boolean cikmaz = d.getBitis() instanceof SehirGirisi && !(a.getHedef() instanceof SehirGirisi);
+            if (d != sonraki && !cikmaz && d.girilebilirMi(a) && d.yerVarMi(a.getUzunluk())) {
                 // U dönüşünü yalnızca başka seçenek yoksa kullan
                 if (secilen == null || secilen.getBitis() == s.getBaslangic()) {
                     secilen = d;
@@ -410,10 +428,11 @@ public class Simulasyon {
 
     /**
      * Araç burada kaza yapabilir mi? Ekip şeride arkadan gireceği için şeridin başında yer olmalı ve şerit
-     * bir kavşaktan başlamalı (kapıdan giren şeride şehrin içinden ulaşılamaz).
+     * bir kavşaktan başlamalı (kapıdan giren şeride şehrin içinden ulaşılamaz). Binaların önünde de kaza olmaz:
+     * arkasında sıkışan araçlar acil araçların çıkışını kapatırdı.
      */
     public boolean kazaYapabilirMi(Arac a) {
-        return a.getDurum() == AracDurumu.YOLDA && a instanceof Otomobil && a.getSerit().getKaza() == null
+        return a.getDurum() == AracDurumu.YOLDA && a instanceof Otomobil && a.getSerit().getKaza() == null && a.getSerit().getBina() == null
                 && a.getSerit().getBaslangic() instanceof Kavsak && a.getKonum() >= KAZA_EN_AZ_KONUM;
     }
 
@@ -452,35 +471,25 @@ public class Simulasyon {
         Kaza k = new Kaza(a, List.of(new Polis(yeniId()), new Ambulans(yeniId())));
         a.getSerit().setKaza(k);
         kazalar.add(k);
+        for (AcilArac e : k.getEkip()) {
+            e.setHedef(k);
+            harita.binaBul(e.getUs()).cikisBekle(e);
+        }
         olayEkle(a + " kaza yaptı, " + a.getSerit() + " şeridi kapandı");
         yonleriYenile();
     }
 
     private void kazayiIlerlet(Kaza k, double dt) {
-        for (AcilArac e : k.getEkip()) {
-            if (e.getSerit() == null) {               // henüz yola çıkamadı (girişler doluydu): yeniden dene
-                ekibiGonder(e, k);
-            }
-        }
         if (k.mudahaleyiIlerlet(dt)) {
             k.getArac().sehirdenAyril();
             k.getSerit().setKaza(null);
             kazalar.remove(k);
             for (AcilArac e : k.getEkip()) {
                 e.gorevBitti();
-                e.setHedef(rastgeleKapi(null));
+                e.setHedef(harita.binaBul(e.getUs()));
             }
             olayEkle("Kaza kaldırıldı, " + k.getSerit() + " şeridi açıldı");
             yonleriYenile();
-        }
-    }
-
-    private void ekibiGonder(AcilArac e, Kaza k) {
-        SehirGirisi giris = rastgeleKapidanSok(e);
-        if (giris != null) {
-            e.setHedef(k);
-            yonSec(e);
-            olayEkle(e + " kazaya gidiyor: " + giris.getAd() + " → " + k.getSerit());
         }
     }
 
@@ -532,13 +541,19 @@ public class Simulasyon {
     private void otoparkIslemleri(Arac a, double dt) {
         if (a.getDurum() == AracDurumu.PARKA_GIRIYOR) {
             if (a.kaymayiIlerlet(dt)) {
-                a.parkEt(rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
+                parkEttir(a, rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
             if (a instanceof ElektrikliOtomobil e && sarjYerindeMi(e)) {
                 e.sarjOl(dt);
             }
-            if (a.parkSuresiniAzalt(dt)) {
+            boolean sureDoldu = a.parkSuresiniAzalt(dt);
+            Ziyaret z = a.getZiyaret();
+            if (z != null) {
+                z.ilerlet(dt);
+            }
+            if (sureDoldu && (z == null || z.getAsama() == ZiyaretAsamasi.BITTI)) {    // inenler dönmeden gidilmez
+                a.setZiyaret(null);
                 a.parktanCikmayaBasla();
             }
         } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
@@ -557,6 +572,15 @@ public class Simulasyon {
                 a.seriteGir(s, o.getSeritKonumu());
                 yonSec(a);
             }
+        }
+    }
+
+    /** Araç yerine park etti: otoparkın yanında bina varsa içindekiler inip oraya gider. */
+    private void parkEttir(Arac a, double sure) {
+        a.parkEt(sure);
+        Otopark o = a.getHedefOtopark();
+        if (o.getBina() != null && !a.getInsanlar().isEmpty()) {
+            a.setZiyaret(new Ziyaret(a, o));
         }
     }
 
@@ -713,7 +737,7 @@ public class Simulasyon {
         a.setHedef(o);
         insanlariBindir(a);
         o.parktakiniYukle(a, yer, giris, ucret);
-        a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
+        parkEttir(a, rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
         araclar.add(a);
         return true;
     }

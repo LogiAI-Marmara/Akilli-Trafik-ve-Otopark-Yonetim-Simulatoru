@@ -2,7 +2,9 @@ package trafik.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
@@ -406,10 +408,12 @@ class SimulasyonTest {
     }
 
     @Test
-    void ambulans_hedefKapiyaUlasir() {
+    void ambulans_hastanedenCikar_hedefKapiyaUlasir() {
         Simulasyon sim = sehirKur(true);
         Arac ambulans = new Ambulans(sim.yeniId());
-        assertTrue(sim.acilAracGonder((AcilArac) ambulans));
+        sim.acilAracGonder((AcilArac) ambulans);
+        sim.adim(DT);
+        assertSame(sim.getHarita().binaBul(BinaTuru.HASTANE).getSerit(), ambulans.getSerit(), "hastaneden çıkar");
         assertTrue(ambulans.oncelikliMi());
         calistir(sim, 60);
         assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
@@ -615,6 +619,50 @@ class SimulasyonTest {
     }
 
     @Test
+    void parkEdenAractakiInsanlar_binayaGider_ayniAracaGeriBiner() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Arac a = aracKoy(sim, h.seritBul(dugum(h, "K5"), dugum(h, "K6")), 20, (SehirGirisi) dugum(h, "Doğu 2"));
+        Insan ayse = new Insan(new Random(1));
+        Insan ali = new Insan(new Random(2));
+        a.bindir(ayse);
+        a.bindir(ali);
+        assertTrue(sim.hedefDegistir(a, h.otoparkBul("Çarşı")));
+        parkEdeneKadarCalistir(sim, a, 30);
+        calistir(sim, Arac.PARK_KAYMA_SURESI + 0.1);
+        Bina karakol = h.binaBul(BinaTuru.KARAKOL);
+        assertTrue(a.getInsanlar().isEmpty(), "park edince inerler");
+
+        calistir(sim, 25);
+        assertEquals(List.of(ayse, ali), karakol.getIceridekiler());
+        assertEquals(AracDurumu.PARKTA, a.getDurum());
+        for (double t = 0; t < 150 && a.getDurum() != AracDurumu.YOLDA; t += DT) {
+            sim.adim(DT);
+        }
+        assertTrue(karakol.getIceridekiler().isEmpty());
+        assertEquals(List.of(ayse, ali), a.getInsanlar(), "aynı insanlar aynı araçla çıkar");
+    }
+
+    @Test
+    void acilAracCikarken_arkadanGelenArac_binaninOnunuBosBirakir() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Bina karakol = h.binaBul(BinaTuru.KARAKOL);
+        Arac a = aracKoy(sim, karakol.getSerit(), karakol.getSeritKonumu() - 5, (SehirGirisi) dugum(h, "Batı 3"));
+        Arac arkadaki = aracKoy(sim, karakol.getSerit(), 20, (SehirGirisi) dugum(h, "Batı 3"));
+        Polis polis = new Polis(50);
+        sim.acilAracGonder(polis);
+        sim.adim(DT);
+        assertNull(polis.getSerit(), "önünde araç varken çıkmaz");
+        for (double t = 0; t < 10 && polis.getSerit() == null; t += DT) {
+            sim.adim(DT);
+        }
+        assertSame(karakol.getSerit(), polis.getSerit(), "öndeki geçince çıkar");
+        assertTrue(a.getKonum() - a.getUzunluk() > polis.getKonum());
+        assertTrue(polis.getKonum() - polis.getUzunluk() - arkadaki.getKonum() >= Simulasyon.CIKIS_PAYI, "arkadaki yer bıraktı");
+    }
+
+    @Test
     void kaza_seritKapanir_ekipGelir_sonraSeritAcilir() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();
@@ -645,7 +693,30 @@ class SimulasyonTest {
             assertFalse(e.oncelikliMi(), "görevden dönen araç siren çalmaz");
         }
         calistir(sim, 60);
-        assertTrue(sim.getAraclar().isEmpty(), "ekip de şehirden çıkar");
+        assertTrue(sim.getAraclar().isEmpty(), "ekip üssüne döner");
+    }
+
+    /** Arka arkaya kazalarda ekipler birbirini kilitlemez, hiçbir ekip aracı şehirden çıkıp kazayı bekletmez. */
+    @Test
+    void sikKazalarda_herKazaKisaSuredeKaldirilir() {
+        Simulasyon sim = new Simulasyon(Harita.ornekSehir(new AkilliKontrol()), 6);
+        sim.setYogunluk(60);
+        double enUzun = 90;
+        Map<Kaza, Double> baslangic = new HashMap<>();
+        for (int adim = 1; adim < 400 * 30; adim++) {
+            sim.adim(DT);
+            if (adim % (15 * 30) == 0) {
+                sim.kazaOlustur();
+            }
+            for (Yol y : sim.getHarita().getYollar()) {
+                for (Serit s : List.of(y.getGidis(), y.getDonus())) {
+                    if (s.getKaza() != null) {
+                        baslangic.putIfAbsent(s.getKaza(), sim.getSure());
+                        assertTrue(sim.getSure() - baslangic.get(s.getKaza()) < enUzun, s + " kazası kaldırılamadı");
+                    }
+                }
+            }
+        }
     }
 
     /** Uzun koşu: aynı şeritte araçlar üst üste binmez, otopark kapasitesi aşılmaz, trafik akar. */

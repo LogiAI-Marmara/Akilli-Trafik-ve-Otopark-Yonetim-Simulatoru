@@ -14,6 +14,8 @@ public class Otopark implements Hedef {
     /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
     public static final double YOLA_UZAKLIK = 11;
     public static final double DERINLIK = 34;
+    /** Yürüme kaldırımının ortası otoparkın arka kenarından bu kadar uzaktadır. */
+    public static final double ARKA_KALDIRIM = 6;
 
     /** Defterde tutulan son kayıt sayısı. */
     public static final int DEFTER_BOYU = 200;
@@ -28,6 +30,7 @@ public class Otopark implements Hedef {
     private final ParkYeri[] yerler;     // önce zemin katın yerleri, sonra birinci katın...
     private final LinkedList<OtoparkKaydi> defter = new LinkedList<>();   // en yenisi başta
     private final LinkedList<Bildirim> bildirimler = new LinkedList<>();   // en yenisi başta
+    private Bina bina;                   // park edenlerin gittiği yandaki bina; yoksa null
     private boolean kapali = false;
     private double gelir = 0;
 
@@ -258,10 +261,21 @@ public class Otopark implements Hedef {
 
     /** i. park yerinin haritadaki ortası. Üst kattaki yerler için rampanın yeridir: girişin karşısı, iki yerin arası. */
     public Nokta yerKonumu(int i) {
-        if (katNo(i) > 0) {
-            return serit.kenarNoktasi(konum, YOLA_UZAKLIK + DERINLIK / 2);
-        }
-        return serit.kenarNoktasi(alanBaslangici() + (i + 0.5) * YER_GENISLIGI, YOLA_UZAKLIK + DERINLIK / 2);
+        return serit.kenarNoktasi(yerinSeritKonumu(i), YOLA_UZAKLIK + DERINLIK / 2);
+    }
+
+    private double yerinSeritKonumu(int i) {
+        return katNo(i) > 0 ? konum : alanBaslangici() + (i + 0.5) * YER_GENISLIGI;
+    }
+
+    /** i. yerin arkasındaki kaldırım: inen insanlar buradan yürür. */
+    public Nokta arkaNokta(int i) {
+        return serit.kenarNoktasi(yerinSeritKonumu(i), YOLA_UZAKLIK + DERINLIK + ARKA_KALDIRIM);
+    }
+
+    /** Arkadaki kaldırımın ortası: binaya giden yol buradan ayrılır. */
+    public Nokta arkaOrta() {
+        return serit.kenarNoktasi(konum, YOLA_UZAKLIK + DERINLIK + ARKA_KALDIRIM);
     }
 
     /** Girişte bekleyen aracın gövde ortası (ön tamponu tam girişte). */
@@ -280,6 +294,8 @@ public class Otopark implements Hedef {
                 && sag >= YOLA_UZAKLIK && sag <= YOLA_UZAKLIK + DERINLIK;
     }
 
+    void setBina(Bina b) { bina = b; }
+    public Bina getBina() { return bina; }
     void setKapali(boolean kapali) { this.kapali = kapali; }
 
     /** Haritada otoparkın üstünde görünecek haber; yalnızca son BILDIRIM_SAYISI haber tutulur. */

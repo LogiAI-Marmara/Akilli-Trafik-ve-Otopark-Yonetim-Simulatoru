@@ -26,6 +26,7 @@ public class Serit {
     private final double yonY;
     private final double uzunluk;
     private final List<Arac> araclar = new ArrayList<>();
+    private Bina bina;              // sağ kenarında bina yoksa null
     private Kaza kaza;              // şeritte kaza yoksa null
     private Arac kavsagaSonGiren;   // bu şeritten kavşağa en son giren araç
 
@@ -195,6 +196,8 @@ public class Serit {
         return !yol.isKapali() || a.oncelikliMi();
     }
 
+    void setBina(Bina b) { bina = b; }
+    public Bina getBina() { return bina; }
     void setKaza(Kaza k) { kaza = k; }
     public Kaza getKaza() { return kaza; }
     public Yol getYol() { return yol; }

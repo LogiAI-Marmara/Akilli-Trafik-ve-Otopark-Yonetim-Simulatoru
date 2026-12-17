@@ -9,7 +9,7 @@ import javafx.scene.paint.Color;
 import trafik.model.Nokta;
 
 /** Süs binası: gölgeli bir dikdörtgen ve üzerinde birkaç yanan pencere. Modelde yoktur, yalnızca çizilir. */
-class Bina {
+class SusBinasi {
     private static final Color KOYU = Color.web("#202833");
     private static final Color ACIK = Color.web("#2e3947");
     private static final Color GOLGE = Color.web("#000000", 0.35);
@@ -28,7 +28,7 @@ class Bina {
     private final List<Nokta> sogukPencereler = new ArrayList<>();
 
     /** ton: 0 ise en koyu, 1 ise en açık renk. */
-    Bina(Rectangle2D alan, double ton) {
+    SusBinasi(Rectangle2D alan, double ton) {
         this.alan = alan;
         this.renk = KOYU.interpolate(ACIK, ton);
     }
