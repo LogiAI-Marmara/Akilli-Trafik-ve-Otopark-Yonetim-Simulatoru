@@ -6,6 +6,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import trafik.model.Arac;
 import trafik.model.Otopark;
+import trafik.model.SehirGirisi;
 
 /** Haritada seçili aracın yanında duran ve onu izleyen bilgi balonu: nereye gidiyor, ne yapıyor, ne kadar bekledi. */
 class AracBalonu extends VBox {
@@ -40,7 +41,11 @@ class AracBalonu extends VBox {
     }
 
     private static String hedefYazisi(Arac a) {
-        return a.getHedef().getAd() + (a.getHedef() instanceof Otopark ? " otoparkı" : " çıkışı");
+        String ad = a.getHedef().getAd();
+        if (a.getHedef() instanceof Otopark) {
+            return ad + " otoparkı";
+        }
+        return a.getHedef() instanceof SehirGirisi ? ad + " çıkışı" : ad;
     }
 
     private static String durumYazisi(Arac a) {
@@ -54,6 +59,9 @@ class AracBalonu extends VBox {
     }
 
     private static String yoldaYazisi(Arac a) {
+        if (a.isKazali()) {
+            return "kaza yaptı, ekip bekliyor";
+        }
         String hareket = a.getHiz() < Arac.BEKLEME_HIZI ? "bekliyor" : String.format("yolda, %.0f birim/sn", a.getHiz());
         if (a.isKenarda()) {
             return hareket + ", acil araca yol veriyor";

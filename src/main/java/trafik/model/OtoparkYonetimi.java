@@ -48,7 +48,7 @@ public class OtoparkYonetimi {
         if (a.onunde(o)) {
             return Math.max(0, o.getSeritKonumu() - a.getKonum());
         }
-        List<Serit> rota = harita.rotaBul(a.getSerit(), o);
+        List<Serit> rota = harita.rotaBul(a.getSerit(), o, a);
         if (rota == null) {
             return -1;
         }

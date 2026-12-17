@@ -362,7 +362,7 @@ class SimulasyonTest {
         Serit bas = h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5"));
         SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 2");
         Arac a = aracKoy(sim, bas, 0, dogu);
-        assertEquals(h.rotaBul(bas, dogu), a.getRota(), "araç hesaplanan en kısa rotayı saklar");
+        assertEquals(h.rotaBul(bas, dogu, a), a.getRota(), "araç hesaplanan en kısa rotayı saklar");
         assertSame(a.getRota().get(0), a.getSonrakiSerit());
 
         Serit beklenen = a.getRota().get(0);
@@ -370,7 +370,7 @@ class SimulasyonTest {
             sim.adim(DT);
         }
         assertSame(beklenen, a.getSerit(), "kavşakta rotanın ilk şeridine geçer");
-        assertEquals(h.rotaBul(beklenen, dogu), a.getRota(), "yeni şeritte rota kalan yol olur");
+        assertEquals(h.rotaBul(beklenen, dogu, a), a.getRota(), "yeni şeritte rota kalan yol olur");
     }
 
     @Test
@@ -558,6 +558,40 @@ class SimulasyonTest {
                 assertTrue(arasi >= oncu.getUzunluk(), "t=" + t + " merkezler arası " + arasi);
             }
         }
+    }
+
+    @Test
+    void kaza_seritKapanir_ekipGelir_sonraSeritAcilir() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        SehirGirisi dogu = (SehirGirisi) dugum(h, "Doğu 2");
+        Serit k6k7 = h.seritBul(dugum(h, "K6"), dugum(h, "K7"));
+        Arac kazali = aracKoy(sim, k6k7, 150, dogu);
+        Arac uzaktaki = aracKoy(sim, h.seritBul(dugum(h, "K5"), dugum(h, "K6")), 20, dogu);
+        assertSame(k6k7, uzaktaki.getSonrakiSerit());
+
+        sim.kazaYaptir(kazali);
+        Kaza kaza = k6k7.getKaza();
+        assertTrue(k6k7.isKapali());
+        assertFalse(k6k7.karsiSerit().isKapali(), "yalnızca kazanın olduğu şerit kapanır");
+        assertNotSame(k6k7, uzaktaki.getSonrakiSerit(), "diğer araçlar başka yoldan gider");
+
+        for (double t = 0; t < 60 && !kaza.ekipVardiMi(); t += DT) {
+            sim.adim(DT);
+            assertEquals(150, kazali.getKonum(), "kazalı araç yerinde durur");
+        }
+        assertTrue(kaza.ekipVardiMi(), "polis ve ambulans kaza yerine varır");
+        assertTrue(k6k7.isKapali(), "müdahale bitene kadar şerit kapalı");
+
+        calistir(sim, Kaza.MUDAHALE_SURESI + 0.1);
+        assertFalse(k6k7.isKapali(), "müdahale bitince şerit açılır");
+        assertEquals(AracDurumu.AYRILDI, kazali.getDurum());
+        calistir(sim, 10);
+        for (AcilArac e : kaza.getEkip()) {
+            assertFalse(e.oncelikliMi(), "görevden dönen araç siren çalmaz");
+        }
+        calistir(sim, 60);
+        assertTrue(sim.getAraclar().isEmpty(), "ekip de şehirden çıkar");
     }
 
     /** Uzun koşu: aynı şeritte araçlar üst üste binmez, otopark kapasitesi aşılmaz, trafik akar. */

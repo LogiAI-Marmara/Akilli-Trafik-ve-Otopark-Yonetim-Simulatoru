@@ -62,11 +62,11 @@ public class Kavsak extends Dugum {
         return true;
     }
 
-    /** Gelen şeritlerden içinde acil araç olanın sırası; yoksa -1. */
+    /** Gelen şeritlerden, içinde bu kavşaktan geçecek acil araç olanın sırası; yoksa -1. Hedefi o şeritte olan geçmez. */
     private int acilSeritIndeksi() {
         for (int i = 0; i < getGelenSeritler().size(); i++) {
             for (Arac a : getGelenSeritler().get(i).getAraclar()) {
-                if (a.oncelikliMi()) {
+                if (a.oncelikliMi() && a.getSonrakiSerit() != null) {
                     return i;
                 }
             }
@@ -82,7 +82,7 @@ public class Kavsak extends Dugum {
     }
 
     /**
-     * Yeşilde: gideceği şerit açıksa ve orada ona yer varsa geçer.
+     * Yeşilde: gideceği şerit açıksa ve orada ona yer varsa geçer. Acil araç yer aramaz: şerittekiler kenara çekilir.
      * Sarıda: yalnızca duramayacak kadar yakın ve hızlıysa geçer.
      */
     @Override
@@ -101,7 +101,8 @@ public class Kavsak extends Dugum {
             }
         }
         Serit sonraki = arac.getSonrakiSerit();
-        return sonraki != null && !sonraki.isKapali() && sonraki.yerVarMi(arac.getUzunluk());
+        return sonraki != null && sonraki.girilebilirMi(arac)
+                && (arac.oncelikliMi() || sonraki.yerVarMi(arac.getUzunluk()));
     }
 
     public void setKontrolcu(IsikKontrolcusu kontrolcu) {

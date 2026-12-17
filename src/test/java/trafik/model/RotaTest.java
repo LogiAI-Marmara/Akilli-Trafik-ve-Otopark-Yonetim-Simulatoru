@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /** Harita.rotaBul: en kısa rota, kapalı yoldan geçmez, U dönüşü yapmaz, yol yoksa null. */
 class RotaTest {
+    private static final Arac OTOMOBIL = new Otomobil(0, "#fff", 60);
     private Harita harita;
 
     @BeforeEach
@@ -33,18 +34,18 @@ class RotaTest {
     @Test
     void batidanDoguya_duzSatirBoyuncaGider() {
         Serit bas = harita.seritBul(dugum("Batı 2"), dugum("K5"));
-        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"));
+        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"), OTOMOBIL);
         assertEquals("[K5->K6, K6->K7, K7->K8, K8->Doğu 2]", rota.toString());
     }
 
     @Test
     void kapaliYoldanGecmez_amaHedefeUlasir() {
         Serit bas = harita.seritBul(dugum("Batı 2"), dugum("K5"));
-        double eskiUzunluk = harita.rotaUzunlugu(harita.rotaBul(bas, kapi("Doğu 2")));
+        double eskiUzunluk = harita.rotaUzunlugu(harita.rotaBul(bas, kapi("Doğu 2"), OTOMOBIL));
         Yol kapali = harita.yolBul("K6-K7");
         kapali.setKapali(true);
 
-        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"));
+        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"), OTOMOBIL);
         assertNotNull(rota);
         for (Serit s : rota) {
             assertNotSame(kapali, s.getYol());
@@ -56,7 +57,7 @@ class RotaTest {
     @Test
     void uDonusuYapmaz() {
         Serit bas = harita.seritBul(dugum("K5"), dugum("K6"));
-        List<Serit> rota = harita.rotaBul(bas, kapi("Batı 2"));
+        List<Serit> rota = harita.rotaBul(bas, kapi("Batı 2"), OTOMOBIL);
         assertNotEquals("K6->K5", rota.get(0).toString());
         assertEquals("K5->Batı 2", rota.get(rota.size() - 1).toString());
     }
@@ -65,14 +66,14 @@ class RotaTest {
     void yolYoksa_null() {
         harita.yolBul("Güney 3-K11").setKapali(true);
         Serit bas = harita.seritBul(dugum("Batı 2"), dugum("K5"));
-        assertNull(harita.rotaBul(bas, kapi("Güney 3")));
+        assertNull(harita.rotaBul(bas, kapi("Güney 3"), OTOMOBIL));
     }
 
     @Test
     void otoparkRotasi_otoparkSeridiyleBiter() {
         Otopark merkez = harita.otoparkBul("Merkez");
         Serit bas = harita.seritBul(dugum("Batı 2"), dugum("K5"));
-        List<Serit> rota = harita.rotaBul(bas, merkez);
+        List<Serit> rota = harita.rotaBul(bas, merkez, OTOMOBIL);
         assertSame(merkez.getSerit(), rota.get(rota.size() - 1));
     }
 
@@ -86,7 +87,15 @@ class RotaTest {
         for (int i = 0; i < 12; i++) {
             new Otomobil(i, "#fff", 60).seriteGir(k6k7, 200 - i * 15);
         }
-        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"));
+        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"), OTOMOBIL);
         assertFalse(rota.contains(k6k7));
+    }
+
+    @Test
+    void acilArac_kapaliYoldanGecer() {
+        harita.yolBul("K6-K7").setKapali(true);
+        Serit bas = harita.seritBul(dugum("Batı 2"), dugum("K5"));
+        List<Serit> rota = harita.rotaBul(bas, kapi("Doğu 2"), new Ambulans(1));
+        assertEquals("[K5->K6, K6->K7, K7->K8, K8->Doğu 2]", rota.toString());
     }
 }

@@ -97,6 +97,9 @@ public class KontrolPaneli extends VBox {
         Button itfaiye = acilDugme("İtfaiye");
         itfaiye.setOnAction(e -> uygulama.acilAracGonder(new Itfaiye(uygulama.getSimulasyon().yeniId())));
 
+        Button kaza = dugme("Kaza oluştur");
+        kaza.setOnAction(e -> uygulama.kazaOlustur());
+
         HBox isikSecici = modSecici(sabitIsik, akilliIsik);
         sabitIsik.setOnAction(e -> modlariUygula());
         akilliIsik.setOnAction(e -> modlariUygula());
@@ -139,6 +142,7 @@ public class KontrolPaneli extends VBox {
 
         VBox kontrol = sekmeIcerigi(
                 bolum("ACİL ARAÇ GÖNDER"), satir(ambulans, polis, itfaiye),
+                bolum("OLAY ÇIKAR"), satir(kaza),
                 bolum("TRAFİK IŞIKLARI"), isikSecici,
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,

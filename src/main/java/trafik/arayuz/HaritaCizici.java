@@ -24,6 +24,7 @@ import trafik.model.Bildirim;
 import trafik.model.Harita;
 import trafik.model.IsikRengi;
 import trafik.model.Kavsak;
+import trafik.model.Kaza;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
@@ -100,6 +101,8 @@ public class HaritaCizici {
     private static final double BARIYER_UZAKLIGI = 6;
     private static final int BARIYER_PARCASI = 6;
     private static final double BARIYER_KALINLIGI = 4;
+    /** Kaza etiketi şerit ortasından bu kadar sağda, yolun dışındadır. */
+    private static final double KAZA_ETIKETI_UZAKLIGI = 24;
     /** Yol çalışması: yolun ortasındaki çukur ve çevresindeki koniler. */
     private static final double CUKUR_BOYU = 140;
     private static final double CUKUR_ENI = 14;
@@ -239,6 +242,10 @@ public class HaritaCizici {
             cember(g, m, SECIM_HALKASI_YARICAPI);
         }
         isiklariCiz(g, harita, sim.isAkilliTrafik());
+        for (Yol y : harita.getYollar()) {
+            kazaEtiketiCiz(g, y.getGidis());
+            kazaEtiketiCiz(g, y.getDonus());
+        }
         for (Otopark o : harita.getOtoparklar()) {
             bildirimleriCiz(g, o, sim.getSure());
         }
@@ -287,6 +294,35 @@ public class HaritaCizici {
             if (y.isKapali()) {
                 kapaliYolCiz(g, y);
             }
+            kazaCiz(g, y.getGidis());
+            kazaCiz(g, y.getDonus());
+        }
+    }
+
+    /** Kaza olan şeridi kırmızıya boyar ve başına bariyer koyar. */
+    private void kazaCiz(GraphicsContext g, Serit s) {
+        if (s.getKaza() != null) {
+            double yari = Serit.GENISLIK / 2;
+            dortgen(g, s, 0, s.getUzunluk(), -yari, yari, KAPALI_YOL, null, 0);
+            bariyerCiz(g, s, BARIYER_UZAKLIGI, -yari, yari);
+        }
+    }
+
+    /** Kaza yerinin karşısında, yolun dışında ne olduğunu yazan etiket. */
+    private void kazaEtiketiCiz(GraphicsContext g, Serit s) {
+        Kaza k = s.getKaza();
+        if (k != null) {
+            String yazi = k.ekipVardiMi() ? "KAZA  ·  müdahale " + (int) Math.ceil(k.getKalanSure()) + " sn" : "KAZA  ·  ekip yolda";
+            etiket(g, yazi, s.kenarNoktasi(k.getArac().getKonum(), KAZA_ETIKETI_UZAKLIGI), Color.WHITE, KIRMIZI);
+        }
+    }
+
+    /** Yolu enine kesen kırmızı-beyaz bariyer: şeridin konum noktasında, ic ile dis arasında. */
+    private static void bariyerCiz(GraphicsContext g, Serit s, double konum, double ic, double dis) {
+        double parca = (dis - ic) / BARIYER_PARCASI;
+        for (int i = 0; i < BARIYER_PARCASI; i++) {
+            cizgi(g, s.kenarNoktasi(konum, ic + i * parca), s.kenarNoktasi(konum, ic + (i + 1) * parca),
+                    BARIYER_KALINLIGI, i % 2 == 0 ? KIRMIZI : BARIYER_BEYAZ);
         }
     }
 
@@ -310,14 +346,9 @@ public class HaritaCizici {
         Serit s = y.getGidis();
         cizgi(g, yolOrtasi(s, 0), yolOrtasi(s, s.getUzunluk()), ASFALT_GENISLIGI, KAPALI_YOL);
         // iki uçta, yolu boydan boya kesen kırmızı-beyaz bariyer
-        double parca = ASFALT_GENISLIGI / BARIYER_PARCASI;
-        for (double konum : new double[] {BARIYER_UZAKLIGI, s.getUzunluk() - BARIYER_UZAKLIGI}) {
-            for (int i = 0; i < BARIYER_PARCASI; i++) {
-                double yan = -ASFALT_GENISLIGI / 2 + i * parca - Serit.YOL_ORTASINA_UZAKLIK;
-                cizgi(g, s.kenarNoktasi(konum, yan), s.kenarNoktasi(konum, yan + parca),
-                        BARIYER_KALINLIGI, i % 2 == 0 ? KIRMIZI : BARIYER_BEYAZ);
-            }
-        }
+        double ic = -ASFALT_GENISLIGI / 2 - Serit.YOL_ORTASINA_UZAKLIK;
+        bariyerCiz(g, s, BARIYER_UZAKLIGI, ic, ic + ASFALT_GENISLIGI);
+        bariyerCiz(g, s, s.getUzunluk() - BARIYER_UZAKLIGI, ic, ic + ASFALT_GENISLIGI);
         Nokta orta = yolOrtasi(s, s.getUzunluk() / 2);
         if (y.isCalismaVar()) {
             calismaCiz(g, s);
@@ -584,7 +615,7 @@ public class HaritaCizici {
     }
 
     private void ipucuCiz(GraphicsContext g, double h) {
-        String yazi = "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
+        String yazi = "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat, yol çalışması ya da kaza";
         bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
     }
 

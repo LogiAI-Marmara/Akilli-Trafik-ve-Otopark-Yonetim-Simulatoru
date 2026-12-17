@@ -26,6 +26,7 @@ public class Serit {
     private final double yonY;
     private final double uzunluk;
     private final List<Arac> araclar = new ArrayList<>();
+    private Kaza kaza;              // şeritte kaza yoksa null
     private Arac kavsagaSonGiren;   // bu şeritten kavşağa en son giren araç
 
     /** Şeridin geometrisini hesaplar ve kendini iki düğüme tanıtır. */
@@ -176,7 +177,21 @@ public class Serit {
         return yol.getGidis() == this ? yol.getDonus() : yol.getGidis();
     }
 
-    public boolean isKapali() { return yol.isKapali(); }
+    /** Yol kapalıysa ya da bu şeritte kaza varsa kapalıdır. */
+    public boolean isKapali() { return yol.isKapali() || kaza != null; }
+
+    /**
+     * Bu araç şeride girebilir mi? Kapalı yola yalnızca acil araç, kaza olan şeride yalnızca o kazaya giden ekip girer.
+     */
+    public boolean girilebilirMi(Arac a) {
+        if (kaza != null) {
+            return a.getHedef() == kaza;
+        }
+        return !yol.isKapali() || a.oncelikliMi();
+    }
+
+    void setKaza(Kaza k) { kaza = k; }
+    public Kaza getKaza() { return kaza; }
     public Yol getYol() { return yol; }
     public Dugum getBaslangic() { return baslangic; }
     public Dugum getBitis() { return bitis; }

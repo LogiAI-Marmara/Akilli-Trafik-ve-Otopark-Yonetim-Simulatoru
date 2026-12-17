@@ -160,7 +160,14 @@ public class Uygulama extends Application {
         MenuItem calisma = new MenuItem("Yol çalışması başlat (2 saat)");
         calisma.setDisable(y.isKapali());
         calisma.setOnAction(o -> simulasyon.yolCalismasiBaslat(y, Simulasyon.YOL_CALISMASI_SURESI));
-        menu.getItems().setAll(kapat, calisma);
+        MenuItem kaza = new MenuItem("Bu yolda kaza oluştur");
+        kaza.setOnAction(o -> {
+            if (!simulasyon.kazaOlustur(y)) {
+                uyar(Alert.AlertType.INFORMATION, "Kaza oluşturulamadı",
+                        "Bu yolda uygun araç yok: araç kavşaktan çıkıp biraz ilerlemiş olmalı, şeritte başka kaza olmamalı.");
+            }
+        });
+        menu.getItems().setAll(kapat, calisma, kaza);
         menu.show(pencere, e.getScreenX(), e.getScreenY());
     }
 
@@ -184,6 +191,12 @@ public class Uygulama extends Application {
     public void acilAracGonder(AcilArac a) {
         if (!simulasyon.acilAracGonder(a)) {
             uyar(Alert.AlertType.INFORMATION, a.getTurAdi() + " gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
+        }
+    }
+
+    public void kazaOlustur() {
+        if (!simulasyon.kazaOlustur()) {
+            uyar(Alert.AlertType.INFORMATION, "Kaza oluşturulamadı", "Şu anda yolda uygun bir araç yok, biraz sonra yeniden deneyin.");
         }
     }
 

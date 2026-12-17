@@ -2,6 +2,8 @@ package trafik.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 /** Işık kararları: sabit süreli sıra, akıllı kontrolde bekleyene göre seçim, ambulans önceliği. */
@@ -80,7 +82,9 @@ class IsikTest {
     @Test
     void ambulansGelenYoneHemenYesilVerilir() {
         kur(new SabitSureliKontrol());
-        new Ambulans(9).seriteGir(dogu, 20);
+        Ambulans ambulans = new Ambulans(9);
+        ambulans.seriteGir(dogu, 20);
+        ambulans.setRota(List.of(bati.karsiSerit()));
         bekle(0.5);
         assertEquals(IsikRengi.SARI, kavsak.isikRengi(bati), "yeşil ambulansın yönünde değilse hemen sarıya geçer");
         bekle(1.5);

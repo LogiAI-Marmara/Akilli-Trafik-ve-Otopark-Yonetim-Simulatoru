@@ -33,6 +33,8 @@ class AracCizici {
     private static final double OTOMOBIL_GENISLIGI = 9;
     private static final double ACIL_ARAC_GENISLIGI = 10;
     private static final double GOVDE_KOSESI = 4;
+    /** Kaza yapan araç yola bu kadar çapraz durur (derece). */
+    private static final double KAZA_SAVRULMASI = 28;
     /** Gölge gövdenin bu kadar sağına ve arkasına düşer. */
     private static final double GOLGE_KAYMASI = 1.5;
     /** Tavan ve camlar gövde kenarından bu kadar içeridedir. */
@@ -74,7 +76,7 @@ class AracCizici {
 
         g.save();
         g.translate(m.getX(), m.getY());
-        g.rotate(Math.toDegrees(a.getAci()));
+        g.rotate(Math.toDegrees(a.getAci()) + (a.isKazali() ? KAZA_SAVRULMASI : 0));
 
         if (yolda) {
             farIsigiCiz(g, l, w);
@@ -83,6 +85,10 @@ class AracCizici {
             cakarIsigiCiz(g, zaman);
         }
         govdeCiz(g, Color.web(a.getRenk()), l, w);
+        if (a.isKazali() && yanikMi(zaman, SINYAL_PERIYODU)) {       // dörtlüler
+            sinyalCiz(g, l, w, 1);
+            sinyalCiz(g, l, w, -1);
+        }
         if (yolda && a.isFrenliyor()) {
             frenLambalariCiz(g, l, w);
         }
@@ -178,6 +184,9 @@ class AracCizici {
         g.fillRect(-l / 2 + IC_PAY, -SERIT_KALINLIGI / 2, l - 2 * IC_PAY, SERIT_KALINLIGI);
         if (a instanceof Itfaiye) {
             merdivenCiz(g, l);
+        }
+        if (!a.oncelikliMi()) {
+            return;                       // görevden dönüyor, çakar kapalı
         }
         boolean kirmizi = yanikMi(zaman, CAKAR_PERIYODU);
         double yariGenislik = w / 2 - IC_PAY;

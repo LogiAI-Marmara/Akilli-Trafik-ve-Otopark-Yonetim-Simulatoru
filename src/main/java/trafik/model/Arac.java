@@ -45,6 +45,7 @@ public abstract class Arac {
     private boolean parkEtmekIstiyor; // park edene ya da şehirden çıkana kadar sürer
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
+    private boolean kazali;           // kaza yaptı, ekip gelene kadar yerinde durur
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
     private double parkKalanSure;
@@ -140,6 +141,12 @@ public abstract class Arac {
         parkEtmekIstiyor = false;
         durum = AracDurumu.PARKA_GIRIYOR;
         kayma = 0;
+        hiz = 0;
+    }
+
+    /** Olduğu yerde durur ve kaldırılana kadar hareket etmez. */
+    void kazaYap() {
+        kazali = true;
         hiz = 0;
     }
 
@@ -279,6 +286,7 @@ public abstract class Arac {
     public Hedef getHedef() { return hedef; }
     /** Hedef bir otoparksa o otopark, değilse null. */
     public Otopark getHedefOtopark() { return hedef instanceof Otopark o ? o : null; }
+    public boolean isKazali() { return kazali; }
     public boolean isEngelli() { return engelli; }
     public boolean isParkEtmekIstiyor() { return parkEtmekIstiyor; }
     public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }

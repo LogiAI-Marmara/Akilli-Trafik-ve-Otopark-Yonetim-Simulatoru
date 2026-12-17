@@ -112,12 +112,12 @@ public class Harita {
     }
 
     /**
-     * Başlangıç şeridinin sonundan hedefin şeridine giden en kısa rota (hedefin şeridi dahil); yoksa null.
+     * a aracının, başlangıç şeridinin sonundan hedefin şeridine gidebileceği en kısa rota (hedefin şeridi dahil); yoksa null.
      * Dijkstra: şeritleri düğüm sayarak en ucuz yolu bulur.
      * Her turda henüz işlenmemişler içinde en düşük maliyetli şerit seçilir ve devam şeritlerinin maliyeti güncellenir.
      * Hedefin şeridine ulaşınca 'onceki' bağlantılarından rota geri çıkarılır.
      */
-    public List<Serit> rotaBul(Serit baslangic, Hedef hedef) {
+    public List<Serit> rotaBul(Serit baslangic, Hedef hedef, Arac a) {
         Map<Serit, Double> maliyet = new HashMap<>();
         Map<Serit, Serit> onceki = new HashMap<>();
         List<Serit> islenecek = new ArrayList<>();
@@ -141,7 +141,7 @@ public class Harita {
                 return rota;
             }
             for (Serit d : devamSeritleri(s)) {
-                if (d.isKapali()) {
+                if (!d.girilebilirMi(a)) {
                     continue;
                 }
                 double yeni = maliyet.get(s) + seritMaliyeti(d);

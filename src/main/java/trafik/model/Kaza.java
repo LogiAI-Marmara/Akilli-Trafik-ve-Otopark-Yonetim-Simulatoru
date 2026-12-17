@@ -1,0 +1,58 @@
+package trafik.model;
+
+import java.util.List;
+
+/**
+ * Bir şeritteki kaza. Şerit kapanır; polis ve ambulans kazalı aracın arkasına varınca müdahale başlar,
+ * süre dolunca araç kaldırılır ve şerit açılır. Ekip için bir hedeftir: rotasını ona göre bulur.
+ */
+public class Kaza implements Hedef {
+    /** İki ekip de vardıktan sonra müdahale bu kadar sürer (sn). */
+    public static final double MUDAHALE_SURESI = 12;
+    /** Kaza yerine bu kadar yakında duran ekip varmış sayılır: ikinci araç birincinin arkasında durur. */
+    public static final double VARIS_MESAFESI = 60;
+
+    private final Arac arac;
+    private final Serit serit;
+    private final List<AcilArac> ekip;
+    private double kalanSure = MUDAHALE_SURESI;
+
+    Kaza(Arac arac, List<AcilArac> ekip) {
+        this.arac = arac;
+        this.serit = arac.getSerit();
+        this.ekip = ekip;
+    }
+
+    /** Ekibin hepsi geldi mi (aynı şeritte, kazanın yakınında duruyor mu)? */
+    public boolean ekipVardiMi() {
+        for (AcilArac a : ekip) {
+            if (a.getSerit() != serit || a.getHiz() >= Arac.BEKLEME_HIZI
+                    || getSeritKonumu() - a.getKonum() > VARIS_MESAFESI) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Ekip vardıysa müdahaleyi dt saniye ilerletir; bittiyse true. */
+    boolean mudahaleyiIlerlet(double dt) {
+        if (ekipVardiMi()) {
+            kalanSure -= dt;
+        }
+        return kalanSure <= 0;
+    }
+
+    @Override
+    public String getAd() { return "Kaza yeri " + serit; }
+    @Override
+    public Serit getSerit() { return serit; }
+    /** Ekip kazalı aracın arkasında, güvenli mesafede durur. */
+    @Override
+    public double getSeritKonumu() { return arac.getKonum() - arac.getUzunluk() - Serit.GUVENLI_MESAFE; }
+    @Override
+    public boolean durulurMu() { return true; }
+
+    public Arac getArac() { return arac; }
+    public List<AcilArac> getEkip() { return ekip; }
+    public double getKalanSure() { return kalanSure; }
+}
