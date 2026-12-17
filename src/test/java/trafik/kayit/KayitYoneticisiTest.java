@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
 import trafik.model.Otopark;
 import trafik.model.OtoparkKaydi;
@@ -27,6 +28,7 @@ class KayitYoneticisiTest {
         Simulasyon sim = new Simulasyon();
         sim.setSure(125.5);
         sim.setYogunluk(45);
+        sim.setHava(HavaDurumu.KARLI);
         sim.setAkilliTrafik(false);
         sim.setAkilliOtopark(false);
         sim.istatistigiYukle(new Istatistik(10, 8, 5, 1, 2, 300, 40, 8));
@@ -47,6 +49,7 @@ class KayitYoneticisiTest {
 
         assertEquals(125.5, yuklenen.getSure());
         assertEquals(45, yuklenen.getYogunluk());
+        assertEquals(HavaDurumu.KARLI, yuklenen.getHava());
         assertFalse(yuklenen.isAkilliTrafik());
         assertFalse(yuklenen.isAkilliOtopark());
         Istatistik i = yuklenen.getIstatistik();

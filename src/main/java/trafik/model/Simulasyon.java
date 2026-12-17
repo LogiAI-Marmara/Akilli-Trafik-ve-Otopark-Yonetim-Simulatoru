@@ -47,6 +47,7 @@ public class Simulasyon {
     private final LinkedList<String> olaylar = new LinkedList<>();   // en yenisi başta
 
     private boolean akilliTrafik;
+    private HavaDurumu hava = HavaDurumu.ACIK;
     private double sure = 0;
     private double yogunluk = 30;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
     private double uretimSayaci = 0;
@@ -174,6 +175,7 @@ public class Simulasyon {
     private void yoldaIlerlet(Arac a, double dt) {
         Serit s = a.getSerit();
         sikismayiCoz(a);
+        a.setHava(hava);
         a.yanaKay(dt, yolVerme.yanHedefi(a));
         // arkadan acil araç gelen kenarda durur; karşıdan gelene yol veren kenardan yoluna devam eder
         boolean yolVeriyor = yolVerme.arkadanGeliyor(a);
@@ -480,6 +482,13 @@ public class Simulasyon {
         sure += Takvim.BIR_SAAT;
     }
 
+    public void setHava(HavaDurumu hava) {
+        if (hava != this.hava) {
+            olayEkle("Hava: " + hava.getAd());
+        }
+        this.hava = hava;
+    }
+
     public void setYogunluk(double yogunluk) {
         this.yogunluk = yogunluk;
     }
@@ -564,6 +573,7 @@ public class Simulasyon {
     public Istatistik getIstatistik() { return istatistik; }
     public List<Arac> getAraclar() { return araclar; }
     public List<String> getOlaylar() { return olaylar; }
+    public HavaDurumu getHava() { return hava; }
     public double getSure() { return sure; }
     public double getYogunluk() { return yogunluk; }
     /** Günün saatine göre şu anda dakikada şehre giren araç. */

@@ -10,7 +10,7 @@ import java.util.List;
 public abstract class Arac {
     /** Hızlanma (birim/sn²). */
     public static final double IVME = 60;
-    /** Fren gücü (birim/sn²): durma mesafesi = hız² / (2 * FREN_IVMESI). */
+    /** Kuru yolda fren gücü (birim/sn²): durma mesafesi = hız² / (2 * fren). */
     public static final double FREN_IVMESI = 120;
     /** Bu hızın altındaki araç "bekliyor" sayılır. */
     public static final double BEKLEME_HIZI = 3;
@@ -36,6 +36,7 @@ public abstract class Arac {
     private double konum;
     private double hiz;
     private boolean frenliyor;
+    private HavaDurumu hava = HavaDurumu.ACIK;
     /** Şu anki şeritten sonra sırayla gidilecek şeritler; ilki kavşakta geçilecek şerittir. */
     private List<Serit> rota = new ArrayList<>();
 
@@ -62,7 +63,7 @@ public abstract class Arac {
         this.uzunluk = uzunluk;
     }
 
-    /** Bu aracın çıkabileceği en yüksek hız (birim/sn). */
+    /** Bu aracın kuru yolda çıkabileceği en yüksek hız (birim/sn). */
     public abstract double getMaxHiz();
 
     /** Ekranda görünen tür adı. */
@@ -79,7 +80,7 @@ public abstract class Arac {
      */
     public void ilerle(double dt, double bosluk) {
         bosluk = Math.max(0, bosluk);
-        double hedefHiz = Math.min(getMaxHiz(), Math.sqrt(2 * FREN_IVMESI * bosluk));
+        double hedefHiz = Math.min(getMaxHiz() * hava.getHizKatsayisi(), Math.sqrt(2 * frenIvmesi() * bosluk));
         frenliyor = hedefHiz < hiz || hiz < BEKLEME_HIZI;
         if (hiz < hedefHiz) {
             hiz = Math.min(hedefHiz, hiz + IVME * dt);
@@ -97,7 +98,11 @@ public abstract class Arac {
 
     /** Şu anki hızla tam fren yapınca durmak için gereken mesafe. */
     public double durmaMesafesi() {
-        return hiz * hiz / (2 * FREN_IVMESI);
+        return hiz * hiz / (2 * frenIvmesi());
+    }
+
+    private double frenIvmesi() {
+        return FREN_IVMESI * hava.getFrenKatsayisi();
     }
 
     // ---- Durum değişiklikleri: yalnızca Simulasyon (aynı paket) çağırır ----
@@ -179,6 +184,7 @@ public abstract class Arac {
 
     /** Aracın izleyeceği rotayı (şu anki şeritten sonraki şeritler) verir. */
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
+    void setHava(HavaDurumu h) { hava = h; }
     void setHedef(Hedef h) { hedef = h; }
     void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
     void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }

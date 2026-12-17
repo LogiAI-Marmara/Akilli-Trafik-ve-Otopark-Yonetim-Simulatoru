@@ -177,6 +177,7 @@ public class Uygulama extends Application {
         yeni.setAkilliTrafik(simulasyon.isAkilliTrafik());
         yeni.setAkilliOtopark(simulasyon.isAkilliOtopark());
         yeni.setYogunluk(simulasyon.getYogunluk());
+        yeni.setHava(simulasyon.getHava());
         simulasyonuDegistir(yeni);
     }
 

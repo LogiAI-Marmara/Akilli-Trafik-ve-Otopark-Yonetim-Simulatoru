@@ -13,6 +13,7 @@ import java.util.List;
 
 import trafik.model.Arac;
 import trafik.model.Harita;
+import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
 import trafik.model.Otopark;
 import trafik.model.OtoparkKaydi;
@@ -46,6 +47,7 @@ public class KayitYoneticisi {
         satirlar.add("sure=" + sim.getSure());
         satirlar.add("sonrakiId=" + sim.getSonrakiId());
         satirlar.add("yogunluk=" + sim.getYogunluk());
+        satirlar.add("hava=" + sim.getHava());
         satirlar.add("akilliTrafik=" + sim.isAkilliTrafik());
         satirlar.add("akilliOtopark=" + sim.isAkilliOtopark());
         Istatistik i = sim.getIstatistik();
@@ -121,6 +123,7 @@ public class KayitYoneticisi {
             case "sure" -> sim.setSure(Double.parseDouble(deger));
             case "sonrakiId" -> sim.sonrakiIdYukle(Integer.parseInt(deger));
             case "yogunluk" -> sim.setYogunluk(Double.parseDouble(deger));
+            case "hava" -> sim.setHava(havaBul(deger));
             case "akilliTrafik" -> sim.setAkilliTrafik(mantiksal(deger));
             case "akilliOtopark" -> sim.setAkilliOtopark(mantiksal(deger));
             case "istatistik" -> {
@@ -158,6 +161,15 @@ public class KayitYoneticisi {
             }
             default -> throw new KayitHatasi("bilinmeyen anahtar: " + anahtar);
         }
+    }
+
+    private static HavaDurumu havaBul(String ad) throws KayitHatasi {
+        for (HavaDurumu h : HavaDurumu.values()) {
+            if (h.name().equals(ad)) {
+                return h;
+            }
+        }
+        throw new KayitHatasi("bilinmeyen hava durumu: " + ad);
     }
 
     private static Yol yolBul(Harita harita, String ad) throws KayitHatasi {

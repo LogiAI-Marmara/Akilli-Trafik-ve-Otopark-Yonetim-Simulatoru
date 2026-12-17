@@ -51,4 +51,16 @@ class AracHareketTest {
         }
         assertEquals(60.0 * 60 / (2 * 120), a.durmaMesafesi(), 1e-9);
     }
+
+    @Test
+    void kardaYavasGider_amaDurmasiDahaUzunSurer() {
+        // hız 60 * 0,7 = 42; fren 120 * 0,35 = 42; durma mesafesi 42 * 42 / (2 * 42) = 21 (kuru yolda 15)
+        Otomobil a = new Otomobil(1, "#fff", 60);
+        a.setHava(HavaDurumu.KARLI);
+        for (int i = 0; i < 20; i++) {
+            a.ilerle(0.1, Double.MAX_VALUE);
+        }
+        assertEquals(42, a.getHiz(), 1e-9);
+        assertEquals(21, a.durmaMesafesi(), 1e-9);
+    }
 }

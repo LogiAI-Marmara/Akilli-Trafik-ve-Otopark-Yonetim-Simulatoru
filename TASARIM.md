@@ -86,6 +86,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `AcilArac` | **abstract**, Arac'tan türer | Göreve giden araç: park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar, araçlar yol verir |
 | `Ambulans`, `Polis`, `Itfaiye` | AcilArac'tan türer | Yalnızca boy, hız, renk ve adda ayrılır |
 | `YolVerme` | sınıf | Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman ortadan gider |
+| `HavaDurumu` | enum | ACIK, YAGMURLU, KARLI; her birinin hız ve fren katsayısı |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
 | `IsikRengi` | enum | YESIL, SARI, KIRMIZI |
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
@@ -114,6 +115,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Baslat` | `main` metodu; JavaFX'i başlatır (tek jar paketinde ana sınıf budur) |
 | `Uygulama` | `Application`'dan türer; pencere, üst çubuk, animasyon döngüsü (`AnimationTimer`), fare tıklamaları |
 | `HaritaCizici` | Canvas üzerine yolları, ışıkları, otoparkları, seçili aracın rotasını ve yazıları çizer; süsleri ve araçları aşağıdaki sınıflara çizdirir. Yol genişliği modeldeki `Serit.GENISLIK`'ten türetilir |
+| `HavaCizici` | Haritanın üstüne yağmur ya da kar çizer |
 | `SehirSusleri` | Şehrin süsleri: bloklar, binalar, park ağaçları, gölet (sabit tohumla rastgele yerleşim; modelde yoktur) |
 | `Bina` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
 | `Agac` | Parktaki süs ağacı |
@@ -144,6 +146,8 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      - şeridin sonundaki düğüm `gecisIzniVar` vermiyorsa şerit sonuna (durma çizgisi) kadar.
      Sonra `arac.ilerle(dt, bosluk)`:
      `hedefHiz = min(maxHiz, sqrt(2 * 120 * bosluk))` (durma mesafesi formülü: bu hızla gidersem bosluk içinde durabilirim).
+     Hava durumu iki sayıyı da küçültür: yağmurda en yüksek hız x 0,85 ve fren x 0,6; karda hız x 0,7 ve fren x 0,35.
+     Araç yavaşlasa da frenleme mesafesi uzar (yağmurda yaklaşık 1,2, karda 1,4 kat), bu yüzden kırmızıya daha erken yavaşlar.
      Hız hedefin altındaysa 60 birim/sn² ivmeyle artar, üstündeyse hemen hedefe iner. Araç bosluk'tan fazla ilerleyemez.
      Hız 3'ün altındaysa bekleme süresine eklenir.
    - Otopark girişine vardıysa `Otopark.parkEt` denenir: başarılıysa ücret alınır, durum PARKA_GIRIYOR olur.
@@ -211,6 +215,7 @@ Her satır `anahtar=deger`:
 kayitTarihi=2026-12-11 23:40
 sure=312.5
 yogunluk=30.0
+hava=ACIK
 akilliTrafik=true
 akilliOtopark=true
 istatistik=giren;cikan;parkEden;parkBulamayan;yenidenYonlendirme;gelir;toplamBekleme;beklemeOlculen
@@ -242,6 +247,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 **Kontrol paneli** (üç sekme: Kontrol, İstatistik, Olaylar; saat ve başlat/duraklat hep üstte)
 - Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans / Polis / İtfaiye gönder, Kaydet, Yükle.
 - Simülasyon hızı (0,5x-4x), trafik yoğunluğu (araç/dk, 5-60; saat katsayısı ve sonuç yanında yazar).
+- Hava durumu: Açık / Yağmurlu / Karlı.
 - Trafik modu: Sabit süreli / Akıllı. Otopark modu: Klasik / Akıllı.
 - İstatistikler: şehirdeki araç, şu an bekleyen araç, ortalama bekleme, park eden, park bulamayan, dolu otoparktan dönen, toplam gelir.
 - Son 2 takvim saatinde (120 sn) bekleyen araç sayısı grafiği (LineChart).
@@ -249,7 +255,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Olay günlüğü (son olaylar).
 
 **Fare**
-- Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu ve beklemesini gösteren balon aracı izler.
+- Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini ve fren mesafesini gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
 - Otoparka tıkla: penceresi açılır: giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
 - Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Her durumda bütün araçlar yön seçimini yeniler.
 
@@ -271,7 +277,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
-takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
+takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,

@@ -25,6 +25,7 @@ import javafx.util.StringConverter;
 import trafik.model.Ambulans;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
+import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
 import trafik.model.Itfaiye;
 import trafik.model.Otopark;
@@ -45,6 +46,7 @@ public class KontrolPaneli extends VBox {
     private final ToggleButton akilliIsik = new ToggleButton("Akıllı");
     private final ToggleButton klasikOtopark = new ToggleButton("Klasik");
     private final ToggleButton akilliOtopark = new ToggleButton("Akıllı");
+    private final ToggleButton[] havaDugmeleri = new ToggleButton[HavaDurumu.values().length];
     private final Slider yogunluk = new Slider(5, 60, 30);
     private final Slider hiz = new Slider(0.5, 4, 1);
     private final Label yogunlukYazisi = new Label();
@@ -102,6 +104,12 @@ public class KontrolPaneli extends VBox {
         klasikOtopark.setOnAction(e -> modlariUygula());
         akilliOtopark.setOnAction(e -> modlariUygula());
 
+        for (HavaDurumu h : HavaDurumu.values()) {
+            ToggleButton b = new ToggleButton(h.getAd());
+            b.setOnAction(e -> uygulama.getSimulasyon().setHava(h));
+            havaDugmeleri[h.ordinal()] = b;
+        }
+
         yogunluk.valueProperty().addListener((o, eski, yeni) -> {
             uygulama.getSimulasyon().setYogunluk(yeni.doubleValue());
             kaydiriciYazilari();
@@ -135,6 +143,7 @@ public class KontrolPaneli extends VBox {
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,
                 aciklama("Akıllı: araca boş yeri olan en yakın otoparkta yer ayrılır, boşuna dolaşmaz."),
+                bolum("HAVA DURUMU"), modSecici(havaDugmeleri),
                 bolum("TRAFİK YOĞUNLUĞU"), yogunlukYazisi, yogunluk,
                 bolum("SİMÜLASYON HIZI"), hizYazisi, hiz,
                 bolum("KAYIT"), satir(kaydet, yukle), kayitDurumu);
@@ -180,18 +189,18 @@ public class KontrolPaneli extends VBox {
         return h;
     }
 
-    private HBox modSecici(ToggleButton klasik, ToggleButton akilli) {
+    /** Yan yana düğmelerden biri hep seçili; son düğme vurgu renginde (akıllı modlar sondadır). */
+    private HBox modSecici(ToggleButton... dugmeler) {
         ToggleGroup grup = new ToggleGroup();
-        klasik.setToggleGroup(grup);
-        akilli.setToggleGroup(grup);
-        akilli.getStyleClass().add("akilli");
+        grup.getToggles().addAll(dugmeler);
+        dugmeler[dugmeler.length - 1].getStyleClass().add("akilli");
         // seçili düğmeye yeniden tıklanınca seçim kalkmasın
         grup.selectedToggleProperty().addListener((o, eski, yeni) -> {
             if (yeni == null) {
                 grup.selectToggle(eski);
             }
         });
-        HBox h = satir(klasik, akilli);
+        HBox h = satir(dugmeler);
         h.getStyleClass().add("mod-secici");
         return h;
     }
@@ -206,6 +215,7 @@ public class KontrolPaneli extends VBox {
         Label l = new Label(yazi);
         l.getStyleClass().add("aciklama");
         l.setWrapText(true);
+        l.setMinHeight(Region.USE_PREF_SIZE);      // panel dolunca yazı kırpılmasın, panel kaysın
         return l;
     }
 
@@ -270,6 +280,7 @@ public class KontrolPaneli extends VBox {
         Simulasyon sim = uygulama.getSimulasyon();
         (sim.isAkilliTrafik() ? akilliIsik : sabitIsik).setSelected(true);
         (sim.isAkilliOtopark() ? akilliOtopark : klasikOtopark).setSelected(true);
+        havaDugmeleri[sim.getHava().ordinal()].setSelected(true);
         yogunluk.setValue(sim.getYogunluk());
         kaydiriciYazilari();
         bekleyenSerisi.getData().clear();

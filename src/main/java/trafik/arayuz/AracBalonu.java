@@ -32,7 +32,8 @@ class AracBalonu extends VBox {
         }
         baslik.setText(a.toString());
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
-                + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi()));
+                + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
+                + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi()));
         Pane harita = (Pane) getParent();
         setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
         setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));

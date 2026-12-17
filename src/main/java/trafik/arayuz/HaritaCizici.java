@@ -66,6 +66,7 @@ public class HaritaCizici {
     private static final Color ETIKET_ZEMINI = ARKA.deriveColor(0, 1, 1, 0.85);
     private static final Color SOKAK_LAMBASI = AMBER.deriveColor(0, 1, 1, 0.11);
     private static final Color SAYI_KUTUSU = ISIK_KUTUSU.deriveColor(0, 1, 1, 0.85);
+    private static final Color FREN_SERIDI = KIRMIZI.deriveColor(0, 1, 1, 0.55);
     private static final Color ROTA = AMBER.deriveColor(0, 1, 1, 0.9);
     /** Trafik ışığının çevresine yayılan parıltı, lambanın bu kadar saydam hâlidir. */
     private static final double ISIK_PARILTI_OPAKLIGI = 0.55;
@@ -155,6 +156,8 @@ public class HaritaCizici {
     private static final double NABIZ_KALINLIGI = 2;
     private static final double HEDEF_NOKTASI_YARICAPI = 3;
 
+    private static final double FREN_SERIDI_YARI_ENI = 4.5;
+
     // ---- Yazı kutuları ----
     private static final double ETIKET_YAN_PAYI = 6;
     private static final double ETIKET_BOYU = 16;
@@ -169,6 +172,7 @@ public class HaritaCizici {
 
     private final Canvas canvas;
     private final AracCizici aracCizici = new AracCizici();
+    private final HavaCizici havaCizici = new HavaCizici();
     private SehirSusleri susler;
     private Harita susHaritasi;      // süsler bu harita için hazırlandı
     private double olcek = 1;
@@ -219,6 +223,7 @@ public class HaritaCizici {
         }
         if (secili != null) {
             rotaCiz(g, secili, zaman);
+            frenMesafesiCiz(g, secili);
         }
         for (Arac a : sim.getAraclar()) {
             aracCizici.ciz(g, a, zaman);
@@ -234,6 +239,7 @@ public class HaritaCizici {
         for (Otopark o : harita.getOtoparklar()) {
             bildirimleriCiz(g, o, sim.getSure());
         }
+        havaCizici.ciz(g, sim.getHava(), zaman);
         kapiEtiketleriCiz(g, harita);
         g.restore();
 
@@ -538,6 +544,14 @@ public class HaritaCizici {
         daire(g, hedef, HEDEF_NOKTASI_YARICAPI);
     }
 
+    /** Seçili aracın önünde, şu anki hızıyla frene bassa duracağı yere kadar uzanan şerit: kötü havada uzar. */
+    private void frenMesafesiCiz(GraphicsContext g, Arac a) {
+        if (a.getDurum() == AracDurumu.YOLDA && a.getKonum() >= 0) {
+            dortgen(g, a.getSerit(), a.getKonum(), a.getKonum() + a.durmaMesafesi(),
+                    -FREN_SERIDI_YARI_ENI, FREN_SERIDI_YARI_ENI, FREN_SERIDI, null, 0);
+        }
+    }
+
     // ---------------- Yazılar ----------------
 
     private void kapiEtiketleriCiz(GraphicsContext g, Harita harita) {
@@ -548,11 +562,12 @@ public class HaritaCizici {
         }
     }
 
-    /** Sol üstte saat ve iki modun durumu (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
+    /** Sol üstte saat, iki modun durumu ve hava (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
     private void ustBilgiCiz(GraphicsContext g, Simulasyon sim) {
         String yazi = Takvim.saatYazisi(sim.getSure())
                 + (Takvim.yogunlukCarpani(sim.getSure()) > 1 ? "  YOĞUN SAAT" : "") + "     IŞIKLAR: " + (sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ")
-                + "     OTOPARK: " + (sim.isAkilliOtopark() ? "AKILLI" : "KLASİK");
+                + "     OTOPARK: " + (sim.isAkilliOtopark() ? "AKILLI" : "KLASİK")
+                + "     HAVA: " + sim.getHava().getAd().toUpperCase(TURKCE);
         bilgiKutusu(g, yazi, KOSE_BOSLUGU, UST_BILGI_YUKSEKLIGI, UST_BILGI_FONTU, AMBER);
     }
 
