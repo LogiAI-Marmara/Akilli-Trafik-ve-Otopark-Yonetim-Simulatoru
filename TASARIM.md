@@ -5,7 +5,7 @@ Bu belge projenin tasarımıdır. Kod bu belgeye uyar; tasarım değişirse önc
 ## 1. Ne simüle ediliyor?
 
 Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşak, onları birbirine bağlayan çift yönlü yollar,
-şehrin kenarında 14 giriş/çıkış kapısı (kenara varan her yolda bir tane) ve yol kenarında 4 otopark.
+şehrin kenarında 14 giriş/çıkış kapısı (kenara varan her yolda bir tane) yol kenarında 4 çok katlı otopark, 5 bina ve 4 düğmeli yaya geçidi.
 
 - Simülasyonun bir takvimi vardır: 1 simülasyon saniyesi takvimde 1 dakikadır (bir gün 24 dakika sürer). Başlangıç 21 Aralık Pazartesi 06:30.
 - Yoğun saatlerde (07-09 ve 17-19) şehre 1,6 kat, gece (23-06) 0,4 kat araç girer.
@@ -298,7 +298,7 @@ otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çık�
 ```
 
 - **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Yoldaki araçlar, yayalar ve kazalar kaydedilmez.
-- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi rastgele).
+- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi ve içindeki insanlar rastgele; insanlar araçtan yeniden iner).
 - Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
 
 ## 6. Ekran ve etkileşimler
@@ -343,14 +343,14 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 | # | Kriter | Nerede |
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
-| 2 | En az 3 class | 33 sınıf/arayüz/enum (bkz. bölüm 3) |
+| 2 | En az 3 class | 61 sınıf/arayüz/enum (bkz. bölüm 3) |
 | 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
 | 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`, `AcilArac.ilerle`; `ElektrikliOtomobil.ilerle`, `sarjIstiyorMu`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon.kazaOlustur()` ve `kazaOlustur(Yol)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
 | 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac`, `KatGorunumu` (guncelle) |
 | 7 | Interface | `Hedef`; `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
 | 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
-| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `Bina`, `Agac`, `AracCizici`), `KontrolPaneli` |
+| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `SusBinasi`, `Agac`, `AracCizici`, `BinaCizici`, `InsanCizici`, `HavaCizici`), `KontrolPaneli`, `AracBalonu`, `OtoparkPenceresi`, `RaporPenceresi` |
 | 10 | Hata yakalama | `OtoparkDoluHatasi`: `Otopark.parkEt` fırlatır, `Simulasyon` yakalar ve aracı yönlendirir. `KayitHatasi`: `KayitYoneticisi` IOException/NumberFormatException'ı sarar, `Uygulama` yakalayıp uyarı gösterir |
 
 ## 8. Testler
