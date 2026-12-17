@@ -14,6 +14,8 @@ public class Simulasyon {
     public static final double PARK_ISTEME_ORANI = 0.65;
     /** Yeni araçların engelli aracı olma olasılığı. */
     public static final double ENGELLI_ORANI = 0.1;
+    /** Yeni araçların elektrikli olma olasılığı. */
+    public static final double ELEKTRIKLI_ORANI = 0.25;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
     /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn). */
@@ -43,6 +45,7 @@ public class Simulasyon {
     private final Harita harita;
     private final OtoparkYonetimi otoparkYonetimi;
     private Istatistik istatistik = new Istatistik();
+    private final SarjGunlugu sarjGunlugu = new SarjGunlugu();
     private final List<Arac> araclar = new ArrayList<>();
     private final YolVerme yolVerme = new YolVerme(araclar);
     private final List<Kaza> kazalar = new ArrayList<>();
@@ -117,13 +120,14 @@ public class Simulasyon {
     /** Rastgele bir kapıdan yeni otomobil çıkarır; kapının yolu kapalıysa ya da girişte yer yoksa bu sefer çıkarmaz. */
     private void aracUret() {
         SehirGirisi giris = harita.getGirisler().get(rastgele.nextInt(harita.getGirisler().size()));
-        Otomobil a = new Otomobil(yeniId(), rastgele);
+        Otomobil a = rastgele.nextDouble() < ELEKTRIKLI_ORANI
+                ? new ElektrikliOtomobil(yeniId(), rastgele) : new Otomobil(yeniId(), rastgele);
         if (!sehreSok(a, giris)) {
             return;
         }
         a.setEngelli(rastgele.nextDouble() < ENGELLI_ORANI);
         a.setHedef(rastgeleKapi(giris));
-        if (rastgele.nextDouble() < PARK_ISTEME_ORANI) {
+        if (rastgele.nextDouble() < PARK_ISTEME_ORANI || a.sarjIstiyorMu()) {
             a.setParkEtmekIstiyor(true);
             Otopark o = otoparkYonetimi.otoparkSec(a);
             if (o != null) {
@@ -511,6 +515,9 @@ public class Simulasyon {
                 a.parkEt(rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
+            if (a instanceof ElektrikliOtomobil e && sarjYerindeMi(e)) {
+                e.sarjOl(dt);
+            }
             if (a.parkSuresiniAzalt(dt)) {
                 a.parktanCikmayaBasla();
             }
@@ -521,6 +528,9 @@ public class Simulasyon {
             if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
                     && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
                     && !yolVerme.yolVermesiGerekir(s, o.getSeritKonumu(), a.getUzunluk())) {
+                if (a instanceof ElektrikliOtomobil e && e.getAlinanEnerji() > 0) {
+                    sarjiKaydet(e, o);
+                }
                 o.cik(a, sure);
                 o.bildir(new Bildirim(a + " çıktı", false, sure));
                 a.setHedef(rastgeleKapi(null));
@@ -528,6 +538,18 @@ public class Simulasyon {
                 yonSec(a);
             }
         }
+    }
+
+    private static boolean sarjYerindeMi(ElektrikliOtomobil e) {
+        Otopark o = e.getHedefOtopark();
+        return o.getYer(o.yerIndeksi(e)).getTip() == YerTipi.SARJ;
+    }
+
+    private void sarjiKaydet(ElektrikliOtomobil e, Otopark o) {
+        SarjKaydi k = new SarjKaydi(e.toString(), o.getAd(), sure, e.getAlinanEnerji());
+        sarjGunlugu.ekle(k);
+        e.sarjBitti();
+        olayEkle(String.format("%s %s otoparkında şarj oldu: %.1f kWh, %.0f ₺", e, o.getAd(), k.getEnerji(), k.getTutar()));
     }
 
     // ---------------- Kullanıcı komutları ----------------
@@ -658,15 +680,13 @@ public class Simulasyon {
         sonrakiId = id;
     }
 
-    /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Ona uygun yer yoksa false. */
-    public boolean parktakiAraciYukle(Otopark o, int id, boolean engelli, double giris, double ucret) {
-        Otomobil a = new Otomobil(id, rastgele);
-        a.setEngelli(engelli);
-        a.setHedef(o);
-        if (!o.uygunYerVarMi(a)) {
+    /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Öyle bir yer yoksa ya da doluysa false. */
+    public boolean parktakiAraciYukle(Otopark o, int yer, Otomobil a, double giris, double ucret) {
+        if (yer < 0 || yer >= o.getKapasite() || o.getYer(yer).getArac() != null) {
             return false;
         }
-        o.parktakiniYukle(a, giris, ucret);
+        a.setHedef(o);
+        o.parktakiniYukle(a, yer, giris, ucret);
         a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
         araclar.add(a);
         return true;
@@ -712,6 +732,7 @@ public class Simulasyon {
     }
 
     public Harita getHarita() { return harita; }
+    public SarjGunlugu getSarjGunlugu() { return sarjGunlugu; }
     public Istatistik getIstatistik() { return istatistik; }
     public List<Arac> getAraclar() { return araclar; }
     public List<String> getOlaylar() { return olaylar; }

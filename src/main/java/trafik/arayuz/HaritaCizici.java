@@ -44,6 +44,7 @@ public class HaritaCizici {
     static final Color ARKA = Color.web("#0d1116");
     static final Color AMBER = Color.web("#f2a93b");
     static final Color ENGELLI_MAVISI = Color.web("#2467c9");
+    static final Color SARJ_YESILI = Color.web("#1f8f5f");
     static final Color KIRMIZI = Color.web("#e5534b");
     private static final Color ZEMIN = Color.web("#141a21");
     private static final Color KALDIRIM = Color.web("#222a33");
@@ -454,13 +455,14 @@ public class HaritaCizici {
             cizgi(g, s.kenarNoktasi(d, ic + YER_CIZGISI_IC_PAYI), s.kenarNoktasi(d, dis - YER_CIZGISI_DIS_PAYI),
                     YER_CIZGISI_KALINLIGI, PARK_CIZGISI);
         }
-        // engelli yerleri: mavi zeminde işaret
+        // özel yerler: engelli yeri mavi, şarj yeri yeşil zeminde işaret
         for (int i = 0; i < o.getKapasite(); i++) {
-            if (o.getYer(i).getTip() == YerTipi.ENGELLI) {
+            YerTipi tip = o.getYer(i).getTip();
+            if (tip != YerTipi.NORMAL) {
                 double d = bas + i * Otopark.YER_GENISLIGI;
                 dortgen(g, s, d + YER_CIZGISI_IC_PAYI / 2, d + Otopark.YER_GENISLIGI - YER_CIZGISI_IC_PAYI / 2,
-                        ic + YER_CIZGISI_DIS_PAYI, dis - YER_CIZGISI_DIS_PAYI, ENGELLI_MAVISI, null, 0);
-                ortaliYazi(g, "♿", o.yerKonumu(i), YER_ISARETI_FONTU, Color.WHITE);
+                        ic + YER_CIZGISI_DIS_PAYI, dis - YER_CIZGISI_DIS_PAYI, tip == YerTipi.SARJ ? SARJ_YESILI : ENGELLI_MAVISI, null, 0);
+                ortaliYazi(g, tip == YerTipi.SARJ ? "⚡" : "♿", o.yerKonumu(i), YER_ISARETI_FONTU, Color.WHITE);
             }
         }
         // rezerve yerler: sahibinin renginde kesikli çerçeve

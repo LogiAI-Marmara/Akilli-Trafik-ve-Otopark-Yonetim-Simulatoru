@@ -3,6 +3,7 @@ package trafik.model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
@@ -157,7 +158,8 @@ class SimulasyonTest {
         for (int i = 0; o.bosYerSayisi() > 0; i++) {
             Arac sahte = new Otomobil(1000 + i, "#000", 60);
             if (!o.rezerveEt(sahte)) {
-                sahte.setEngelli(true);      // normal yer kalmadı: engelli yerlerini doldur
+                sahte = new ElektrikliOtomobil(1000 + i, new Random(1), 0, 0);
+                sahte.setEngelli(true);      // normal yer kalmadı: özel yerleri de doldur
                 o.rezerveEt(sahte);
             }
             if (ilk == null) {
@@ -582,6 +584,33 @@ class SimulasyonTest {
         doldur(park);
         assertFalse(sim.hedefDegistir(a, park), "dolu otopark seçilemez");
         assertSame(kapi, a.getHedef(), "araç eski hedefine gider");
+    }
+
+    @Test
+    void bataryasiAzalanArac_sarjYeriOlanOtoparkaGider_sarjiGunlugeYazilir() {
+        // Çarşı en yakın otoparktır ama şarj yeri yoktur; araç şarj yeri olan bir otoparka gitmeli.
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        ElektrikliOtomobil a = new ElektrikliOtomobil(1, new Random(1), 10, 0);      // %20 dolu
+        a.seriteGir(h.seritBul(dugum(h, "Batı 2"), dugum(h, "K5")), 0);
+        sim.getAraclar().add(a);
+        a.setParkEtmekIstiyor(true);
+        Otopark secilen = sim.getOtoparkYonetimi().otoparkSec(a);
+        assertNotSame(h.otoparkBul("Çarşı"), secilen);
+        assertEquals(YerTipi.SARJ, secilen.getYer(secilen.yerIndeksi(a)).getTip());
+        a.setHedef(secilen);
+        sim.yonSec(a);
+
+        parkEdeneKadarCalistir(sim, a, 120);
+        double parktakiBatarya = a.getBatarya();
+        assertTrue(parktakiBatarya < 10, "yolda batarya harcar");
+        for (double t = 0; t < 120 && a.getDurum() != AracDurumu.YOLDA; t += DT) {
+            sim.adim(DT);
+        }
+        List<SarjKaydi> kayitlar = sim.getSarjGunlugu().getKayitlar();
+        assertEquals(1, kayitlar.size());
+        assertEquals(a.getBatarya() - parktakiBatarya, kayitlar.get(0).getEnerji(), 0.1);
+        assertEquals(kayitlar.get(0).getEnerji() * SarjKaydi.BIRIM_UCRET, kayitlar.get(0).getTutar(), 1e-9);
     }
 
     @Test

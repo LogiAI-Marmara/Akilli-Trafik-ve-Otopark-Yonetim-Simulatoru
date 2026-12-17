@@ -14,7 +14,14 @@ public class ParkYeri {
 
     /** Boş mu ve bu araç buraya park edebilir mi? */
     boolean uygunMu(Arac a) {
-        return arac == null && (tip == YerTipi.NORMAL || a.isEngelli());
+        if (arac != null) {
+            return false;
+        }
+        return switch (tip) {
+            case NORMAL -> true;
+            case ENGELLI -> a.isEngelli();
+            case SARJ -> a.sarjIstiyorMu();
+        };
     }
 
     /** Sahibi henüz yolda mı? */

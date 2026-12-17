@@ -71,6 +71,11 @@ public abstract class Arac {
     /** Ekranda görünen tür adı. */
     public abstract String getTurAdi();
 
+    /** Şarj yeri arıyor mu? Yalnızca bataryası azalan elektrikli araç ister. */
+    public boolean sarjIstiyorMu() {
+        return false;
+    }
+
     /** Kavşaklar öncelikli araca yeşil yakar. Normal araçlar öncelikli değildir. */
     public boolean oncelikliMi() {
         return false;
@@ -194,7 +199,7 @@ public abstract class Arac {
     void setRota(List<Serit> yeniRota) { rota = new ArrayList<>(yeniRota); }
     void setHava(HavaDurumu h) { hava = h; }
     void setHedef(Hedef h) { hedef = h; }
-    void setEngelli(boolean e) { engelli = e; }
+    public void setEngelli(boolean e) { engelli = e; }
     void setParkEtmekIstiyor(boolean istiyor) { parkEtmekIstiyor = istiyor; }
     void otoparkDenendi(Otopark o) { denenenOtoparklar.add(o); }
 

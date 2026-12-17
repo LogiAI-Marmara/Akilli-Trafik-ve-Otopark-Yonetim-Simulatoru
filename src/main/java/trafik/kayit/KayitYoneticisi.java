@@ -10,13 +10,17 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import trafik.model.Arac;
+import trafik.model.ElektrikliOtomobil;
 import trafik.model.Harita;
 import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
+import trafik.model.Otomobil;
 import trafik.model.Otopark;
 import trafik.model.OtoparkKaydi;
+import trafik.model.SarjKaydi;
 import trafik.model.Simulasyon;
 import trafik.model.Yol;
 
@@ -27,6 +31,10 @@ import trafik.model.Yol;
 public class KayitYoneticisi {
     private static final DateTimeFormatter TARIH_BICIMI = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    /** Elektrikli olmayan aracın batarya alanına yazılan değer. */
+    private static final String BATARYA_YOK = "yok";
+
+    private final Random rastgele = new Random();   // yüklenen araçların rengi ve hızı kaydedilmez, yeniden seçilir
     private final Path dosya;
     private String sonKayitTarihi = "";
 
@@ -66,7 +74,8 @@ public class KayitYoneticisi {
             satirlar.add("otopark=" + o.getAd() + ";" + o.getGelir() + ";" + o.isKapali());
             for (Arac a : o.iceridekiAraclar()) {
                 OtoparkKaydi k = o.kaydiBul(a);
-                satirlar.add("parktaki=" + o.getAd() + ";" + a.getId() + ";" + a.isEngelli() + ";" + k.getGiris() + ";" + k.getUcret());
+                satirlar.add("parktaki=" + o.getAd() + ";" + o.yerIndeksi(a) + ";" + a.getId() + ";" + bataryaYazisi(a) + ";" + a.isEngelli() + ";"
+                        + k.getGiris() + ";" + k.getUcret());
             }
             for (OtoparkKaydi k : o.getDefter()) {
                 if (!k.isIceride()) {
@@ -74,6 +83,9 @@ public class KayitYoneticisi {
                             + ";" + k.getUcret());
                 }
             }
+        }
+        for (SarjKaydi k : sim.getSarjGunlugu().getKayitlar()) {
+            satirlar.add("sarj=" + k.getArac() + ";" + k.getOtopark() + ";" + k.getZaman() + ";" + k.getEnerji());
         }
         try {
             Files.createDirectories(dosya.getParent());
@@ -153,11 +165,12 @@ public class KayitYoneticisi {
                 sim.otoparkDurumunuYukle(otoparkBul(harita, p[0]), Double.parseDouble(p[1]), mantiksal(p[2]));
             }
             case "parktaki" -> {
-                String[] p = parcala(deger, 5);
+                String[] p = parcala(deger, 8);
                 Otopark o = otoparkBul(harita, p[0]);
-                if (!sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), mantiksal(p[2]), Double.parseDouble(p[3]),
-                        Double.parseDouble(p[4]))) {
-                    throw new KayitHatasi(o.getAd() + " otoparkında bu araca yer yok: " + p[1]);
+                Otomobil a = otomobilKur(Integer.parseInt(p[2]), p[3], Double.parseDouble(p[4]));
+                a.setEngelli(mantiksal(p[5]));
+                if (!sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), a, Double.parseDouble(p[6]), Double.parseDouble(p[7]))) {
+                    throw new KayitHatasi(o.getAd() + " otoparkında böyle boş bir yer yok: " + p[1]);
                 }
             }
             case "otoparkKaydi" -> {
@@ -165,8 +178,27 @@ public class KayitYoneticisi {
                 OtoparkKaydi k = new OtoparkKaydi(p[1], Double.parseDouble(p[2]), Double.parseDouble(p[4]));
                 otoparkBul(harita, p[0]).kaydiYukle(k, Double.parseDouble(p[3]));
             }
+            case "sarj" -> {
+                String[] p = parcala(deger, 4);
+                sim.getSarjGunlugu().ekle(new SarjKaydi(p[0], p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3])));
+            }
             default -> throw new KayitHatasi("bilinmeyen anahtar: " + anahtar);
         }
+    }
+
+    /** Elektrikli aracın bataryası ve bu parkta aldığı enerji; elektrikli değilse "yok;0". */
+    private static String bataryaYazisi(Arac a) {
+        if (a instanceof ElektrikliOtomobil e) {
+            return e.getBatarya() + ";" + e.getAlinanEnerji();
+        }
+        return BATARYA_YOK + ";0";
+    }
+
+    private Otomobil otomobilKur(int id, String batarya, double alinanEnerji) {
+        if (batarya.equals(BATARYA_YOK)) {
+            return new Otomobil(id, rastgele);
+        }
+        return new ElektrikliOtomobil(id, rastgele, Double.parseDouble(batarya), alinanEnerji);
     }
 
     private static HavaDurumu havaBul(String ad) throws KayitHatasi {

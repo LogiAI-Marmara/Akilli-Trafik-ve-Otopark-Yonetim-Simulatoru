@@ -39,7 +39,8 @@ public class Uygulama extends Application {
     private KontrolPaneli panel;
     private final AracBalonu balon = new AracBalonu(() -> hedefSeciliyor = true);
     private Stage pencere;
-    private OtoparkPenceresi otoparkPenceresi;   // açık değilse null
+    private OtoparkPenceresi otoparkPenceresi;   // en son açılan; hiç açılmadıysa null
+    private RaporPenceresi raporPenceresi;       // en son açılan; hiç açılmadıysa null
     private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
     private Arac secili;
     private boolean hedefSeciliyor = false;      // sonraki tıklama seçili aracın yeni hedefini gösterir
@@ -120,8 +121,11 @@ public class Uygulama extends Application {
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
             panel.guncelle();
-            if (otoparkPenceresi != null) {
+            if (otoparkPenceresi != null && otoparkPenceresi.isShowing()) {
                 otoparkPenceresi.guncelle();
+            }
+            if (raporPenceresi != null && raporPenceresi.isShowing()) {
+                raporPenceresi.guncelle();
             }
         }
     }
@@ -167,10 +171,21 @@ public class Uygulama extends Application {
         otoparkPenceresi.show();
     }
 
+    public void raporuAc() {
+        raporuKapat();
+        raporPenceresi = new RaporPenceresi(pencere, simulasyon);
+        raporPenceresi.show();
+    }
+
+    private void raporuKapat() {
+        if (raporPenceresi != null) {
+            raporPenceresi.close();
+        }
+    }
+
     private void otoparkPenceresiniKapat() {
         if (otoparkPenceresi != null) {
             otoparkPenceresi.close();
-            otoparkPenceresi = null;
         }
     }
 
@@ -241,7 +256,8 @@ public class Uygulama extends Application {
     }
 
     private void simulasyonuDegistir(Simulasyon yeni) {
-        otoparkPenceresiniKapat();     // pencere eski simülasyonun otoparkını gösteriyordu
+        otoparkPenceresiniKapat();     // açık pencereler eski simülasyonu gösteriyordu
+        raporuKapat();
         simulasyon = yeni;
         secili = null;
         panel.simulasyonDegisti();

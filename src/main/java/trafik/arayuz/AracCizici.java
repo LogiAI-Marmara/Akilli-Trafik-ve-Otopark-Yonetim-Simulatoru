@@ -8,6 +8,7 @@ import javafx.scene.paint.Stop;
 import trafik.model.AcilArac;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
+import trafik.model.ElektrikliOtomobil;
 import trafik.model.Itfaiye;
 import trafik.model.Nokta;
 
@@ -44,7 +45,7 @@ class AracCizici {
     private static final double ARKA_CAM_GERISI = 2.2;
     private static final double ARKA_CAM_KALINLIGI = 2.2;
 
-    /** Engelli aracının tavanındaki mavi karenin kenarı. */
+    /** Tavandaki engelli ve elektrikli işaretinin kenarı. */
     private static final double ISARET_BOYU = 4;
 
     // ---- Işıklar ----
@@ -97,7 +98,10 @@ class AracCizici {
             sinyalCiz(g, l, w, sinyal);
         }
         if (a.isEngelli()) {
-            engelliIsaretiCiz(g);
+            tavanIsaretiCiz(g, 0, HaritaCizici.ENGELLI_MAVISI);
+        }
+        if (a instanceof ElektrikliOtomobil) {
+            tavanIsaretiCiz(g, -ISARET_BOYU, HaritaCizici.SARJ_YESILI);
         }
         if (a instanceof AcilArac acil) {
             acilIsaretleriCiz(g, acil, l, w, zaman);
@@ -170,12 +174,13 @@ class AracCizici {
         }
     }
 
-    /** Engelli aracının tavanındaki mavi-beyaz işaret. */
-    private void engelliIsaretiCiz(GraphicsContext g) {
+    /** Tavandaki beyaz kenarlı kare işaret: engelli aracında mavi, elektriklide yeşil. x: ortasının yeri. */
+    private void tavanIsaretiCiz(GraphicsContext g, double x, Color renk) {
+        double yari = ISARET_BOYU / 2;
         g.setFill(Color.WHITE);
-        g.fillRect(-ISARET_BOYU / 2 - 1, -ISARET_BOYU / 2 - 1, ISARET_BOYU + 2, ISARET_BOYU + 2);
-        g.setFill(HaritaCizici.ENGELLI_MAVISI);
-        g.fillRect(-ISARET_BOYU / 2, -ISARET_BOYU / 2, ISARET_BOYU, ISARET_BOYU);
+        g.fillRect(x - yari - 1, -yari - 1, ISARET_BOYU + 2, ISARET_BOYU + 2);
+        g.setFill(renk);
+        g.fillRect(x - yari, -yari, ISARET_BOYU, ISARET_BOYU);
     }
 
     /** Acil aracın ortasındaki renkli şerit (itfaiyede merdiven) ve tavandaki iki renkli çakar. */

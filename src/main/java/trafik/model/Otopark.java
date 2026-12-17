@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Bir şeridin sağ kenarındaki otopark. Park yerleri şerit boyunca tek sıra dizilir.
- * İlk yerler engelli yeridir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
+ * Önce şarj yerleri, sonra engelli yerleri, sonra normal yerler gelir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark implements Hedef {
     /** Bir park yerinin şerit boyunca genişliği. */
@@ -30,8 +30,8 @@ public class Otopark implements Hedef {
     private boolean kapali = false;
     private double gelir = 0;
 
-    /** engelliYer: kapasitenin bu kadarı engelli araçlara ayrılır. */
-    public Otopark(String ad, Serit serit, double konum, int kapasite, int engelliYer, double tabanUcret) {
+    /** Kapasitenin sarjYeri kadarı şarj istasyonudur, engelliYer kadarı engelli araçlarına ayrılır. */
+    public Otopark(String ad, Serit serit, double konum, int kapasite, int engelliYer, int sarjYeri, double tabanUcret) {
         if (kapasite <= 0) {
             throw new IllegalArgumentException("Kapasite pozitif olmalı: " + kapasite);
         }
@@ -41,7 +41,13 @@ public class Otopark implements Hedef {
         this.tabanUcret = tabanUcret;
         this.yerler = new ParkYeri[kapasite];
         for (int i = 0; i < kapasite; i++) {
-            yerler[i] = new ParkYeri(i < engelliYer ? YerTipi.ENGELLI : YerTipi.NORMAL);
+            YerTipi tip = YerTipi.NORMAL;
+            if (i < sarjYeri) {
+                tip = YerTipi.SARJ;
+            } else if (i < sarjYeri + engelliYer) {
+                tip = YerTipi.ENGELLI;
+            }
+            yerler[i] = new ParkYeri(tip);
         }
     }
 
@@ -87,6 +93,16 @@ public class Otopark implements Hedef {
     /** Bu aracın park edebileceği boş bir yer var mı? */
     public boolean uygunYerVarMi(Arac a) {
         return bosYerIndeksi(a) >= 0;
+    }
+
+    /** Otoparkta şarj yeri var mı? bosOlsun true ise yalnızca boş olanlara bakılır. */
+    public boolean sarjYeriVarMi(boolean bosOlsun) {
+        for (ParkYeri y : yerler) {
+            if (y.getTip() == YerTipi.SARJ && (!bosOlsun || y.getArac() == null)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Araca uygun bir yer ayırır. Yer yoksa ya da otopark kapalıysa false. */
@@ -171,9 +187,9 @@ public class Otopark implements Hedef {
         deftereYaz(k);
     }
 
-    /** Kayıttan okunan, hâlâ içeride olan aracı uygun bir yere koyar; ücretini girerken ödemişti. */
-    void parktakiniYukle(Arac a, double giris, double ucret) {
-        yerler[bosYerIndeksi(a)].setArac(a);
+    /** Kayıttan okunan, hâlâ içeride olan aracı kendi yerine koyar; ücretini girerken ödemişti. */
+    void parktakiniYukle(Arac a, int yer, double giris, double ucret) {
+        yerler[yer].setArac(a);
         deftereYaz(new OtoparkKaydi(a.toString(), giris, ucret));
     }
 
@@ -187,8 +203,8 @@ public class Otopark implements Hedef {
     }
 
     /**
-     * Araca uygun ilk boş yer; yoksa -1. Özel yer (engelli) önce gelir: engelli aracı normal yere ancak
-     * engelli yeri kalmadıysa park eder.
+     * Araca uygun ilk boş yer; yoksa -1. Özel yerler (şarj, engelli) önce gelir: engelli aracı normal yere
+     * ancak engelli yeri kalmadıysa park eder.
      */
     private int bosYerIndeksi(Arac a) {
         int normal = -1;

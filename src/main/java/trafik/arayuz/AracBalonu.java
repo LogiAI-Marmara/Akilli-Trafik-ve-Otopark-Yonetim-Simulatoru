@@ -6,6 +6,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import trafik.model.Arac;
+import trafik.model.ElektrikliOtomobil;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 
@@ -45,10 +46,18 @@ class AracBalonu extends VBox {
         baslik.setText(a + (a.isEngelli() ? "  (engelli aracı)" : ""));
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
-                + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi()));
+                + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi())
+                + bataryaYazisi(a));
         Pane harita = (Pane) getParent();
         setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
         setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));
+    }
+
+    private static String bataryaYazisi(Arac a) {
+        if (a instanceof ElektrikliOtomobil e) {
+            return String.format("\nBatarya: %%%.0f%s", 100 * e.doluluk(), a.sarjIstiyorMu() ? " (şarj yeri istiyor)" : "");
+        }
+        return "";
     }
 
     private static String hedefYazisi(Arac a) {

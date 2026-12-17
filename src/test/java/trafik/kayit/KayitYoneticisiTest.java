@@ -7,14 +7,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import trafik.model.ElektrikliOtomobil;
 import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
+import trafik.model.Otomobil;
 import trafik.model.Otopark;
 import trafik.model.OtoparkKaydi;
+import trafik.model.SarjKaydi;
 import trafik.model.Simulasyon;
 
 /** Kaydet/Yükle: kaydedilen her şey geri gelir; bozuk ya da olmayan dosya KayitHatasi verir. */
@@ -35,8 +39,11 @@ class KayitYoneticisiTest {
         sim.yolDurumDegistir(sim.getHarita().yolBul("K6-K7"));
         sim.yolCalismasiBaslat(sim.getHarita().yolBul("K2-K3"), 40);
         Otopark merkez = sim.getHarita().otoparkBul("Merkez");
-        sim.parktakiAraciYukle(merkez, 41, true, 100, 30);
-        sim.parktakiAraciYukle(merkez, 42, false, 110, 33);
+        Otomobil engelli = new Otomobil(41, new Random(1));
+        engelli.setEngelli(true);
+        sim.parktakiAraciYukle(merkez, 2, engelli, 100, 30);
+        sim.parktakiAraciYukle(merkez, 0, new ElektrikliOtomobil(42, new Random(1), 40, 4), 110, 33);
+        sim.getSarjGunlugu().ekle(new SarjKaydi("Elektrikli #39", "Park", 90, 20));
         merkez.kaydiYukle(new OtoparkKaydi("Otomobil #40", 60, 20), 95);
         sim.otoparkDurumunuYukle(merkez, 120, false);
         sim.sonrakiIdYukle(43);
@@ -65,10 +72,14 @@ class KayitYoneticisiTest {
         assertEquals(40, yuklenen.getHarita().yolBul("K2-K3").getCalismaKalanSure());
         Otopark merkez2 = yuklenen.getHarita().otoparkBul("Merkez");
         assertEquals(2, merkez2.iceridekiAraclar().size());
-        assertEquals("Otomobil #42", merkez2.getDefter().get(0).getArac(), "en son giren başta");
+        assertEquals("Elektrikli #42", merkez2.getDefter().get(0).getArac(), "en son giren başta");
         assertEquals(110, merkez2.getDefter().get(0).getGiris());
         assertTrue(merkez2.getDefter().get(0).isIceride());
-        assertTrue(merkez2.iceridekiAraclar().get(0).isEngelli(), "engelli aracı engelli yerine geri döner");
+        ElektrikliOtomobil elektrikli = (ElektrikliOtomobil) merkez2.iceridekiAraclar().get(0);   // şarj yerleri başta
+        assertEquals(40, elektrikli.getBatarya());
+        assertEquals(4, elektrikli.getAlinanEnerji());
+        assertTrue(merkez2.iceridekiAraclar().get(1).isEngelli());
+        assertEquals(180, yuklenen.getSarjGunlugu().getKayitlar().get(0).getTutar(), "20 kWh x 9 ₺");
         assertEquals(95, merkez2.getDefter().get(2).getCikis());
         assertEquals(43, yuklenen.getSonrakiId());
         assertEquals(120, merkez2.getGelir());
@@ -104,7 +115,7 @@ class KayitYoneticisiTest {
 
         List<String> fazla = new ArrayList<>();
         for (int i = 0; i <= new Simulasyon().getHarita().otoparkBul("Merkez").getKapasite(); i++) {
-            fazla.add("parktaki=Merkez;" + i + ";false;0.0;20.0");
+            fazla.add("parktaki=Merkez;" + i + ";" + i + ";yok;0;false;0.0;20.0");
         }
         Files.write(dosya, fazla, StandardCharsets.UTF_8);
         assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle(), "kapasiteden fazla dolu yer");

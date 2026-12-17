@@ -59,6 +59,7 @@
     -fx-padding: 7 12 7 12;
     -fx-cursor: hand;
 }
+.dugme:selected { -fx-background-color: #f2a93b; -fx-text-fill: #1a1408; }
 .dugme:hover { -fx-background-color: #2b3541; }
 .dugme:focused { -fx-border-color: #f2a93b; -fx-border-radius: 6; -fx-border-width: 1; }
 
@@ -163,6 +164,7 @@
 .chart-alternative-row-fill { -fx-fill: transparent; }
 .axis { -fx-tick-label-fill: #6f7b88; -fx-font-size: 10px; }
 .axis-label { -fx-text-fill: #6f7b88; }
+.chart-bar { -fx-bar-fill: #4cc38a; }
 .chart-series-line { -fx-stroke: #f2a93b; -fx-stroke-width: 2px; }
 .chart-series-area-line { -fx-stroke: #f2a93b; -fx-stroke-width: 2px; }
 .chart-series-area-fill { -fx-fill: rgba(242, 169, 59, 0.12); }

@@ -36,6 +36,8 @@ import trafik.model.Takvim;
 /** Sağdaki kontrol paneli: düğmeler, mod seçimleri, kaydırıcılar, istatistikler, grafik, otoparklar, olaylar. */
 public class KontrolPaneli extends VBox {
     private static final int GRAFIK_NOKTA_SAYISI = 120;
+    /** Hızlı sarmada simülasyon gerçek zamanın bu kadar katı akar: takvimde bir gün 24 saniye sürer. */
+    private static final double HIZLI_SARMA = 60;
 
     private final Uygulama uygulama;
 
@@ -47,6 +49,7 @@ public class KontrolPaneli extends VBox {
     private final ToggleButton klasikOtopark = new ToggleButton("Klasik");
     private final ToggleButton akilliOtopark = new ToggleButton("Akıllı");
     private final ToggleButton[] havaDugmeleri = new ToggleButton[HavaDurumu.values().length];
+    private final ToggleButton hizliSar = new ToggleButton("Hızlı sar");
     private final Button elektrik = new Button();
     private final Slider yogunluk = new Slider(5, 60, 30);
     private final Slider hiz = new Slider(0.5, 4, 1);
@@ -108,6 +111,13 @@ public class KontrolPaneli extends VBox {
             elektrikYazisi();
         });
 
+        Button rapor = dugme("Şarj harcama raporu");
+        rapor.setOnAction(e -> uygulama.raporuAc());
+        hizliSar.getStyleClass().add("dugme");
+        hizliSar.setOnAction(e -> hiziUygula());
+
+        akilliIsik.getStyleClass().add("akilli");
+        akilliOtopark.getStyleClass().add("akilli");
         HBox isikSecici = modSecici(sabitIsik, akilliIsik);
         sabitIsik.setOnAction(e -> modlariUygula());
         akilliIsik.setOnAction(e -> modlariUygula());
@@ -125,10 +135,7 @@ public class KontrolPaneli extends VBox {
             uygulama.getSimulasyon().setYogunluk(yeni.doubleValue());
             kaydiriciYazilari();
         });
-        hiz.valueProperty().addListener((o, eski, yeni) -> {
-            uygulama.setHizCarpani(yeni.doubleValue());
-            kaydiriciYazilari();
-        });
+        hiz.valueProperty().addListener((o, eski, yeni) -> hiziUygula());
 
         GridPane kartlar = new GridPane();
         kartlar.setHgap(8);
@@ -157,12 +164,13 @@ public class KontrolPaneli extends VBox {
                 aciklama("Akıllı: araca boş yeri olan en yakın otoparkta yer ayrılır, boşuna dolaşmaz."),
                 bolum("HAVA DURUMU"), modSecici(havaDugmeleri),
                 bolum("TRAFİK YOĞUNLUĞU"), yogunlukYazisi, yogunluk,
-                bolum("SİMÜLASYON HIZI"), hizYazisi, hiz,
+                bolum("SİMÜLASYON HIZI"), satir(hizYazisi, hizliSar), hiz,
                 bolum("KAYIT"), satir(kaydet, yukle), kayitDurumu);
         VBox istatistikler = sekmeIcerigi(
                 kartlar,
                 bolum("BEKLEYEN ARAÇ (SON 2 SAAT)"), grafik(),
-                bolum("OTOPARKLAR"), otoparkKutusu);
+                bolum("OTOPARKLAR"), otoparkKutusu,
+                bolum("ELEKTRİKLİ ARAÇLAR"), satir(rapor));
         VBox olaylar = sekmeIcerigi(olayKutusu);
 
         TabPane sekmeler = new TabPane(new Tab("Kontrol", kontrol), new Tab("İstatistik", istatistikler), new Tab("Olaylar", olaylar));
@@ -192,7 +200,7 @@ public class KontrolPaneli extends VBox {
         return v;
     }
 
-    private HBox satir(Region... ogeler) {
+    private static HBox satir(Region... ogeler) {
         HBox h = new HBox(8, ogeler);
         for (Region r : ogeler) {
             r.setMaxWidth(Double.MAX_VALUE);
@@ -202,10 +210,9 @@ public class KontrolPaneli extends VBox {
     }
 
     /** Yan yana düğmelerden biri hep seçili; son düğme vurgu renginde (akıllı modlar sondadır). */
-    private HBox modSecici(ToggleButton... dugmeler) {
+    static HBox modSecici(ToggleButton... dugmeler) {
         ToggleGroup grup = new ToggleGroup();
         grup.getToggles().addAll(dugmeler);
-        dugmeler[dugmeler.length - 1].getStyleClass().add("akilli");
         // seçili düğmeye yeniden tıklanınca seçim kalkmasın
         grup.selectedToggleProperty().addListener((o, eski, yeni) -> {
             if (yeni == null) {
@@ -278,6 +285,12 @@ public class KontrolPaneli extends VBox {
         sim.setAkilliOtopark(akilliOtopark.isSelected());
     }
 
+    /** "Hızlı sar" basılıysa takvim çok hızlı akar (haftalık ve aylık rapor için); değilse kaydırıcıdaki hız geçerlidir. */
+    private void hiziUygula() {
+        uygulama.setHizCarpani(hizliSar.isSelected() ? HIZLI_SARMA : hiz.getValue());
+        kaydiriciYazilari();
+    }
+
     private void elektrikYazisi() {
         elektrik.setText(uygulama.getSimulasyon().isElektrikKesik() ? "Elektriği ver" : "Elektriği kes");
     }
@@ -288,7 +301,7 @@ public class KontrolPaneli extends VBox {
         String saatDurumu = carpan > 1 ? "yoğun saat" : carpan < 1 ? "gece" : "gündüz";
         yogunlukYazisi.setText(String.format("%.0f x %.1f (%s) = %.0f araç / dakika",
                 yogunluk.getValue(), carpan, saatDurumu, sim.suAnkiYogunluk()));
-        hizYazisi.setText(String.format("%.1fx", hiz.getValue()));
+        hizYazisi.setText(String.format("%.1fx", hizliSar.isSelected() ? HIZLI_SARMA : hiz.getValue()));
     }
 
     /** Yeni simülasyon kuruldu (yeniden başlatma ya da yükleme): kontrolleri onun durumuna getir. */
