@@ -5,15 +5,21 @@ import java.util.LinkedList;
 import java.util.List;
 
 /**
- * Bir şeridin sağ kenarındaki otopark. Bir ya da birkaç katlıdır; her katta yerler şerit boyunca tek sıra dizilir.
+ * Bir şeridin sağ kenarındaki otopark. Bir ya da birkaç katlıdır; her katta ortada araç yolu (koridor), iki yanında karşılıklı iki
+ * sıra yer vardır. Girişin hizasında yer yoktur: araçlar buradan koridora girer, insanlar karşıdan yürüyüp çıkar.
  * Yerler zemin kattan başlayarak numaralanır, araçlar alttan doldurur. Önce şarj yerleri, sonra engelli yerleri, sonra normal yerler gelir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark implements Hedef {
-    /** Bir park yerinin şerit boyunca genişliği. */
-    public static final double YER_GENISLIGI = 20;
+    /** Bir park yerinin şerit boyunca genişliği ve boyu; araç yere boylamasına girer. */
+    public static final double YER_GENISLIGI = 14;
+    public static final double YER_BOYU = 24;
+    /** İki sıranın arasındaki araç yolunun genişliği. */
+    public static final double KORIDOR = 20;
+    /** Girişin şerit boyunca genişliği. */
+    public static final double GIRIS_GENISLIGI = 18;
     /** Otopark alanı şerit ortasından bu kadar sağda başlar ve bu derinlikte uzanır. */
     public static final double YOLA_UZAKLIK = 11;
-    public static final double DERINLIK = 34;
+    public static final double DERINLIK = 2 * YER_BOYU + KORIDOR;
     /** Yürüme kaldırımının ortası otoparkın arka kenarından bu kadar uzaktadır. */
     public static final double ARKA_KALDIRIM = 6;
 
@@ -249,28 +255,76 @@ public class Otopark implements Hedef {
         return yerler[i];
     }
 
+    // ---- Yerleşim: yer sayısından hesaplanır ----
+
+    /** Bir sıradaki yer sayısı. Kattaki yer sayısı tekse yola yakın sıra bir yer uzundur. */
+    public int siraBoyu() {
+        return (katKapasitesi + 1) / 2;
+    }
+
+    /** i. yer koridorun uzak tarafındaki sırada mı? */
+    public boolean uzakSiradaMi(int i) {
+        return i % katKapasitesi >= siraBoyu();
+    }
+
+    /** i. yerin ortası girişin ne kadar ilerisinde (eksi ise gerisinde); sıranın ortasında giriş boşluğu vardır. */
+    public double yerIleri(int i) {
+        int sutun = i % katKapasitesi % siraBoyu();
+        double ileri = (sutun - giristenOnceki() + 0.5) * YER_GENISLIGI;
+        return sutun < giristenOnceki() ? ileri - GIRIS_GENISLIGI / 2 : ileri + GIRIS_GENISLIGI / 2;
+    }
+
+    /** i. yerin ortası otoparkın yola bakan kenarından ne kadar içeride. */
+    public double yerIceri(int i) {
+        return uzakSiradaMi(i) ? DERINLIK - YER_BOYU / 2 : YER_BOYU / 2;
+    }
+
+    /** Bir sırada girişten önce gelen yer sayısı. */
+    private int giristenOnceki() {
+        return siraBoyu() / 2;
+    }
+
     /** Otopark alanının şerit boyunca uzunluğu. */
     public double alanUzunlugu() {
-        return katKapasitesi * YER_GENISLIGI;
+        return siraBoyu() * YER_GENISLIGI + GIRIS_GENISLIGI;
     }
 
     /** Otopark alanının şerit boyunca başladığı konum. */
     public double alanBaslangici() {
-        return konum - alanUzunlugu() / 2;
+        return konum - giristenOnceki() * YER_GENISLIGI - GIRIS_GENISLIGI / 2;
     }
 
-    /** i. park yerinin haritadaki ortası. Üst kattaki yerler için rampanın yeridir: girişin karşısı, iki yerin arası. */
+    /** i. park yerinin haritadaki ortası. Üst kattaki yerler için rampanın yeridir: koridorun giriş hizası. */
     public Nokta yerKonumu(int i) {
-        return serit.kenarNoktasi(yerinSeritKonumu(i), YOLA_UZAKLIK + DERINLIK / 2);
+        if (katNo(i) > 0) {
+            return koridorNoktasi(0);
+        }
+        return serit.kenarNoktasi(konum + yerIleri(i), YOLA_UZAKLIK + yerIceri(i));
     }
 
-    private double yerinSeritKonumu(int i) {
-        return katNo(i) > 0 ? konum : alanBaslangici() + (i + 0.5) * YER_GENISLIGI;
+    /** Koridorun ortasında, girişin ileri kadar ilerisindeki nokta. */
+    private Nokta koridorNoktasi(double ileri) {
+        return serit.kenarNoktasi(konum + ileri, YOLA_UZAKLIK + DERINLIK / 2);
     }
 
-    /** i. yerin arkasındaki kaldırım: inen insanlar buradan yürür. */
-    public Nokta arkaNokta(int i) {
-        return serit.kenarNoktasi(yerinSeritKonumu(i), YOLA_UZAKLIK + DERINLIK + ARKA_KALDIRIM);
+    /** Aracın şeritten i. yere kadar izlediği yolun köşeleri: giriş, koridor, yerin önü, yer. Üst kata giden rampada biter. */
+    List<Nokta> parkYolu(int i, double aracUzunlugu) {
+        if (katNo(i) > 0) {
+            return List.of(girisNoktasi(aracUzunlugu), serit.konumHesapla(konum), koridorNoktasi(0));
+        }
+        return List.of(girisNoktasi(aracUzunlugu), serit.konumHesapla(konum), koridorNoktasi(0),
+                koridorNoktasi(yerIleri(i)), yerKonumu(i));
+    }
+
+    /** Park eden aracın burnunun baktığı yön (radyan): yakın sırada yola, uzak sırada yoldan öteye. */
+    double parkAcisi(int i) {
+        double sagYon = Math.atan2(serit.getYonX(), -serit.getYonY());
+        return uzakSiradaMi(i) ? sagYon : sagYon + Math.PI;
+    }
+
+    /** İnenlerin i. yerden otoparkın arkasına yürüdüğü yolun köşeleri: koridordan geçip giriş hizasından çıkarlar. */
+    List<Nokta> yurumeYolu(int i) {
+        return List.of(yerKonumu(i), koridorNoktasi(katNo(i) > 0 ? 0 : yerIleri(i)), koridorNoktasi(0), arkaOrta());
     }
 
     /** Arkadaki kaldırımın ortası: binaya giden yol buradan ayrılır. */

@@ -1,5 +1,6 @@
 package trafik.model;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -11,10 +12,21 @@ class YolVerme {
     static final double KENARA_CEKILME_MESAFESI = 120;
 
     private final List<Arac> araclar;
+    private final List<Arac> acilAraclar = new ArrayList<>();   // yalnızca görevdekiler: her araç bütün şehri taramasın
 
     /** araclar: şehirdeki araçların (Simulasyon'un tuttuğu) listesi. */
     YolVerme(List<Arac> araclar) {
         this.araclar = araclar;
+    }
+
+    /** Araçlar ilerlemeden önce her adımda çağrılır: görevdeki acil araçları bulur. */
+    void acilleriBul() {
+        acilAraclar.clear();
+        for (Arac a : araclar) {
+            if (goreveGidiyor(a)) {
+                acilAraclar.add(a);
+            }
+        }
     }
 
     /**
@@ -53,7 +65,7 @@ class YolVerme {
      * ve arka tamponu henüz aracın önünü geçmediyse evet.
      */
     private boolean arkadanGeliyor(Serit s, double konum) {
-        for (Arac acil : araclar) {
+        for (Arac acil : acilAraclar) {
             if (!goreveGidiyor(acil) || acil.isKenarda()) {
                 continue;                 // kendisi de kenara çekilmiş acil araç geçmeye çalışmıyordur; önü açılsın
             }
@@ -68,7 +80,7 @@ class YolVerme {
 
     /** s şeridinde, ön tamponu konum'da olan araca karşı şeritten acil araç geliyor mu? Öyleyse kenara kayar ama durmaz. */
     private boolean karsidanGeliyor(Serit s, double konum, double uzunluk) {
-        for (Arac acil : araclar) {
+        for (Arac acil : acilAraclar) {
             if (goreveGidiyor(acil) && karsidanGeliyor(acil, s, konum, uzunluk, KENARA_CEKILME_MESAFESI)) {
                 return true;
             }
@@ -81,7 +93,7 @@ class YolVerme {
      * öteki onu yolun öbür ucundan itibaren görüp kenara kayar.
      */
     private boolean karsidanDahaOncelikliGeliyor(Arac a) {
-        for (Arac acil : araclar) {
+        for (Arac acil : acilAraclar) {
             if (goreveGidiyor(acil) && acil.getId() < a.getId()
                     && karsidanGeliyor(acil, a.getSerit(), a.getKonum(), a.getUzunluk(), Double.MAX_VALUE)) {
                 return true;

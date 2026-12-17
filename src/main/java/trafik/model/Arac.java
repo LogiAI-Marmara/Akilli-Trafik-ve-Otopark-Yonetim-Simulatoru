@@ -1,6 +1,7 @@
 package trafik.model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -15,7 +16,7 @@ public abstract class Arac {
     /** Bu hızın altındaki araç "bekliyor" sayılır. */
     public static final double BEKLEME_HIZI = 3;
     /** Otoparka girme ya da çıkma kayması bu kadar saniye sürer. */
-    public static final double PARK_KAYMA_SURESI = 0.8;
+    public static final double PARK_KAYMA_SURESI = 1.6;
     /** Hedefine bu kadar yaklaşan araç oraya varmış sayılır (adımlar tam yerinde bitmeyebilir). */
     public static final double VARIS_PAYI = 0.5;
     /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
@@ -222,16 +223,23 @@ public abstract class Arac {
             double aci = getAci();
             return new Nokta(orta.getX() - Math.sin(aci) * yanKayma, orta.getY() + Math.cos(aci) * yanKayma);
         }
+        return Nokta.yolUzerinde(parkYolu(), parkYolundaki(kayma));
+    }
+
+    /** Otoparkta bulunduğu yerle şerit arasındaki yol: girerken şeritten yere, çıkarken yerden şeride doğru. */
+    private List<Nokta> parkYolu() {
         Otopark otopark = getHedefOtopark();
-        Nokta yerNoktasi = otopark.yerKonumu(otopark.yerIndeksi(this));
-        Nokta yolNoktasi = otopark.girisNoktasi(uzunluk);
-        if (durum == AracDurumu.PARKA_GIRIYOR) {
-            return yolNoktasi.arasinda(yerNoktasi, kayma);
-        }
+        List<Nokta> yol = new ArrayList<>(otopark.parkYolu(otopark.yerIndeksi(this), uzunluk));
         if (durum == AracDurumu.PARKTAN_CIKIYOR) {
-            return yerNoktasi.arasinda(yolNoktasi, kayma);
+            Collections.reverse(yol);
         }
-        return yerNoktasi;
+        return yol;
+    }
+
+    /** Kaymanın park yolundaki mesafesi; park etmiş araç yolun sonundadır. */
+    private double parkYolundaki(double oran) {
+        double boy = Nokta.yolUzunlugu(parkYolu());
+        return durum == AracDurumu.PARKTA ? boy : oran * boy;
     }
 
     /** Otoparkın üst katında mı park etti? Haritada yalnızca zemin kat görünür, bu araç görünmez. */
@@ -240,15 +248,24 @@ public abstract class Arac {
         return durum == AracDurumu.PARKTA && otopark.katNo(otopark.yerIndeksi(this)) > 0;
     }
 
-    /** Aracın burnunun baktığı yön (radyan). Yolda arka tampondan ön tampona doğru; otoparkta park yerine doğru. */
+    /** Aracın burnunun baktığı yön (radyan). Yolda arka tampondan ön tampona doğru; otoparkta gittiği yöne, park edince yerine göre. */
     public double getAci() {
         if (durum == AracDurumu.YOLDA) {
             Nokta on = yoldakiNokta(konum);
             Nokta arka = yoldakiNokta(konum - uzunluk);
             return Math.atan2(on.getY() - arka.getY(), on.getX() - arka.getX());
         }
-        Serit s = hedef.getSerit();
-        return Math.atan2(s.getYonX(), -s.getYonY());   // şeridin sağ yönü
+        List<Nokta> yol = parkYolu();
+        double mesafe = parkYolundaki(kayma);
+        boolean yerinde = durum == AracDurumu.PARKTA
+                || durum == AracDurumu.PARKTAN_CIKIYOR && mesafe < yol.get(0).uzaklik(yol.get(1));
+        if (yerinde) {
+            Otopark otopark = getHedefOtopark();
+            return otopark.parkAcisi(otopark.yerIndeksi(this));     // yerinden geri geri çıkar
+        }
+        Nokta on = Nokta.yolUzerinde(yol, Math.min(mesafe + 1, Nokta.yolUzunlugu(yol)));
+        Nokta arka = Nokta.yolUzerinde(yol, Math.max(0, mesafe - 1));
+        return Math.atan2(on.getY() - arka.getY(), on.getX() - arka.getX());
     }
 
     /** Şerit üzerindeki k konumunun haritadaki yeri; k negatifse kavşak içindeki eğri ya da eski şerit. */

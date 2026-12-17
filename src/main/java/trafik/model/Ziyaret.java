@@ -27,12 +27,9 @@ public class Ziyaret {
         this.bina = otopark.getBina();
         this.insanlar = new ArrayList<>(arac.getInsanlar());
         arac.getInsanlar().clear();
-        this.yol = List.of(arac.getMerkez(), otopark.arkaNokta(otopark.yerIndeksi(arac)), otopark.arkaOrta(), bina.getKapi());
-        double toplam = 0;
-        for (int i = 1; i < yol.size(); i++) {
-            toplam += yol.get(i - 1).uzaklik(yol.get(i));
-        }
-        this.yolUzunlugu = toplam;
+        this.yol = new ArrayList<>(otopark.yurumeYolu(otopark.yerIndeksi(arac)));
+        yol.add(bina.getKapi());
+        this.yolUzunlugu = Nokta.yolUzunlugu(yol);
     }
 
     /** Ziyareti ilerletir. İnsanlar, aracın park süresi dolduğunda araçta olacak kadar önce binadan çıkar. */
@@ -74,19 +71,7 @@ public class Ziyaret {
         if (asama == ZiyaretAsamasi.ARACA_DONUYOR) {
             mesafe = yolUzunlugu - mesafe;
         }
-        return yoldakiNokta(mesafe);
-    }
-
-    /** Yürüme yolunun başından mesafe kadar ilerideki nokta. */
-    private Nokta yoldakiNokta(double mesafe) {
-        int i = 1;
-        while (mesafe > yol.get(i - 1).uzaklik(yol.get(i))) {
-            mesafe -= yol.get(i - 1).uzaklik(yol.get(i));
-            i++;
-        }
-        Nokta a = yol.get(i - 1);
-        Nokta b = yol.get(i);
-        return a.arasinda(b, mesafe / a.uzaklik(b));
+        return Nokta.yolUzerinde(yol, mesafe);
     }
 
     public ZiyaretAsamasi getAsama() { return asama; }

@@ -14,84 +14,93 @@ import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.Serit;
 
-/** Modeldeki binaları (hastane, karakol...) ve otoparktan onlara giden yürüme yolunu çizer. */
+/** Modeldeki binaları (hastane, karakol...) çatısı, işareti ve cephesiyle çizer; otoparktan onlara giden yolu da. */
 class BinaCizici {
-    private static final Color CATI = Color.web("#36414e");
-    private static final Color GOLGE = Color.web("#000000", 0.4);
-    private static final Color GARAJ_YOLU = Color.web("#2b313a");
-    private static final Color YURUME_YOLU = Color.web("#39434e");
-    private static final Color YAZI = Color.web("#e6ebf1");
-    private static final double GOLGE_KAYMASI = 3;
-    private static final double KENAR_KALINLIGI = 2;
-    private static final double YURUME_YOLU_ENI = 8;
-    private static final Font ISARET_FONTU = Font.font("Segoe UI Symbol", FontWeight.BOLD, 15);
-    private static final Font AD_FONTU = Font.font("Segoe UI", FontWeight.BOLD, 9);
-    /** İşaret binanın ortasından bu kadar yukarıda, adı bu kadar aşağıdadır. */
-    private static final double ISARET_YUKARIDA = 6;
-    private static final double AD_ASAGIDA = 10;
+    private static final Color YURUME_YOLU = Color.web("#d3c9b2");
+    private static final Color PENCERE = Color.web("#ffe7a8");
+    private static final Color KARANLIK_PENCERE = Color.web("#252d37");
+    private static final double YURUME_YOLU_ENI = 9;
+    private static final double CEPHE_BOYU = 10;
+    private static final double GOLGE_KAYMASI = 5;
+    private static final double PARAPET = 2;
+    private static final double PENCERE_ENI = 4;
+    private static final double PENCERE_ARALIGI = 7.5;
+    /** Hastanenin çatısındaki kırmızı artının kolu ve kalınlığı. */
+    private static final double ARTI_BOYU = 20;
+    private static final double ARTI_KALINLIGI = 6;
+    private static final Font ISARET_FONTU = Font.font("Segoe UI Symbol", FontWeight.BOLD, 17);
 
-    static void ciz(GraphicsContext g, Bina b) {
-        Color renk = renk(b.getTur());
-        Rectangle2D k = kutu(b, 0);
+    static void ciz(GraphicsContext g, Bina b, boolean elektrikVar) {
         if (acilUsMu(b.getTur())) {
             Serit s = b.getSerit();
-            HaritaCizici.cizgi(g, s.kenarNoktasi(b.getSeritKonumu(), Serit.GENISLIK / 2), b.getOrta(), Serit.GENISLIK, GARAJ_YOLU);
+            Cizim.cizgi(g, s.kenarNoktasi(b.getSeritKonumu(), Serit.GENISLIK / 2), b.getOrta(), Serit.GENISLIK, Cizim.ASFALT);
         }
-        g.setFill(GOLGE);
+        Rectangle2D k = kutu(b);
+        Color cati = catiRengi(b.getTur());
+        g.setFill(Cizim.GOLGE);
         g.fillRect(k.getMinX() + GOLGE_KAYMASI, k.getMinY() + GOLGE_KAYMASI, k.getWidth(), k.getHeight());
-        g.setFill(CATI);
-        g.fillRect(k.getMinX(), k.getMinY(), k.getWidth(), k.getHeight());
-        g.setStroke(renk);
-        g.setLineWidth(KENAR_KALINLIGI);
-        g.strokeRect(k.getMinX(), k.getMinY(), k.getWidth(), k.getHeight());
 
-        Nokta orta = b.getOrta();
-        g.setTextAlign(TextAlignment.CENTER);
-        g.setTextBaseline(VPos.CENTER);
-        g.setFont(ISARET_FONTU);
-        g.setFill(renk);
-        g.fillText(isaret(b.getTur()), orta.getX(), orta.getY() - ISARET_YUKARIDA);
-        g.setFont(AD_FONTU);
-        g.setFill(YAZI);
-        int iceride = b.getIceridekiler().size();
-        g.fillText(b.getAd() + (iceride > 0 ? ": " + iceride + " kişi" : ""), orta.getX(), orta.getY() + AD_ASAGIDA);
-        g.setTextBaseline(VPos.BASELINE);
+        Rectangle2D catiKutusu = new Rectangle2D(k.getMinX(), k.getMinY(), k.getWidth(), k.getHeight() - CEPHE_BOYU);
+        Cizim.kutu(g, catiKutusu, cati.brighter());
+        Cizim.kutu(g, Cizim.genislet(catiKutusu, -PARAPET), cati);
+        isaretCiz(g, b.getTur(), new Nokta(k.getMinX() + k.getWidth() / 2, k.getMinY() + catiKutusu.getHeight() / 2));
+
+        double cepheY = k.getMaxY() - CEPHE_BOYU;
+        Cizim.kutu(g, new Rectangle2D(k.getMinX(), cepheY, k.getWidth(), CEPHE_BOYU), cati.deriveColor(0, 1, 0.6, 1));
+        g.setFill(elektrikVar ? PENCERE : KARANLIK_PENCERE);
+        for (double x = k.getMinX() + PENCERE_ENI / 2; x + PENCERE_ENI < k.getMaxX(); x += PENCERE_ARALIGI) {
+            g.fillRect(x, cepheY + CEPHE_BOYU * 0.25, PENCERE_ENI, CEPHE_BOYU / 2);
+        }
     }
 
-    /** Otoparkın arkasındaki kaldırım ve oradan binanın kapısına giden yol. */
+    private static void isaretCiz(GraphicsContext g, BinaTuru tur, Nokta orta) {
+        if (tur == BinaTuru.HASTANE) {
+            g.setFill(Cizim.KIRMIZI);
+            g.fillRect(orta.getX() - ARTI_BOYU / 2, orta.getY() - ARTI_KALINLIGI / 2, ARTI_BOYU, ARTI_KALINLIGI);
+            g.fillRect(orta.getX() - ARTI_KALINLIGI / 2, orta.getY() - ARTI_BOYU / 2, ARTI_KALINLIGI, ARTI_BOYU);
+            return;
+        }
+        g.setFont(ISARET_FONTU);
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextBaseline(VPos.CENTER);
+        g.setFill(Color.WHITE);
+        g.fillText(isaret(tur), orta.getX(), orta.getY());
+    }
+
+    /** Otoparkın arkasından binanın kapısına giden yürüme yolu. */
     static void yurumeYoluCiz(GraphicsContext g, Otopark o) {
         g.setLineCap(StrokeLineCap.ROUND);
-        HaritaCizici.cizgi(g, o.arkaNokta(0), o.arkaNokta(o.getKatKapasitesi() - 1), YURUME_YOLU_ENI, YURUME_YOLU);
-        HaritaCizici.cizgi(g, o.arkaOrta(), o.getBina().getKapi(), YURUME_YOLU_ENI, YURUME_YOLU);
+        Cizim.cizgi(g, o.arkaOrta(), o.getBina().getKapi(), YURUME_YOLU_ENI, YURUME_YOLU);
         g.setLineCap(StrokeLineCap.BUTT);
     }
 
-    /** Binanın kapladığı alan, her yandan pay kadar genişletilmiş. */
-    static Rectangle2D kutu(Bina b, double pay) {
-        return HaritaCizici.kenarKutusu(b.getSerit(), b.alanBaslangici(), Bina.GENISLIK, Bina.YOLA_UZAKLIK, Bina.DERINLIK, pay);
+    /** Binanın kapladığı alan. */
+    static Rectangle2D kutu(Bina b) {
+        return Cizim.seritKutusu(b.getSerit(), b.alanBaslangici(), b.alanBaslangici() + Bina.GENISLIK,
+                Bina.YOLA_UZAKLIK, Bina.YOLA_UZAKLIK + Bina.DERINLIK);
     }
 
     private static boolean acilUsMu(BinaTuru tur) {
         return tur == BinaTuru.HASTANE || tur == BinaTuru.KARAKOL || tur == BinaTuru.ITFAIYE;
     }
 
-    private static Color renk(BinaTuru tur) {
+    private static Color catiRengi(BinaTuru tur) {
         return switch (tur) {
-            case HASTANE -> Color.web("#f4f4f2");
-            case KARAKOL -> Color.web("#5b8def");
-            case ITFAIYE -> HaritaCizici.KIRMIZI;
-            case AVM -> HaritaCizici.AMBER;
-            case OKUL -> Color.web("#b58ae0");
+            case HASTANE -> Color.web("#e8ebee");
+            case KARAKOL -> Color.web("#2f5fae");
+            case ITFAIYE -> Color.web("#b5291f");
+            case AVM -> Color.web("#c77d1a");
+            case OKUL -> Color.web("#7a4f9c");
         };
     }
 
     private static String isaret(BinaTuru tur) {
         return switch (tur) {
-            case HASTANE -> "H";
             case KARAKOL -> "★";
             case ITFAIYE -> "112";
             case AVM -> "AVM";
-            case OKUL -> "ABC";
+            case OKUL -> "OKUL";
+            case HASTANE -> "";        // işareti yazı değil, çizilen artıdır
         };
     }
 }

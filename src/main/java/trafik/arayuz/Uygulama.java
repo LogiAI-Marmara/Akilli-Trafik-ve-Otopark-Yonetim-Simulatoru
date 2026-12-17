@@ -2,6 +2,7 @@ package trafik.arayuz;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
@@ -34,6 +35,9 @@ public class Uygulama extends Application {
     /** Bir simülasyon adımı en fazla bu kadar saniye olur; hız artınca bir karede birkaç adım atılır. */
     private static final double EN_BUYUK_ADIM = 1.0 / 30;
 
+    /** Fare tekerinin bir çentiği görünümü bu kadar yakınlaştırır ya da uzaklaştırır. */
+    private static final double YAKINLASMA_KATI = 1.15;
+
     private Simulasyon simulasyon;
     private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
     private HaritaCizici cizici;
@@ -48,6 +52,9 @@ public class Uygulama extends Application {
     private boolean calisiyor = true;
     private double hizCarpani = 1;
 
+    private double fareX;                        // sürüklerken farenin son yeri
+    private double fareY;
+
     private long oncekiKare = 0;
     private double gercekZaman = 0;      // yanıp sönen ışıklar için (duraklatınca da akar)
     private double panelSayaci = 0;
@@ -57,15 +64,34 @@ public class Uygulama extends Application {
         this.pencere = pencere;
         simulasyon = new Simulasyon();
 
-        Canvas canvas = new Canvas();
-        Pane haritaAlani = new Pane(canvas, balon);
+        Canvas sehirTuvali = new Canvas();
+        Canvas canvas = new Canvas();          // üstteki tuval: hareket edenler, yazılar; fareyi de bu dinler
+        Pane haritaAlani = new Pane(sehirTuvali, canvas, balon);
         haritaAlani.setMinSize(400, 300);
         canvas.widthProperty().bind(haritaAlani.widthProperty());
         canvas.heightProperty().bind(haritaAlani.heightProperty());
-        cizici = new HaritaCizici(canvas);
-        canvas.setOnMouseClicked(e -> tiklandi(e));
+        sehirTuvali.widthProperty().bind(haritaAlani.widthProperty());
+        sehirTuvali.heightProperty().bind(haritaAlani.heightProperty());
+        cizici = new HaritaCizici(sehirTuvali, canvas);
+        canvas.setOnMousePressed(this::fareyiHatirla);
+        canvas.setOnMouseDragged(e -> {
+            cizici.getGorunum().kaydir(e.getX() - fareX, e.getY() - fareY);
+            fareyiHatirla(e);
+        });
+        canvas.setOnMouseClicked(e -> {
+            if (e.isStillSincePress()) {          // haritayı sürüklemek tıklamak değildir
+                tiklandi(e);
+            }
+        });
+        canvas.setOnScroll(e -> {
+            menu.hide();
+            double kat = e.getDeltaY() > 0 ? YAKINLASMA_KATI : 1 / YAKINLASMA_KATI;
+            if (e.getDeltaY() != 0) {
+                cizici.getGorunum().yakinlastir(e.getX(), e.getY(), kat);
+            }
+        });
         canvas.setOnMouseMoved(e -> {
-            Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
+            Nokta p = cizici.getGorunum().haritaya(e.getX(), e.getY());
             Harita harita = simulasyon.getHarita();
             boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yayaGecidiBul(p) != null || harita.yolBul(p) != null;
             canvas.setCursor(tiklanabilir ? Cursor.HAND : Cursor.DEFAULT);
@@ -117,7 +143,9 @@ public class Uygulama extends Application {
         boolean hedefiDegisebilir = secili != null && simulasyon.hedefiDegisebilirMi(secili);
         hedefSeciliyor = hedefSeciliyor && hedefiDegisebilir;
         cizici.ciz(simulasyon, secili, hedefSeciliyor, gercekZaman);
-        balon.guncelle(secili, secili == null ? null : cizici.haritadanEkrana(secili.getMerkez()), hedefiDegisebilir);
+        Point2D seciliYeri = secili == null ? null : cizici.getGorunum().ekrana(secili.getMerkez());
+        boolean seciliEkranda = secili != null && cizici.getGorunum().ekrandaMi(seciliYeri);
+        balon.guncelle(seciliEkranda ? secili : null, seciliYeri, hedefiDegisebilir);
         panelSayaci += dt;
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
@@ -131,9 +159,14 @@ public class Uygulama extends Application {
         }
     }
 
+    private void fareyiHatirla(MouseEvent e) {
+        fareX = e.getX();
+        fareY = e.getY();
+    }
+
     private void tiklandi(MouseEvent e) {
         menu.hide();
-        Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
+        Nokta p = cizici.getGorunum().haritaya(e.getX(), e.getY());
         if (hedefSeciliyor) {
             hedefiSec(p);
             return;

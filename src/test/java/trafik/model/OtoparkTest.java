@@ -150,4 +150,20 @@ class OtoparkTest {
         }
         assertEquals(0, ucuncu.getMerkez().uzaklik(serit.kenarNoktasi(200, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2)), 1e-9);
     }
+
+    /** Yer sayısı ne olursa olsun: yerler alanın içinde, birbirine ve girişe değmeden iki sıraya dizilir. */
+    @Test
+    void yerlesim_herYerSayisinda_sigarVeCakismaz() {
+        for (int yerSayisi = 1; yerSayisi <= 21; yerSayisi++) {
+            Otopark o = new Otopark("Test", serit, 200, yerSayisi, 1, 0, 0, 10);
+            for (int i = 0; i < yerSayisi; i++) {
+                assertTrue(o.icindeMi(o.yerKonumu(i)), yerSayisi + " yerlik otoparkta " + i + ". yer dışarıda");
+                assertTrue(Math.abs(o.yerIleri(i)) >= (Otopark.GIRIS_GENISLIGI + Otopark.YER_GENISLIGI) / 2, "giriş açık kalır");
+                for (int j = 0; j < i; j++) {
+                    boolean ayniSira = o.uzakSiradaMi(i) == o.uzakSiradaMi(j);
+                    assertTrue(!ayniSira || Math.abs(o.yerIleri(i) - o.yerIleri(j)) >= Otopark.YER_GENISLIGI - 1e-9);
+                }
+            }
+        }
+    }
 }

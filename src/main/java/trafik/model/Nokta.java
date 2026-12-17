@@ -1,5 +1,7 @@
 package trafik.model;
 
+import java.util.List;
+
 /** Haritadaki bir nokta (x sağa, y aşağı doğru büyür). Değiştirilemez. */
 public class Nokta {
     private final double x;
@@ -27,6 +29,27 @@ public class Nokta {
         Nokta ilk = a.arasinda(kontrol, t);
         Nokta ikinci = kontrol.arasinda(b, t);
         return ilk.arasinda(ikinci, t);
+    }
+
+    /** Köşeleri verilen kırık çizginin uzunluğu. */
+    public static double yolUzunlugu(List<Nokta> yol) {
+        double toplam = 0;
+        for (int i = 1; i < yol.size(); i++) {
+            toplam += yol.get(i - 1).uzaklik(yol.get(i));
+        }
+        return toplam;
+    }
+
+    /** Köşeleri verilen kırık çizginin başından mesafe kadar ilerideki nokta; çizgi biterse son köşe. */
+    public static Nokta yolUzerinde(List<Nokta> yol, double mesafe) {
+        for (int i = 1; i < yol.size(); i++) {
+            double parca = yol.get(i - 1).uzaklik(yol.get(i));
+            if (mesafe < parca) {
+                return yol.get(i - 1).arasinda(yol.get(i), mesafe / parca);
+            }
+            mesafe -= parca;
+        }
+        return yol.get(yol.size() - 1);
     }
 
     @Override

@@ -2,7 +2,7 @@
 
 .root {
     -fx-font-family: "Segoe UI", "Noto Sans", sans-serif;
-    -fx-font-size: 13px;
+    -fx-font-size: 14px;
     -fx-background-color: #10141a;
 }
 
@@ -22,7 +22,7 @@
 
 .ust-etiket {
     -fx-text-fill: #f2a93b;
-    -fx-font-size: 11px;
+    -fx-font-size: 12.5px;
     -fx-font-weight: bold;
 }
 
@@ -39,22 +39,22 @@
 }
 
 .bolum-basligi {
-    -fx-text-fill: #8b97a5;
-    -fx-font-size: 11px;
+    -fx-text-fill: #b4bfca;
+    -fx-font-size: 12.5px;
     -fx-font-weight: bold;
     -fx-padding: 6 0 0 0;
 }
 
 .aciklama {
-    -fx-text-fill: #8b97a5;
-    -fx-font-size: 11.5px;
+    -fx-text-fill: #b4bfca;
+    -fx-font-size: 13px;
 }
 
-.label { -fx-text-fill: #d5dbe3; }
+.label { -fx-text-fill: #eef2f6; }
 
 .dugme {
     -fx-background-color: #222a34;
-    -fx-text-fill: #d5dbe3;
+    -fx-text-fill: #eef2f6;
     -fx-background-radius: 6;
     -fx-padding: 7 12 7 12;
     -fx-cursor: hand;
@@ -80,7 +80,7 @@
 .tab-pane > .tab-header-area { -fx-padding: 0; }
 .tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: transparent; -fx-border-color: #2a3340; -fx-border-width: 0 0 1 0; }
 .tab-pane .tab { -fx-background-color: transparent; -fx-padding: 5 14 5 14; -fx-cursor: hand; }
-.tab-pane .tab .tab-label { -fx-text-fill: #8b97a5; }
+.tab-pane .tab .tab-label { -fx-text-fill: #b4bfca; }
 .tab-pane .tab:selected { -fx-background-color: transparent; -fx-border-color: #f2a93b; -fx-border-width: 0 0 2 0; }
 .tab-pane .tab:selected .tab-label { -fx-text-fill: #e6ebf1; -fx-font-weight: bold; }
 .tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator { -fx-border-color: transparent; }
@@ -93,7 +93,7 @@
 }
 .mod-secici .toggle-button {
     -fx-background-color: transparent;
-    -fx-text-fill: #8b97a5;
+    -fx-text-fill: #b4bfca;
     -fx-background-radius: 5;
     -fx-padding: 6 10 6 10;
     -fx-cursor: hand;
@@ -122,8 +122,8 @@
     -fx-font-weight: bold;
 }
 .kart-ad {
-    -fx-text-fill: #8b97a5;
-    -fx-font-size: 11px;
+    -fx-text-fill: #b4bfca;
+    -fx-font-size: 12.5px;
 }
 
 .progress-bar > .track { -fx-background-color: #262e38; -fx-background-radius: 3; }
@@ -133,8 +133,8 @@
 .doluluk-kirmizi > .bar { -fx-background-color: #e5534b; }
 
 .olay {
-    -fx-text-fill: #aab4c0;
-    -fx-font-size: 11.5px;
+    -fx-text-fill: #dbe1e8;
+    -fx-font-size: 13px;
 }
 
 /* Seçili aracın balonu */
@@ -150,11 +150,11 @@
 /* Tablolar */
 .table-view { -fx-background-color: #1c222b; -fx-border-color: #2a3340; -fx-table-cell-border-color: transparent; }
 .table-view .column-header-background, .table-view .column-header, .table-view .filler { -fx-background-color: #222a34; }
-.table-view .column-header .label { -fx-text-fill: #8b97a5; }
+.table-view .column-header .label { -fx-text-fill: #b4bfca; }
 .table-row-cell { -fx-background-color: #1c222b; }
 .table-row-cell:odd { -fx-background-color: #202732; }
 .table-row-cell:selected { -fx-background-color: #2b3541; }
-.table-cell { -fx-text-fill: #d5dbe3; }
+.table-cell { -fx-text-fill: #eef2f6; }
 
 /* Grafik */
 .chart { -fx-padding: 0; }
@@ -162,11 +162,24 @@
 .chart-vertical-grid-lines { -fx-stroke: transparent; }
 .chart-horizontal-grid-lines { -fx-stroke: #232b35; }
 .chart-alternative-row-fill { -fx-fill: transparent; }
-.axis { -fx-tick-label-fill: #6f7b88; -fx-font-size: 10px; }
-.axis-label { -fx-text-fill: #6f7b88; }
+.axis { -fx-tick-label-fill: #b4bfca; -fx-font-size: 12px; }
+.axis-label { -fx-text-fill: #b4bfca; }
 .chart-bar { -fx-bar-fill: #4cc38a; }
 .chart-series-line { -fx-stroke: #f2a93b; -fx-stroke-width: 2px; }
 .chart-series-area-line { -fx-stroke: #f2a93b; -fx-stroke-width: 2px; }
 .chart-series-area-fill { -fx-fill: rgba(242, 169, 59, 0.12); }
 
-.alert .content.label { -fx-text-fill: #222; }
+/* Haritada yola tıklayınca (sağ ya da sol) açılan menü */
+.context-menu {
+    -fx-background-color: #161b22;
+    -fx-background-radius: 8;
+    -fx-border-color: #f2a93b;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+}
+.context-menu .menu-item { -fx-background-color: transparent; -fx-background-radius: 5; -fx-padding: 9 16 9 14; }
+.context-menu .menu-item .label { -fx-text-fill: #ffffff; -fx-font-size: 15px; }
+.context-menu .menu-item:focused { -fx-background-color: #f2a93b; }
+.context-menu .menu-item:focused .label { -fx-text-fill: #14100a; -fx-font-weight: bold; }
+.context-menu .menu-item:disabled { -fx-opacity: 1; }
+.context-menu .menu-item:disabled .label { -fx-text-fill: #98a4b0; -fx-opacity: 1; }

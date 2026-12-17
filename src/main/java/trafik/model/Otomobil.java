@@ -4,9 +4,9 @@ import java.util.Random;
 
 /** Normal araç: şehirden geçer ya da otoparka gider. Rengi ve hızı rastgele seçilir. */
 public class Otomobil extends Arac {
-    /** Otomobillere rastgele verilen renkler. */
+    /** Otomobil renkleri: beyaz (en sık), siyah, griler, koyu kırmızı, lacivert. */
     private static final String[] RENKLER = {
-        "#e05a47", "#4f8fd6", "#e8b34a", "#5fb08a", "#c8ccd2", "#8f6ad1", "#d9745f", "#3fa7a6", "#f0e4c8"
+        "#f2f2ef", "#f2f2ef", "#1b1d21", "#9aa0a6", "#c9cdd1", "#5a6068", "#7c1a1f", "#1d2f55"
     };
 
     /** Otomobilin boyu. */

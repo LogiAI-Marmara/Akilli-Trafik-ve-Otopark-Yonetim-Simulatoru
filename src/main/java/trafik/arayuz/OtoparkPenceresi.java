@@ -18,8 +18,8 @@ import trafik.model.Takvim;
 
 /** Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç düğmesi, katların 3D görünümü ve giriş-çıkış defteri. */
 class OtoparkPenceresi extends Stage {
-    private static final double GENISLIK = 560;
-    private static final double YUKSEKLIK = 780;
+    private static final double GENISLIK = 660;
+    private static final double YUKSEKLIK = 820;
 
     private final Otopark otopark;
     private final KatGorunumu katlar;

@@ -52,6 +52,8 @@ public class Kaza implements Hedef {
     @Override
     public boolean durulurMu() { return true; }
 
+    /** Ekibin duracağı yer. */
+    public Nokta getYer() { return serit.konumHesapla(getSeritKonumu()); }
     public Arac getArac() { return arac; }
     public List<AcilArac> getEkip() { return ekip; }
     public double getKalanSure() { return kalanSure; }

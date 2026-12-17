@@ -1,65 +1,60 @@
 package trafik.arayuz;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Random;
 
 import javafx.geometry.Rectangle2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
-import trafik.model.Nokta;
 
-/** Süs binası: gölgeli bir dikdörtgen ve üzerinde birkaç yanan pencere. Modelde yoktur, yalnızca çizilir. */
-class SusBinasi {
-    private static final Color KOYU = Color.web("#202833");
-    private static final Color ACIK = Color.web("#2e3947");
-    private static final Color GOLGE = Color.web("#000000", 0.35);
-    private static final Color SICAK_PENCERE = Color.web("#f2c46b", 0.75);
-    private static final Color SOGUK_PENCERE = Color.web("#9fc3e8", 0.5);
-    /** Gölge binanın bu kadar sağına ve altına düşer. */
-    private static final double GOLGE_KAYMASI = 3;
-    /** Çatının kenarındaki açık renkli çerçevenin kalınlığı. */
-    private static final double CATI_KENARI = 2;
-    /** Kare pencerenin bir kenarı. */
-    static final double PENCERE_BOYU = 2.2;
+/**
+ * Süs binası: modelde yoktur, yalnızca çizilir. Kuşbakışından biraz güneyden bakılır: arkada çatı, önde (altta) cephe
+ * görünür. Gölgeyi ve pencereleri bu sınıf çizer; çatı ve cephe her türde farklıdır.
+ */
+abstract class SusBinasi {
+    private static final Color ISIKLI_PENCERE = Color.web("#ffdf8e");
+    private static final Color CAM = Color.web("#6f95b3");
+    private static final Color KARANLIK_PENCERE = Color.web("#252d37");
+    /** Pencerelerin bu kadarında ışık yanar. */
+    private static final double ISIK_ORANI = 0.35;
+    /** Gölgenin sağa ve aşağı uzunluğu cephe boyunun bu oranıdır: yüksek binanın gölgesi uzundur. */
+    private static final double GOLGE_ORANI = 0.45;
 
     private final Rectangle2D alan;
-    private final Color renk;
-    private final List<Nokta> sicakPencereler = new ArrayList<>();
-    private final List<Nokta> sogukPencereler = new ArrayList<>();
+    private final double cepheBoyu;
+    private final long pencereTohumu;     // hangi pencerelerin ışıklı olduğu her karede aynı kalsın
 
-    /** ton: 0 ise en koyu, 1 ise en açık renk. */
-    SusBinasi(Rectangle2D alan, double ton) {
+    protected SusBinasi(Rectangle2D alan, double cepheBoyu, Random r) {
         this.alan = alan;
-        this.renk = KOYU.interpolate(ACIK, ton);
+        this.cepheBoyu = cepheBoyu;
+        this.pencereTohumu = r.nextLong();
     }
 
-    /** Pencereyi sol üst köşesi p olacak şekilde ekler; sıcak pencere sarı, soğuk pencere mavi yanar. */
-    void pencereEkle(Nokta p, boolean sicak) {
-        if (sicak) {
-            sicakPencereler.add(p);
-        } else {
-            sogukPencereler.add(p);
-        }
+    protected abstract void catiCiz(GraphicsContext g, Rectangle2D cati);
+
+    protected abstract void cepheCiz(GraphicsContext g, Rectangle2D cephe, boolean elektrikVar);
+
+    final void ciz(GraphicsContext g, boolean elektrikVar) {
+        double golge = cepheBoyu * GOLGE_ORANI;
+        g.setFill(Cizim.GOLGE);
+        g.fillPolygon(new double[] {alan.getMinX(), alan.getMaxX(), alan.getMaxX() + golge, alan.getMaxX() + golge, alan.getMinX() + golge},
+                new double[] {alan.getMaxY(), alan.getMinY(), alan.getMinY() + golge, alan.getMaxY() + golge, alan.getMaxY() + golge}, 5);
+        double catiBoyu = alan.getHeight() - cepheBoyu;
+        catiCiz(g, new Rectangle2D(alan.getMinX(), alan.getMinY(), alan.getWidth(), catiBoyu));
+        cepheCiz(g, new Rectangle2D(alan.getMinX(), alan.getMinY() + catiBoyu, alan.getWidth(), cepheBoyu), elektrikVar);
     }
 
-    void ciz(GraphicsContext g, boolean elektrikVar) {
-        g.setFill(GOLGE);
-        g.fillRect(alan.getMinX() + GOLGE_KAYMASI, alan.getMinY() + GOLGE_KAYMASI, alan.getWidth(), alan.getHeight());
-        g.setFill(renk);
-        g.fillRect(alan.getMinX(), alan.getMinY(), alan.getWidth(), alan.getHeight());
-        g.setFill(renk.brighter().deriveColor(0, 1, 1, 0.25));
-        g.fillRect(alan.getMinX() + CATI_KENARI, alan.getMinY() + CATI_KENARI,
-                alan.getWidth() - 2 * CATI_KENARI, alan.getHeight() - 2 * CATI_KENARI);
-        if (elektrikVar) {
-            pencereleriCiz(g, sicakPencereler, SICAK_PENCERE);
-            pencereleriCiz(g, sogukPencereler, SOGUK_PENCERE);
-        }
-    }
-
-    private void pencereleriCiz(GraphicsContext g, List<Nokta> pencereler, Color renk) {
-        g.setFill(renk);
-        for (Nokta p : pencereler) {
-            g.fillRect(p.getX(), p.getY(), PENCERE_BOYU, PENCERE_BOYU);
+    /** Cepheye satir x sutun düzenli pencere çizer; pencereler hücrelerinin doluluk oranı kadar yer kaplar. */
+    protected void pencereleriCiz(GraphicsContext g, Rectangle2D cephe, int satir, int sutun, double doluluk, boolean elektrikVar) {
+        Random r = new Random(pencereTohumu);
+        double en = cephe.getWidth() / sutun;
+        double boy = cephe.getHeight() / satir;
+        for (int i = 0; i < satir; i++) {
+            for (int j = 0; j < sutun; j++) {
+                boolean isikli = r.nextDouble() < ISIK_ORANI;
+                g.setFill(!elektrikVar ? KARANLIK_PENCERE : isikli ? ISIKLI_PENCERE : CAM);
+                g.fillRect(cephe.getMinX() + (j + (1 - doluluk) / 2) * en, cephe.getMinY() + (i + (1 - doluluk) / 2) * boy,
+                        en * doluluk, boy * doluluk);
+            }
         }
     }
 

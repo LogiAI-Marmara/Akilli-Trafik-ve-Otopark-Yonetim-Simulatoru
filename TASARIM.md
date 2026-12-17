@@ -4,8 +4,8 @@ Bu belge projenin tasarımıdır. Kod bu belgeye uyar; tasarım değişirse önc
 
 ## 1. Ne simüle ediliyor?
 
-Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşak, onları birbirine bağlayan çift yönlü yollar,
-şehrin kenarında 14 giriş/çıkış kapısı (kenara varan her yolda bir tane) yol kenarında 4 çok katlı otopark, 5 bina ve 4 düğmeli yaya geçidi.
+Yukarıdan bakılan bir şehir: ızgara düzeninde 48 ışıklı kavşak, onları birbirine bağlayan çift yönlü yollar,
+şehrin kenarında 28 giriş/çıkış kapısı (kenara varan her yolda bir tane) yol kenarında 8 çok katlı otopark, 10 bina ve 8 düğmeli yaya geçidi.
 
 - Simülasyonun bir takvimi vardır: 1 simülasyon saniyesi takvimde 1 dakikadır (bir gün 24 dakika sürer). Başlangıç 21 Aralık Pazartesi 06:30.
 - Yoğun saatlerde (07-09 ve 17-19) şehre 1,6 kat, gece (23-06) 0,4 kat araç girer.
@@ -29,7 +29,34 @@ Her iki modda da: acil araca öncelik, otopark ücretinin doluluğa göre artmas
 
 ## 2. Harita
 
-Mantıksal harita boyutu 1140 x 740 birimdir (ekranda pencereye sığacak şekilde ölçeklenir).
+İki şehir aynı yöntemle kurulur: `Harita.izgaraKur(satir, sutun)` kavşakları, yolları ve kapıları ızgaraya dizer; kavşak araları
+yatayda 260, dikeyde 240 birimdir, kenarlarda 180 ve 130 birim boşluk kalır. Kavşaklar soldan sağa, yukarıdan aşağıya numaralanır.
+
+| Şehir | Kullanıldığı yer | Izgara | Boyut | Kavşak | Kapı | Yol | Otopark | Bina | Yaya geçidi |
+|---|---|---|---|---|---|---|---|---|---|
+| `Harita.buyukSehir` | Uygulama | 6 x 8 | 2180 x 1460 | 48 | 28 | 110 | 8 | 10 | 8 |
+| `Harita.ornekSehir` | Testler: kurallar küçük şehirde elle hesaplanabilir | 3 x 4 | 1140 x 740 | 12 | 14 | 31 | 4 | 5 | 4 |
+
+### Büyük şehrin otoparkları ve binaları
+
+"Blok (i, j)": sol üst köşesi i. satır, j. sütundaki kavşak olan blok (0'dan başlar). Otopark bloğun bir kenarındaki şeride, bina başka bir kenarına bakar;
+park edenler yola çıkmadan, bloğun içinden yürür.
+
+| Otopark | Blok | Kat x yer = kapasite | Engelli | Şarj | Taban ücret | Binası |
+|---|---|---|---|---|---|---|
+| Merkez | (1, 3) | 3 x 12 = 36 | 3 | 4 | 20 TL | AVM |
+| Çarşı | (2, 2) | 2 x 10 = 20 | 2 | 2 | 15 TL | Karakol |
+| Hastane | (3, 5) | 2 x 12 = 24 | 4 | 2 | 25 TL | Hastane |
+| Park | (2, 4) | 2 x 10 = 20 | 2 | 2 | 15 TL | Okul |
+| Plaza | (0, 5) | 3 x 10 = 30 | 2 | 3 | 20 TL | AVM |
+| Kampüs | (4, 2) | 2 x 10 = 20 | 2 | 2 | 10 TL | Okul |
+| İstasyon | (0, 1) | 2 x 10 = 20 | 2 | 2 | 15 TL | Karakol |
+| Sahil | (3, 0) | 2 x 10 = 20 | 3 | 2 | 15 TL | Hastane |
+
+Ayrıca iki itfaiye vardır. Kazaya, türünün en yakın binasındaki ekip gider (`Harita.binaBul(tur, nokta)`). Ortadaki blok (2, 3) şehir parkıdır.
+Başlangıç yoğunluğu 90 araç/dk'dır.
+
+### Küçük şehir
 
 ```
         Kuzey 1    Kuzey 2    Kuzey 3    Kuzey 4
@@ -44,8 +71,7 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 ```
 
 - Kavşaklar: x = 180, 440, 700, 960; y = 130, 370, 610. Kavşak kutusunun yarı genişliği 22 birim.
-- Kapılar (SehirGirisi): şehrin kenarına varan her yol bir kapıyla dışarı açılır. Kuzey 1-4 (y = 0) ve Güney 1-4 (y = 740) her sütunda,
-  Batı 1-3 (x = 0) ve Doğu 1-3 (x = 1140) her satırda; `Harita.ornekSehir` bunları iki döngüyle kurar.
+- Kapılar (SehirGirisi): şehrin kenarına varan her yol bir kapıyla dışarı açılır: kuzey ve güneyde her sütunda, batı ve doğuda her satırda.
 - Yollar: komşu kavşaklar arası 17 yol + 14 kapı yolu = 31 yol, her biri 2 şerit (62 şerit).
 - Otoparklar bir şeridin sağ kenarına bağlıdır; yalnızca o şeritten girilir ve o şeride çıkılır:
 
@@ -56,8 +82,12 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 | O3 Hastane | K8 -> K12 | 2 x 8 = 16 | 3 | 2 | 25 TL |
 | O4 Park | K3 -> K4 | 2 x 6 = 12 | 1 | 2 | 15 TL |
 
+- **Otopark yerleşimi** yer sayısından hesaplanır (`Otopark.yerIleri`, `yerIceri`): her katta ortada 20 birimlik koridor, iki yanında
+  karşılıklı iki sıra yer vardır. Yer 14 x 24 birimdir, araç boylamasına girer. Kattaki yer sayısı tekse yola yakın sıra bir yer uzundur.
+  Sıraların ortasında 18 birimlik giriş boşluğu kalır: araç yoldan buradan koridora girer, yerinin önünde döner (`Otopark.parkYolu`);
+  inenler koridordan geçip karşı boşluktan binaya yürür (`Otopark.yurumeYolu`).
 - Araçlar otoparkı alttan doldurur; özel yerler (şarj, engelli) zemin kattadır. Haritada yalnızca zemin kat çizilir: üst kata giden araç
-  iki yerin arasındaki rampadan girer ve haritadan kaybolur. Bütün katlar otopark penceresinde görünür.
+  koridorun girişindeki rampada haritadan kaybolur. Bütün katlar otopark penceresinde görünür.
 - Düğmeli yaya geçitleri dört kavşağın birer kolundadır, otoparkların yanında: K4 (K3 kolu), K5 (K6 kolu), K6 (K10 kolu), K12 (K11 kolu).
 - Binalar bir şeridin sağ kenarındadır. Her otoparkın bloğunda, öbür yola bakan bir bina vardır; park edenler yola çıkmadan, yürüme yolundan oraya gider:
 
@@ -69,7 +99,8 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 | Okul | K8 -> K7 | Park | |
 | İtfaiye | K8 -> K4 | | İtfaiye |
 
-- Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); boş yerlerde süs binaları vardır. Bunlar yalnızca süstür, modelde yoktur.
+- Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); boş yerlerde süs binaları vardır: parka yakın bloklarda ofisler, sonra dükkanlar, şehrin kenarında bahçeli evler.
+  Bunlar yalnızca süstür, modelde yoktur.
 
 ### Geometri
 - Şerit, yolun ortasından 7 birim sağa kaydırılmış düz bir çizgidir. Sağ taraf, ilerleme yönü `(dx, dy)` iken `(-dy, dx)` yönüdür (ekranda y aşağı doğru büyür).
@@ -88,7 +119,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 
 | Sınıf | Tür | Sorumluluk |
 |---|---|---|
-| `Nokta` | sınıf | x, y koordinatı; uzaklık, iki nokta arası ara nokta, Bezier eğrisi noktası |
+| `Nokta` | sınıf | x, y koordinatı; uzaklık, ara nokta, Bezier eğrisi noktası, kırık çizgi üzerinde ilerleme |
 | `Dugum` | **abstract** | Haritadaki bir düğüm: ad, konum, gelen ve çıkan şeritler. Soyut metotlar: `getYaricap()`, `gecisIzniVar(Serit gelen, Arac arac)` |
 | `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Yaya geçidi varsa yeşillerin arasında yayalara sıra verir. Işık kontrolcüsünü kullanır, acil araca öncelik verir |
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
@@ -125,7 +156,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Donem` | enum | GUNLUK, HAFTALIK, AYLIK: bir anın o dönemde olup olmadığını ve hangi dilime düştüğünü söyler |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
 | `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: araca uygun boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
-| `Harita` | sınıf | Düğümler, yollar, otoparklar, binalar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
+| `Harita` | sınıf | Düğümler, yollar, otoparklar, binalar; iki şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
 | `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan (park etmek isteyip park edemeden şehirden çıkan), yeniden yönlendirme, gelir, ortalama bekleme |
 | `Simulasyon` | sınıf | Bütün modeli bir arada tutar ve `adim(dt)` ile ilerletir; araç üretir, kullanıcı komutlarını uygular, olay günlüğü tutar |
 
@@ -142,19 +173,28 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 |---|---|
 | `Baslat` | `main` metodu; JavaFX'i başlatır (tek jar paketinde ana sınıf budur) |
 | `Uygulama` | `Application`'dan türer; pencere, üst çubuk, animasyon döngüsü (`AnimationTimer`), fare tıklamaları |
-| `HaritaCizici` | Canvas üzerine yolları, ışıkları, otoparkları, seçili aracın rotasını ve yazıları çizer; süsleri ve araçları aşağıdaki sınıflara çizdirir. Yol genişliği modeldeki `Serit.GENISLIK`'ten türetilir |
+| `HaritaCizici` | Çizim sırasını yönetir, her parçayı aşağıdaki sınıflara çizdirir; seçili aracın rotasını ve hedef işaretlerini çizer |
+| `Gorunum` | Yakınlaştırma ve kaydırma: ölçek, ekran-harita koordinat çevirisi |
+| `Cizim` | Bütün çizicilerin kullandığı küçük çizim işleri ve ortak renkler |
+| `YolCizici` | Yollar, çizgiler, kapalı yol, kaza şeridi, ışıklar, yaya geçitleri. Yol genişliği modeldeki `Serit.GENISLIK`'ten türetilir |
+| `OtoparkCizici` | Otoparkın zemin katı: koridor, çizgili yerler, rezervasyonlar |
+| `EtiketCizici` | Haritadaki bütün yazılar |
 | `InsanCizici` | Bir insanı üstten çizer |
 | `HavaCizici` | Haritanın üstüne yağmur ya da kar çizer |
-| `SehirSusleri` | Şehrin süsleri: bloklar, binalar, park ağaçları, gölet (sabit tohumla rastgele yerleşim; modelde yoktur) |
+| `SehirSusleri` | Şehrin süsleri: blokları bölgelere ayırır, süs binalarını ve ağaçları yerleştirir (sabit tohumla rastgele; modelde yoktur) |
+| `SehirParki` | Parkın göleti, yolları, bankları, ağaçları |
+| `Gezgin` | Parkta gezen insan: kapalı bir yolu sabit hızla yürür |
 | `BinaCizici` | Modeldeki binaları ve otoparktan onlara giden yürüme yolunu çizer |
-| `SusBinasi` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
-| `Agac` | Parktaki süs ağacı |
+| `SusBinasi` | **abstract** süs binası: gölge ve düzenli pencereler burada; çatı ve cephe soyut metotlardır |
+| `Konut`, `Ofis`, `Dukkan` | SusBinasi'ndan türer; kendi çatısını ve cephesini çizer |
+| `Agac` | Süs ağacı |
 | `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; acil araçta çakar |
 | `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü |
 | `OtoparkPenceresi` | Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç, katların görünümü, giriş-çıkış defteri |
 | `KatGorunumu` | **abstract**; otoparkın bütün katlarının görünümü. `Platform.isSupported(SCENE3D)` ise 3D, değilse 2D alt sınıfı kurar |
-| `KatGorunumu3D` | `SubScene` + `PerspectiveCamera`: katlar üst üste, araç kendi renginde `Box`, rezervasyon tel kutu; fareyle döndürülür |
-| `KatGorunumu2D` | 3D desteklenmiyorsa: her kat bir satır, her yer bir kutu |
+| `KatGorunumu3D` | `SubScene` + `PerspectiveCamera`: beton katlar, kenar duvarı, kolonlar, park çizgileri; ölçüler otoparktan gelir. Fareyle döndürülür, kamera yapının tam sığdığı uzaklığa gelir |
+| `Arac3D` | 3D otomobil: alçak gövde, geride küçük kabin, 4 tekerlek, farlar; rezervasyon için tel kutu |
+| `KatGorunumu2D` | 3D desteklenmiyorsa: her kat karşılıklı iki sıra kutu |
 | `RaporPenceresi` | Şarj harcama raporu: dönem seçimi, toplam, çubuk grafik (`BarChart`), harcama listesi |
 | `AracBalonu` | Seçili aracın yanında duran bilgi balonu: hedef, durum, bekleme |
 
@@ -234,12 +274,12 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
      4. Süre dolunca kazalı araç kaldırılır, şerit açılır, ekip üssüne döner (binaya varınca haritadan çıkar). Siren, ekip aracı kaza şeridinden çıkıp
         kendi şeridine dönünce susar; daha erken susarsa kenarda duran araçların yanından geçemez.
      Olay yerinde bekleyen ekip kavşaktan geçmeyeceği için ışığı kendine çevirmez.
-   - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.
+   - **PARKA_GIRIYOR:** 1,6 sn'de girişten koridora, oradan yerine girer, sonra PARKTA.
    - **PARKTA:** park süresi (60-120 sn, takvimde 1-2 saat) dolunca ve inenler dönünce PARKTAN_CIKIYOR olur.
      Otoparkın yanında bina varsa araç yerine girince içindekiler iner (`Ziyaret`): otoparkın arkasındaki kaldırımdan binaya yürür
      (saniyede 10 birim), içeride kalır ve araç çıkmadan yetişecek kadar önce geri yürür. Aynı `Insan` nesneleri araçtan binanın listesine,
      oradan yine aynı araca geçer.
-   - **PARKTAN_CIKIYOR:** 0,8 sn'de geri geri yola kayar; şeritte otopark önü boşsa yerini boşaltıp şeride girer, rastgele bir kapıya yönelir, YOLDA olur.
+   - **PARKTAN_CIKIYOR:** 1,6 sn'de yerinden geri çıkıp koridordan yola ilerler; şeritte otopark önü boşsa yerini boşaltıp şeride girer, rastgele bir kapıya yönelir, YOLDA olur.
 5. AYRILDI durumundaki araçlar listeden silinir.
 
 ### Yön seçimi — `Simulasyon.yonSec(arac)`
@@ -303,17 +343,29 @@ otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çık�
 
 ## 6. Ekran ve etkileşimler
 
-Pencere iki bölümdür: solda harita (Canvas, pencereye göre ölçeklenir), sağda kontrol paneli. Gece şehir teması:
-iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi sodyum lambası amberi. Trafik ışığı ve doluluk renkleri işlevseldir (yeşil/sarı/kırmızı).
+Pencere iki bölümdür: solda harita, sağda kontrol paneli. Harita gündüz renklerindedir (yeşil bahçe, kiremit çatı, gri asfalt); panel ve
+pencereler koyu zeminde açık yazı, tek vurgu rengi amberdir. Trafik ışığı ve doluluk renkleri işlevseldir (yeşil/sarı/kırmızı).
+
+**Yakınlaştırma ve kaydırma** (`Gorunum`): açılışta bütün şehir görünür. Fare tekeri imlecin altındaki noktayı yerinde tutarak yakınlaştırır
+(en çok 5 piksel/birim, en az bütün şehir), sürüklemek haritayı kaydırır; haritanın dışına çıkılamaz. Sürükleme tıklama sayılmaz.
+
+**Yazılar** (`EtiketCizici`) haritayla birlikte küçülmez: yeri haritadan, boyu (13-14 piksel) ekrandan gelir, hepsi koyu kutuda açık yazıdır.
+Bekleyen sayısı, bildirim ve bina etiketleri yalnızca yakınlaşınca görünür.
+
+**İki tuval:** alttaki tuvalde yerinde duranlar (binlerce pencere, çizgi) vardır ve yalnızca görünüm ya da elektrik değişince çizilir;
+üsttekinde araçlar, insanlar, ışıklar ve yazılar vardır, her karede çizilir. Hepsi her karede çizilseydi ekran saniyede 5 kareye düşüyordu.
 
 **Haritada görünenler**
 - Asfalt yollar, kesikli orta çizgi, durma çizgileri; kapalı yolda kırmızı-beyaz bariyer ve "KAPALI".
 - Kaza: çapraz duran, dörtlüleri yanan araç; kırmızı şerit, başında bariyer; "ekip yolda" ya da "müdahale 8 sn" etiketi.
-- Elektrik kesikken ışıklar gri, binaların pencereleri ve sokak lambaları karanlıktır.
+- Elektrik kesikken ışıklar gri, binaların pencereleri karanlıktır, şehrin üstüne gölge iner.
+- Süs binaları türüne göre ayrılır: evde kiremit beşik çatı, baca ve kapı; ofiste kat kat camlı yüksek cephe ve klimalı düz çatı; dükkanda
+  çizgili tente ve vitrin. Hepsinin cephesi güneydedir, gölgesi boyuna göre uzar.
+- Şehir parkı: gölet, çevresinde yürüyüş yolu, patikalar, banklar (bazılarında oturan var), ağaçlar ve gezen insanlar.
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
 - Düğmeli yaya geçidi: parlak çizgiler, yaya ışığı, kaldırımda bekleyen ve karşıya geçen yayalar; bekleyen sayısı kutusunun kenarı istek gidince amber olur.
 - Binalar: adı, işareti ve içindeki insan sayısı; otoparktan yürüyen ve dönen insanlar.
-- Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, kat sayısı, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
+- Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, kat sayısı, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi kesikli amberdir.
 - Engelli yerleri mavi (♿), şarj yerleri yeşil (⚡) zeminlidir; engelli aracının tavanında mavi, elektrikli aracınkinde yeşil kare vardır.
 - Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
 - Otopark bildirimleri: araç girince (ücretiyle), çıkınca, son yer dolunca, araç geri dönünce (kırmızı) ve otopark kapanıp açılınca girişin üstünde 5 sn görünen balon.
@@ -321,7 +373,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 **Kontrol paneli** (üç sekme: Kontrol, İstatistik, Olaylar; saat ve başlat/duraklat hep üstte)
 - Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans / Polis / İtfaiye gönder, Kaza oluştur, Elektriği kes / ver, Kaydet, Yükle.
-- Simülasyon hızı (0,5x-4x); "Hızlı sar" basılıyken 60x (bir gün 24 saniye; haftalık ve aylık raporu görmek için). Trafik yoğunluğu (araç/dk, 5-60; saat katsayısı ve sonuç yanında yazar).
+- Simülasyon hızı (0,5x-4x); "Hızlı sar" basılıyken 60x (bir gün 24 saniye; haftalık ve aylık raporu görmek için). Trafik yoğunluğu (araç/dk, 10-150; saat katsayısı ve sonuç yanında yazar).
 - Hava durumu: Açık / Yağmurlu / Karlı.
 - Trafik modu: Sabit süreli / Akıllı. Otopark modu: Klasik / Akıllı.
 - İstatistikler: şehirdeki araç, şu an bekleyen araç, ortalama bekleme, park eden, park bulamayan, dolu otoparktan dönen, toplam gelir.
@@ -336,27 +388,27 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
   Akıllı modda seçilen otoparkta yer ayrılır, yer yoksa hedef değişmez; klasik modda araç gidip görür.
 - Yaya geçidine tıkla: geçide bir yaya gelir (birkaç tıklamayla ışığa istek gönderilir).
 - Otoparka tıkla: penceresi açılır: fareyle döndürülebilen 3D katlar, giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
-- Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Aynı menüden o yolda kaza oluşturulabilir. Her durumda bütün araçlar yön seçimini yeniler.
+- Yola (sağ ya da sol) tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Aynı menüden o yolda kaza oluşturulabilir. Her durumda bütün araçlar yön seçimini yeniler.
 
 ## 7. Hocanın 10 kriteri nerede?
 
 | # | Kriter | Nerede |
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
-| 2 | En az 3 class | 61 sınıf/arayüz/enum (bkz. bölüm 3) |
-| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
+| 2 | En az 3 class | 72 sınıf/arayüz/enum (bkz. bölüm 3) |
+| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Konut`, `Ofis`, `Dukkan` extends `SusBinasi`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
 | 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`, `AcilArac.ilerle`; `ElektrikliOtomobil.ilerle`, `sarjIstiyorMu`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon.kazaOlustur()` ve `kazaOlustur(Yol)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
-| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac`, `KatGorunumu` (guncelle) |
+| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac`, `KatGorunumu` (guncelle), `SusBinasi` (catiCiz, cepheCiz) |
 | 7 | Interface | `Hedef`; `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
 | 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
-| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `SusBinasi`, `Agac`, `AracCizici`, `BinaCizici`, `InsanCizici`, `HavaCizici`), `KontrolPaneli`, `AracBalonu`, `OtoparkPenceresi`, `RaporPenceresi` |
+| 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `YolCizici`, `OtoparkCizici`, `BinaCizici`, `AracCizici`, `InsanCizici`, `EtiketCizici`, `SehirSusleri`, `HavaCizici`), `KontrolPaneli`, `AracBalonu`, `OtoparkPenceresi`, `RaporPenceresi` |
 | 10 | Hata yakalama | `OtoparkDoluHatasi`: `Otopark.parkEt` fırlatır, `Simulasyon` yakalar ve aracı yönlendirir. `KayitHatasi`: `KayitYoneticisi` IOException/NumberFormatException'ı sarar, `Uygulama` yakalayıp uyarı gösterir |
 
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
-takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
+takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, her yer sayısında yerleşimin sığması, büyük şehirde her kapıdan her yere rota ve trafiğin akması, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, yaya isteği ve iki ışığın yayalara sıra vermesi, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı, sık kazalarda kilitlenme olmaması, acil aracın binadan çıkışı, insanların binaya gidip aynı araca dönmesi,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,

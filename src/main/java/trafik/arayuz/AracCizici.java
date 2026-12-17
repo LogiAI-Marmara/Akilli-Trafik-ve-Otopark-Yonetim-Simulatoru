@@ -20,6 +20,9 @@ import trafik.model.Nokta;
 class AracCizici {
     // ---- Renkler ----
     private static final Color GOLGE = Color.web("#000000", 0.4);
+    /** Koyu araçlar asfaltta, açık araçlar kaldırımda kaybolmasın diye gövdenin kenar çizgisi. */
+    private static final Color KENAR = Color.web("#eef1f4", 0.55);
+    private static final double KENAR_KALINLIGI = 0.6;
     private static final Color CAM = Color.web("#121821", 0.9);
     private static final Color FAR = Color.web("#fff3c4");
     private static final Color FAR_ISIGI = Color.web("#ffe6aa", 0.07);
@@ -98,10 +101,10 @@ class AracCizici {
             sinyalCiz(g, l, w, sinyal);
         }
         if (a.isEngelli()) {
-            tavanIsaretiCiz(g, 0, HaritaCizici.ENGELLI_MAVISI);
+            tavanIsaretiCiz(g, 0, Cizim.ENGELLI_MAVISI);
         }
         if (a instanceof ElektrikliOtomobil) {
-            tavanIsaretiCiz(g, -ISARET_BOYU, HaritaCizici.SARJ_YESILI);
+            tavanIsaretiCiz(g, -ISARET_BOYU, Cizim.SARJ_YESILI);
         }
         if (a instanceof AcilArac acil) {
             acilIsaretleriCiz(g, acil, l, w, zaman);
@@ -136,6 +139,9 @@ class AracCizici {
         g.fillRoundRect(arka + GOLGE_KAYMASI, -w / 2 + GOLGE_KAYMASI, l, w, GOVDE_KOSESI, GOVDE_KOSESI);
         g.setFill(renk);
         g.fillRoundRect(arka, -w / 2, l, w, GOVDE_KOSESI, GOVDE_KOSESI);
+        g.setStroke(KENAR);
+        g.setLineWidth(KENAR_KALINLIGI);
+        g.strokeRoundRect(arka, -w / 2, l, w, GOVDE_KOSESI, GOVDE_KOSESI);
 
         // tavan: arka camdan ön cama kadar, gövdeden biraz açık renkte
         double tavanBasi = arka + ARKA_CAM_GERISI + ARKA_CAM_KALINLIGI;

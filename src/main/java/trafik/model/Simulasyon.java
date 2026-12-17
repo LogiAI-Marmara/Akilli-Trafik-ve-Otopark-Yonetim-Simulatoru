@@ -10,6 +10,8 @@ import java.util.Random;
  * Kullanıcının komutları (yol/otopark kapatma, mod değiştirme, acil araç) da buradan uygulanır.
  */
 public class Simulasyon {
+    /** Büyük şehrin başlangıç yoğunluğu (araç/dk). */
+    public static final double BUYUK_SEHIR_YOGUNLUGU = 90;
     /** Yeni araçların park etmek isteme olasılığı. */
     public static final double PARK_ISTEME_ORANI = 0.65;
     /** Yeni araçların engelli aracı olma olasılığı. */
@@ -66,9 +68,10 @@ public class Simulasyon {
     private double uretimSayaci = 0;
     private int sonrakiId = 1;
 
-    /** Örnek şehirle, her seferinde farklı rastgelelikle başlar. */
+    /** Büyük şehirle, her seferinde farklı rastgelelikle başlar. */
     public Simulasyon() {
-        this(Harita.ornekSehir(new AkilliKontrol()), System.nanoTime());
+        this(Harita.buyukSehir(new AkilliKontrol()), System.nanoTime());
+        yogunluk = BUYUK_SEHIR_YOGUNLUGU;
     }
 
     /** Verilen harita ve rastgelelik tohumuyla başlar (testlerde aynı sonucu almak için). */
@@ -114,6 +117,7 @@ public class Simulasyon {
         for (Bina b : harita.getBinalar()) {
             acilAracCikar(b);
         }
+        yolVerme.acilleriBul();
 
         for (Arac a : new ArrayList<>(araclar)) {
             if (a.getDurum() == AracDurumu.YOLDA) {
@@ -473,7 +477,7 @@ public class Simulasyon {
         kazalar.add(k);
         for (AcilArac e : k.getEkip()) {
             e.setHedef(k);
-            harita.binaBul(e.getUs()).cikisBekle(e);
+            harita.binaBul(e.getUs(), k.getYer()).cikisBekle(e);
         }
         olayEkle(a + " kaza yaptı, " + a.getSerit() + " şeridi kapandı");
         yonleriYenile();
@@ -486,7 +490,7 @@ public class Simulasyon {
             kazalar.remove(k);
             for (AcilArac e : k.getEkip()) {
                 e.gorevBitti();
-                e.setHedef(harita.binaBul(e.getUs()));
+                e.setHedef(harita.binaBul(e.getUs(), k.getYer()));
             }
             olayEkle("Kaza kaldırıldı, " + k.getSerit() + " şeridi açıldı");
             yonleriYenile();
