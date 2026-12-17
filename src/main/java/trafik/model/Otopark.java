@@ -18,6 +18,8 @@ public class Otopark implements Hedef {
 
     /** Defterde tutulan son kayıt sayısı. */
     public static final int DEFTER_BOYU = 200;
+    /** Haritada aynı anda en fazla bu kadar bildirim balonu görünür. */
+    public static final int BILDIRIM_SAYISI = 3;
 
     private final String ad;
     private final Serit serit;
@@ -25,9 +27,9 @@ public class Otopark implements Hedef {
     private final double tabanUcret;
     private final Arac[] yerler;
     private final LinkedList<OtoparkKaydi> defter = new LinkedList<>();   // en yenisi başta
+    private final LinkedList<Bildirim> bildirimler = new LinkedList<>();   // en yenisi başta
     private boolean kapali = false;
     private double gelir = 0;
-    private double sonGeriCevirme = Double.NEGATIVE_INFINITY;   // henüz hiç araç geri çevirmedi
 
     public Otopark(String ad, Serit serit, double konum, int kapasite, double tabanUcret) {
         if (kapasite <= 0) {
@@ -223,9 +225,15 @@ public class Otopark implements Hedef {
 
     void setKapali(boolean kapali) { this.kapali = kapali; }
 
-    /** Simülasyon saatine göre en son ne zaman bir aracı geri çevirdi (ekranda "DOLU" yazısı için). */
-    void geriCevirdi(double zaman) { sonGeriCevirme = zaman; }
-    public double getSonGeriCevirme() { return sonGeriCevirme; }
+    /** Haritada otoparkın üstünde görünecek haber; yalnızca son BILDIRIM_SAYISI haber tutulur. */
+    void bildir(Bildirim b) {
+        bildirimler.addFirst(b);
+        if (bildirimler.size() > BILDIRIM_SAYISI) {
+            bildirimler.removeLast();
+        }
+    }
+
+    public List<Bildirim> getBildirimler() { return bildirimler; }
 
     /** Kayıttan geri yüklerken geliri ayarlar. */
     void setGelir(double gelir) { this.gelir = gelir; }

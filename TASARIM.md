@@ -93,6 +93,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
 | `Otopark` | sınıf | Park yerleri dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
 | `OtoparkKaydi` | sınıf | Otopark defterinin bir satırı: araç, giriş, çıkış, ücret. Her otopark son 200 kaydını tutar |
+| `Bildirim` | sınıf | Otoparkın haritada kısa süre gösterdiği haber: giriş, çıkış, dolu, kapandı |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
 | `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
 | `Harita` | sınıf | Düğümler, yollar, otoparklar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
@@ -235,7 +236,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
 - Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
 - Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
-- Dolu otoparka gelen araçta kısa süreli "DOLU" yazısı (klasik modda).
+- Otopark bildirimleri: araç girince (ücretiyle), çıkınca, son yer dolunca, araç geri dönünce (kırmızı) ve otopark kapanıp açılınca girişin üstünde 5 sn görünen balon.
 - Seçili aracın etrafında halka ve hedefine kadar kesikli rota çizgisi.
 
 **Kontrol paneli** (üç sekme: Kontrol, İstatistik, Olaylar; saat ve başlat/duraklat hep üstte)

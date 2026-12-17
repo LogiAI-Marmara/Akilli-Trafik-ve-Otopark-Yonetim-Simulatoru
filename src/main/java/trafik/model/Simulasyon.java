@@ -361,8 +361,12 @@ public class Simulasyon {
             double ucret = o.parkEt(a, sure);
             a.parkaGir();
             istatistik.parkEdildi(ucret);
+            o.bildir(new Bildirim(String.format("%s girdi: %.0f ₺", a, ucret), false, sure));
+            if (o.bosYerSayisi() == 0) {
+                o.bildir(new Bildirim("Son yer de doldu", false, sure));
+            }
         } catch (OtoparkDoluHatasi hata) {
-            o.geriCevirdi(sure);
+            o.bildir(new Bildirim((o.isKapali() ? "Kapalı! " : "Dolu! ") + a + " döndü", true, sure));
             istatistik.yenidenYonlendirildi();
             olayEkle(hata.getMessage() + "! " + a + " başka otopark arıyor");
             baskaOtoparkaYonlendir(a, o);
@@ -412,6 +416,7 @@ public class Simulasyon {
                     && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
                     && !yolVerme.yolVermesiGerekir(s, o.getSeritKonumu(), a.getUzunluk())) {
                 o.cik(a, sure);
+                o.bildir(new Bildirim(a + " çıktı", false, sure));
                 a.setHedef(rastgeleKapi(null));
                 a.seriteGir(s, o.getSeritKonumu());
                 yonSec(a);
@@ -448,6 +453,7 @@ public class Simulasyon {
     public void otoparkDurumDegistir(Otopark o) {
         o.setKapali(!o.isKapali());
         olayEkle(o.getAd() + " otoparkı " + (o.isKapali() ? "kapatıldı" : "açıldı"));
+        o.bildir(new Bildirim(o.isKapali() ? "Otopark kapatıldı" : "Otopark açıldı", o.isKapali(), sure));
         if (o.isKapali()) {
             for (Arac a : new ArrayList<>(araclar)) {
                 if (a.getDurum() == AracDurumu.YOLDA && a.getHedefOtopark() == o) {

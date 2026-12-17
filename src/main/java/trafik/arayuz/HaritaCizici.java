@@ -20,6 +20,7 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
+import trafik.model.Bildirim;
 import trafik.model.Harita;
 import trafik.model.IsikRengi;
 import trafik.model.Kavsak;
@@ -59,6 +60,8 @@ public class HaritaCizici {
     private static final Color KAPALI_ZEMIN = Color.web("#1a0b0c", 0.9);
     private static final Color KARARTMA = Color.web("#000000", 0.55);
     private static final Color OTOPARK_ZEMINI = Color.web("#1d232c");
+    private static final Color BILDIRIM_ZEMINI = Color.web("#e8ecf1");
+    private static final Color BILDIRIM_YAZISI = Color.web("#141a21");
     private static final Color ISIK_KUTUSU = Color.web("#0a0d11");
     private static final Color ETIKET_ZEMINI = ARKA.deriveColor(0, 1, 1, 0.85);
     private static final Color SOKAK_LAMBASI = AMBER.deriveColor(0, 1, 1, 0.11);
@@ -126,10 +129,14 @@ public class HaritaCizici {
     private static final double REZERVE_DIS_PAYI = 4;
     /** Otopark yazısı yatay otoparkta dış kenarın ötesinde, dikey otoparkta alanın önündedir. */
     private static final double YAZI_UZAKLIGI = 15;
-    /** Dolu otopark aracı geri çevirince "DOLU!" yazısı bu kadar saniye görünür, yukarı kayarak söner. */
-    private static final double UYARI_SURESI = 2.5;
-    private static final double UYARI_UZAKLIGI = 20;
-    private static final double UYARI_KAYMA_HIZI = 6;
+    /** Bildirim balonu bu kadar saniye görünür, son BILDIRIM_SONME_SURESI içinde söner. */
+    private static final double BILDIRIM_SURESI = 5;
+    private static final double BILDIRIM_SONME_SURESI = 1;
+    /** Balon girişin karşısında, yolun öbür tarafındadır; dikey yolda yazı yola taşmasın diye daha uzakta durur. */
+    private static final double BILDIRIM_UZAKLIGI = 40;
+    private static final double BILDIRIM_DIKEY_UZAKLIGI = 110;
+    private static final double BILDIRIM_ARALIGI = 18;
+    private static final double KUYRUK_YARI_ENI = 5;
     /** Doluluk bu oranı geçince otopark sarı, tam dolunca kırmızı görünür. */
     private static final double DOLULUK_UYARI_ORANI = 0.7;
 
@@ -208,7 +215,7 @@ public class HaritaCizici {
         yollariCiz(g, harita);
         sokakLambalariCiz(g, harita);
         for (Otopark o : harita.getOtoparklar()) {
-            otoparkCiz(g, o, sim.getSure());
+            otoparkCiz(g, o);
         }
         if (secili != null) {
             rotaCiz(g, secili, zaman);
@@ -224,6 +231,9 @@ public class HaritaCizici {
             cember(g, m, SECIM_HALKASI_YARICAPI);
         }
         isiklariCiz(g, harita, sim.isAkilliTrafik());
+        for (Otopark o : harita.getOtoparklar()) {
+            bildirimleriCiz(g, o, sim.getSure());
+        }
         kapiEtiketleriCiz(g, harita);
         g.restore();
 
@@ -367,7 +377,7 @@ public class HaritaCizici {
 
     // ---------------- Otoparklar ----------------
 
-    private void otoparkCiz(GraphicsContext g, Otopark o, double sure) {
+    private void otoparkCiz(GraphicsContext g, Otopark o) {
         Serit s = o.getSerit();
         double ic = Otopark.YOLA_UZAKLIK;                       // otoparkın yola bakan kenarı
         double dis = Otopark.YOLA_UZAKLIK + Otopark.DERINLIK;   // otoparkın arka kenarı
@@ -411,12 +421,30 @@ public class HaritaCizici {
             dortgen(g, s, bas, son, ic, dis, KARARTMA, null, 0);
             etiket(g, "KAPALI", s.kenarNoktasi(o.getSeritKonumu(), (ic + dis) / 2), KIRMIZI, KAPALI_ZEMIN);
         }
-        double gecen = sure - o.getSonGeriCevirme();
-        if (gecen < UYARI_SURESI) {
-            Nokta d = s.kenarNoktasi(o.getSeritKonumu(), -UYARI_UZAKLIGI - gecen * UYARI_KAYMA_HIZI);
-            g.setGlobalAlpha(1 - gecen / UYARI_SURESI);
-            etiket(g, o.isKapali() ? "KAPALI!" : "DOLU!", d, Color.WHITE, KIRMIZI);
+    }
+
+    /** Otoparkın son bildirimleri: girişin karşısında üst üste duran, zamanla sönen balonlar. En yenisinin kuyruğu girişi gösterir. */
+    private void bildirimleriCiz(GraphicsContext g, Otopark o, double sure) {
+        Nokta giris = o.girisNoktasi(0);
+        int sira = 0;
+        for (Bildirim b : o.getBildirimler()) {
+            double gecen = sure - b.getZaman();
+            if (gecen >= BILDIRIM_SURESI) {
+                return;                       // en yenisi başta: kalanlar daha da eski
+            }
+            Serit s = o.getSerit();
+            Nokta p = s.yatayMi() ? s.kenarNoktasi(o.getSeritKonumu(), -BILDIRIM_UZAKLIGI - sira * BILDIRIM_ARALIGI)
+                    : s.kenarNoktasi(o.getSeritKonumu() - sira * BILDIRIM_ARALIGI, -BILDIRIM_DIKEY_UZAKLIGI);
+            Color zemin = b.isUyari() ? KIRMIZI : BILDIRIM_ZEMINI;
+            g.setGlobalAlpha(Math.min(1, (BILDIRIM_SURESI - gecen) / BILDIRIM_SONME_SURESI));
+            if (sira == 0) {
+                g.setFill(zemin);
+                g.fillPolygon(new double[] {p.getX() - KUYRUK_YARI_ENI, p.getX() + KUYRUK_YARI_ENI, giris.getX()},
+                        new double[] {p.getY() - KUYRUK_YARI_ENI, p.getY() + KUYRUK_YARI_ENI, giris.getY()}, 3);
+            }
+            etiket(g, b.getMesaj(), p, b.isUyari() ? Color.WHITE : BILDIRIM_YAZISI, zemin);
             g.setGlobalAlpha(1);
+            sira++;
         }
     }
 

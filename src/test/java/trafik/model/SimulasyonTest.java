@@ -186,6 +186,7 @@ class SimulasyonTest {
         assertNotNull(a.getHedefOtopark());
         assertNotSame(carsi, a.getHedefOtopark());
         assertTrue(a.getDenenenOtoparklar().contains(carsi));
+        assertTrue(carsi.getBildirimler().get(0).isUyari(), "geri çevirdiği aracı haritada bildirir");
 
         parkEdeneKadarCalistir(sim, a, 120);
         assertNotEquals(AracDurumu.YOLDA, a.getDurum(), "sonunda başka otoparka park eder");
