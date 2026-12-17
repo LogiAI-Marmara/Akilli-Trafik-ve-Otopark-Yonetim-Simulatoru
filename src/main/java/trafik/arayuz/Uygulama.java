@@ -15,6 +15,7 @@ import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import trafik.kayit.KayitHatasi;
 import trafik.kayit.KayitYoneticisi;
+import trafik.model.AcilArac;
 import trafik.model.Arac;
 import trafik.model.Harita;
 import trafik.model.Nokta;
@@ -159,11 +160,9 @@ public class Uygulama extends Application {
         simulasyonuDegistir(yeni);
     }
 
-    public void ambulansGonder() {
-        if (simulasyon.ambulansYolda()) {
-            uyar(Alert.AlertType.INFORMATION, "Ambulans gönderilemedi", "Şehirde zaten bir ambulans yolda; o çıkınca yenisi gönderilebilir.");
-        } else if (!simulasyon.ambulansGonder()) {
-            uyar(Alert.AlertType.INFORMATION, "Ambulans gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
+    public void acilAracGonder(AcilArac a) {
+        if (!simulasyon.acilAracGonder(a)) {
+            uyar(Alert.AlertType.INFORMATION, a.getTurAdi() + " gönderilemedi", "Şehir girişlerinin hepsi dolu ya da kapalı.");
         }
     }
 

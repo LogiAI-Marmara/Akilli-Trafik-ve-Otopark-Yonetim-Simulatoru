@@ -30,11 +30,11 @@ public class Kavsak extends Dugum {
     /** Işıkları dt saniye ilerletir. */
     public void guncelle(double dt) {
         gecenSure += dt;
-        int acil = ambulansliSeritIndeksi();
+        int acil = acilSeritIndeksi();
         if (!sari) {
             boolean bitir;
             if (acil >= 0) {
-                bitir = acil != yesilIndeks;          // ambulans başka yönde bekliyor: yeşili ona ver
+                bitir = acil != yesilIndeks;          // acil araç başka yönde bekliyor: yeşili ona ver
             } else {
                 bitir = kontrolcu.yesilBitsinMi(this, gecenSure);
             }
@@ -62,8 +62,8 @@ public class Kavsak extends Dugum {
         return true;
     }
 
-    /** Gelen şeritlerden içinde ambulans olanın sırası; yoksa -1. */
-    private int ambulansliSeritIndeksi() {
+    /** Gelen şeritlerden içinde acil araç olanın sırası; yoksa -1. */
+    private int acilSeritIndeksi() {
         for (int i = 0; i < getGelenSeritler().size(); i++) {
             for (Arac a : getGelenSeritler().get(i).getAraclar()) {
                 if (a.oncelikliMi()) {

@@ -171,6 +171,11 @@ public class Serit {
         return 0;
     }
 
+    /** Aynı yolun öbür yönü. */
+    public Serit karsiSerit() {
+        return yol.getGidis() == this ? yol.getDonus() : yol.getGidis();
+    }
+
     public boolean isKapali() { return yol.isKapali(); }
     public Yol getYol() { return yol; }
     public Dugum getBaslangic() { return baslangic; }

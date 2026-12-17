@@ -7,7 +7,7 @@ import java.util.Random;
 
 /**
  * Bütün modeli bir arada tutar ve adim(dt) ile zamanı ilerletir.
- * Kullanıcının komutları (yol/otopark kapatma, mod değiştirme, ambulans) da buradan uygulanır.
+ * Kullanıcının komutları (yol/otopark kapatma, mod değiştirme, acil araç) da buradan uygulanır.
  */
 public class Simulasyon {
     /** Yeni araçların park etmek isteme olasılığı. */
@@ -29,8 +29,6 @@ public class Simulasyon {
      * boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler.
      */
     public static final double YOLDA_ARAMA_MESAFESI = 400;
-    /** Aynı yoldaki ambulans bu kadar yaklaşınca otomobil kenara çekilir (aynı şeritte arkadan ya da karşıdan gelirken). */
-    public static final double KENARA_CEKILME_MESAFESI = 120;
     /** Yol çalışmasının süresi (sn): takvimde iki saat. */
     public static final double YOL_CALISMASI_SURESI = 2 * Takvim.BIR_SAAT;
     /** Tıklanan noktaya bu kadar yakın araç seçilir. */
@@ -42,6 +40,7 @@ public class Simulasyon {
     private final OtoparkYonetimi otoparkYonetimi;
     private Istatistik istatistik = new Istatistik();
     private final List<Arac> araclar = new ArrayList<>();
+    private final YolVerme yolVerme = new YolVerme(araclar);
     private final Random rastgele;
     private final IsikKontrolcusu sabitKontrol = new SabitSureliKontrol();
     private final IsikKontrolcusu akilliKontrol = new AkilliKontrol();
@@ -107,7 +106,7 @@ public class Simulasyon {
     /** Rastgele bir kapıdan yeni otomobil çıkarır; kapının yolu kapalıysa ya da girişte yer yoksa bu sefer çıkarmaz. */
     private void aracUret() {
         SehirGirisi giris = harita.getGirisler().get(rastgele.nextInt(harita.getGirisler().size()));
-        Otomobil a = new Otomobil(sonrakiId, rastgele);
+        Otomobil a = new Otomobil(yeniId(), rastgele);
         if (!sehreSok(a, giris)) {
             return;
         }
@@ -124,56 +123,48 @@ public class Simulasyon {
         yonSec(a);
     }
 
-    /** Aracı kapının şeridine koyar (yol kapalıysa, giriş doluysa ya da ambulans yaklaşıyorsa koymaz). Başarılıysa true. */
+    /** Aracı kapının şeridine koyar (yol kapalıysa, giriş doluysa ya da acil araç yaklaşıyorsa koymaz). Başarılıysa true. */
     private boolean sehreSok(Arac a, SehirGirisi giris) {
         Serit s = giris.getCikanSeritler().get(0);
-        if (s.isKapali() || !s.bosMu(-a.getUzunluk(), 0) || ambulansaYolVermeli(s, 0, a.getUzunluk())) {
+        if (s.isKapali() || !s.bosMu(-a.getUzunluk(), 0) || yolVerme.yolVermesiGerekir(s, 0, a.getUzunluk())) {
             return false;
         }
-        sonrakiId++;
         a.seriteGir(s, 0);
         araclar.add(a);
         istatistik.aracGirdi();
         return true;
     }
 
-    /**
-     * Ambulansı rastgele bir kapıdan, ona en uzak kapıya gönderir. Gönderebildiyse true.
-     * Şehrin tek ambulansı vardır: yoldayken yenisi gönderilmez.
-     */
-    public boolean ambulansGonder() {
-        if (ambulansYolda()) {
-            return false;
-        }
+    /** Acil aracı rastgele bir kapıdan, ona en uzak kapıya gönderir. Bütün kapılar dolu ya da kapalıysa false. */
+    public boolean acilAracGonder(AcilArac a) {
         List<SehirGirisi> kapilar = harita.getGirisler();
         int ilk = rastgele.nextInt(kapilar.size());
         for (int i = 0; i < kapilar.size(); i++) {
             SehirGirisi giris = kapilar.get((ilk + i) % kapilar.size());
-            Ambulans a = new Ambulans(sonrakiId);
             if (sehreSok(a, giris)) {
-                SehirGirisi hedef = giris;
-                for (SehirGirisi g : kapilar) {
-                    if (g.getKonum().uzaklik(giris.getKonum()) > hedef.getKonum().uzaklik(giris.getKonum())) {
-                        hedef = g;
-                    }
-                }
+                SehirGirisi hedef = enUzakKapi(giris.getKonum());
                 a.setHedef(hedef);
                 yonSec(a);
-                olayEkle("Ambulans yola çıktı: " + giris.getAd() + " → " + hedef.getAd());
+                olayEkle(a + " yola çıktı: " + giris.getAd() + " → " + hedef.getAd());
                 return true;
             }
         }
         return false;
     }
 
-    /** Şehirde (yolda) bir ambulans var mı? */
-    public boolean ambulansYolda() {
-        for (Arac a : araclar) {
-            if (a.oncelikliMi() && a.getDurum() == AracDurumu.YOLDA) {
-                return true;
+    private SehirGirisi enUzakKapi(Nokta p) {
+        SehirGirisi enUzak = harita.getGirisler().get(0);
+        for (SehirGirisi g : harita.getGirisler()) {
+            if (g.getKonum().uzaklik(p) > enUzak.getKonum().uzaklik(p)) {
+                enUzak = g;
             }
         }
-        return false;
+        return enUzak;
+    }
+
+    /** Şehre girecek yeni aracın numarası. */
+    public int yeniId() {
+        return sonrakiId++;
     }
 
     // ---------------- Yoldaki araç ----------------
@@ -181,26 +172,20 @@ public class Simulasyon {
     private void yoldaIlerlet(Arac a, double dt) {
         Serit s = a.getSerit();
         sikismayiCoz(a);
-        boolean arkadanAmbulans = false;
+        a.yanaKay(dt, yolVerme.yanHedefi(a));
+        // arkadan acil araç gelen kenarda durur; karşıdan gelene yol veren kenardan yoluna devam eder
+        boolean yolVeriyor = yolVerme.arkadanGeliyor(a);
+        a.ilerle(dt, yolVeriyor ? 0 : boslukHesapla(a));
         if (a.oncelikliMi()) {
-            a.kenarKaymasiniGuncelle(dt, yolVerenVar());
-        } else {
-            // kavşağın içindeki araç durmaz, kenara çekilmez: önce kavşaktan çıkar
-            arkadanAmbulans = a.getKonum() >= 0 && arkadanAmbulansGeliyor(s, a.getKonum());
-            a.kenarKaymasiniGuncelle(dt, arkadanAmbulans || karsidanAmbulansGeliyor(s, a.getKonum(), a.getUzunluk()));
-        }
-        // arkadan ambulans gelen araç kenarda durur; karşıdan gelen ambulansa yol veren araç kenardan yavaşça devam eder
-        a.ilerle(dt, arkadanAmbulans ? 0 : boslukHesapla(a));
-        if (a.oncelikliMi()) {
-            // kenara çekilen aracın yanından geçen ambulans onun önüne çıkar: şeritteki sırası yeniden dizilir
+            // kenara çekilen aracın yanından geçen acil araç onun önüne çıkar: şeritteki sırası yeniden dizilir
             s.aracCikar(a);
             s.aracEkle(a);
         }
 
         if (a.duragiOnunde() && a.getKonum() >= a.getHedef().getSeritKonumu() - Arac.VARIS_PAYI) {
             parkEtmeyiDene(a, a.getHedefOtopark());
-        } else if (a.getKonum() >= s.getUzunluk() && !arkadanAmbulans && s.getBitis().gecisIzniVar(s, a)) {
-            // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı; ambulansa yol veren araç önce onu bekler
+        } else if (a.getKonum() >= s.getUzunluk() && !yolVeriyor && s.getBitis().gecisIzniVar(s, a)) {
+            // durma çizgisine tam gelmek geçmek demek değildir: izin de olmalı; acil araca yol veren araç önce onu bekler
             if (s.getBitis() instanceof SehirGirisi) {
                 if (a.isParkEtmekIstiyor()) {
                     istatistik.parkBulunamadi();
@@ -249,9 +234,9 @@ public class Simulasyon {
         return bosluk;
     }
 
-    /** Ortadan giden ambulans, tam kenara çekilmiş otomobili engel saymaz, yanından geçer; başka her araç engeldir. */
+    /** Ortadan giden acil araç, tam kenara çekilmiş otomobili engel saymaz, yanından geçer; başka her araç engeldir. */
     private boolean engelMi(Arac a, Arac on) {
-        return !(a.oncelikliMi() && a.getKenarKaymasi() >= 1 && !on.oncelikliMi() && on.getKenarKaymasi() >= 1);
+        return !(a.oncelikliMi() && a.tamOrtada() && !on.oncelikliMi() && on.tamKenarda());
     }
 
     /** on'dan başlayarak öne doğru, a için engel olan ilk araç; yoksa null. */
@@ -329,85 +314,6 @@ public class Simulasyon {
         if (!acik.isEmpty()) {
             a.setRota(List.of(acik.get(rastgele.nextInt(acik.size()))));
         }
-    }
-
-    /**
-     * Aracın ön tamponunun s şeridine göre konumu; araç s'de yoksa NaN. Kavşağa giren araç, arka tamponu
-     * s'den çıkana kadar s'de de vardır: o zaman konumu s'nin sonundan ileri doğru ölçülür.
-     */
-    private double seritteKonum(Arac a, Serit s) {
-        if (a.getSerit() == s) {
-            return a.getKonum();
-        }
-        double egrideOnu = a.getKonum() + a.getGecisUzunlugu();    // kavşak girişinden (s'nin sonundan) itibaren
-        if (a.getGecisEskiSerit() == s && egrideOnu - a.getUzunluk() < 0) {
-            return s.getUzunluk() + egrideOnu;
-        }
-        return Double.NaN;
-    }
-
-    /**
-     * Ambulansa yol veren (kenara çekilmiş ya da çekilen) bir araç var mı? Şehrin tek ambulansı olduğu için
-     * kenardaki her araç ona yol veriyordur; araçlar ambulansın arkası yanlarından geçince şeritlerine döner.
-     * Varsa ambulans yolun ortasından gider, kalmayınca kendi şeridine döner.
-     */
-    private boolean yolVerenVar() {
-        for (Arac c : araclar) {
-            if (!c.oncelikliMi() && c.isKenarda() && c.getDurum() == AracDurumu.YOLDA) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Ön tamponu s şeridinde konum'da olacak araç orada ambulansa yol vermek zorunda mı? Öyleyse otoparktan ya da
-     * kapıdan yola çıkmaz: ambulans yaklaşırken yola çıkılmaz.
-     */
-    private boolean ambulansaYolVermeli(Serit s, double konum, double uzunluk) {
-        return arkadanAmbulansGeliyor(s, konum) || karsidanAmbulansGeliyor(s, konum, uzunluk);
-    }
-
-    /**
-     * s şeridinde, ön tamponu konum'da olan araca arkadan ambulans geliyor mu? KENARA_CEKILME_MESAFESI içindeyse
-     * ve arka tamponu henüz aracın önünü geçmediyse evet: araç kenara çekilip durur.
-     */
-    private boolean arkadanAmbulansGeliyor(Serit s, double konum) {
-        for (Arac a : araclar) {
-            if (!a.oncelikliMi() || a.getDurum() != AracDurumu.YOLDA) {
-                continue;
-            }
-            double ambulansinOnu = seritteKonum(a, s);
-            if (!Double.isNaN(ambulansinOnu) && ambulansinOnu - a.getUzunluk() < konum
-                    && konum - ambulansinOnu <= KENARA_CEKILME_MESAFESI) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * s şeridinde, ön tamponu konum'da olan araca karşı şeritten (aynı yolun öbür yönünden) ambulans geliyor mu?
-     * Ambulansın ön ve arka tamponu bu şeridin konumuna çevrilir (iki şerit aynı uzunlukta, yönleri ters).
-     * Yaklaşıyorsa ve henüz yanından geçmediyse evet: araç kenara kayar ama durmaz.
-     */
-    private boolean karsidanAmbulansGeliyor(Serit s, double konum, double uzunluk) {
-        Serit karsi = (s.getYol().getGidis() == s) ? s.getYol().getDonus() : s.getYol().getGidis();
-        for (Arac a : araclar) {
-            if (!a.oncelikliMi() || a.getDurum() != AracDurumu.YOLDA) {
-                continue;
-            }
-            double ambulansinOnu = seritteKonum(a, karsi);
-            if (Double.isNaN(ambulansinOnu)) {
-                continue;
-            }
-            double onTampon = s.getUzunluk() - ambulansinOnu;
-            double arkaTampon = onTampon + a.getUzunluk();
-            if (arkaTampon > konum - uzunluk && onTampon - konum <= KENARA_CEKILME_MESAFESI) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -499,10 +405,10 @@ public class Simulasyon {
         } else if (a.getDurum() == AracDurumu.PARKTAN_CIKIYOR) {
             Otopark o = a.getHedefOtopark();
             Serit s = o.getSerit();
-            // şeritte yer varsa, otopark önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) ve ambulans yaklaşmıyorsa şeride çık
+            // şeritte yer varsa, otopark önü boşsa (arkadan gelen araç için CIKIS_PAYI kadar) ve acil araç yaklaşmıyorsa şeride çık
             if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
                     && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
-                    && !ambulansaYolVermeli(s, o.getSeritKonumu(), a.getUzunluk())) {
+                    && !yolVerme.yolVermesiGerekir(s, o.getSeritKonumu(), a.getUzunluk())) {
                 o.cik(a);
                 a.setHedef(rastgeleKapi(null));
                 a.seriteGir(s, o.getSeritKonumu());
@@ -597,7 +503,7 @@ public class Simulasyon {
     /** Otoparkın kaydedilmiş durumunu kurar: 'dolu' kadar park etmiş otomobil yerleştirir (kalan park süresi rastgele). */
     public void otoparkDurumunuYukle(Otopark o, int dolu, double gelir, boolean kapali) {
         for (int i = 0; i < dolu && i < o.getKapasite(); i++) {
-            Otomobil a = new Otomobil(sonrakiId++, rastgele);
+            Otomobil a = new Otomobil(yeniId(), rastgele);
             a.setHedef(o);
             try {
                 o.parkEt(a);

@@ -20,10 +20,12 @@ public abstract class Arac {
     public static final double VARIS_PAYI = 0.5;
     /** Araç kavşağa ya da otopark girişine bu kadar kala sinyal verir. */
     public static final double SINYAL_MESAFESI = 90;
-    /** Ambulansa yol verirken kenara çekilme (ve geri dönme) bu kadar saniye sürer. */
-    public static final double KENAR_KAYMA_SURESI = 0.5;
+    /** Acil araca yol verirken yana kayma hızı (birim/sn). */
+    public static final double YAN_KAYMA_HIZI = 16;
     /** Kenara çekilen araç şerit ortasından bu kadar sağa, kaldırıma doğru kayar. */
     public static final double KENARA_CEKILME_PAYI = 4;
+    /** Yol verilen acil araç şerit ortasından yolun orta çizgisine (sola, eksi yöne) kayar. */
+    public static final double ORTAYA_KAYMA = -Serit.YOL_ORTASINA_UZAKLIK;
 
     private final int id;
     private final String renk;
@@ -45,8 +47,8 @@ public abstract class Arac {
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
     private double parkKalanSure;
     private double kayma;            // otopark kaymasında ilerleme: 0 -> 1
-    private boolean kenarda;         // ambulansa yol vermek için kenara çekiliyor ya da çekildi
-    private double kenarKaymasi;     // kenara çekilme ilerlemesi: 0 yolda, 1 tam kenarda
+    private double yanHedef;         // yana kayma hedefi: 0 şerit ortası, artı kenar, eksi yolun ortası
+    private double yanKayma;         // şerit ortasından şu anki uzaklık (artı sağa)
 
     // kavşak geçişi: konum negatifken araç, geldiği şeridin sonundan başlayan bu eğri üzerinde çizilir
     private Serit gecisEskiSerit;
@@ -69,11 +71,6 @@ public abstract class Arac {
     /** Kavşaklar öncelikli araca yeşil yakar. Normal araçlar öncelikli değildir. */
     public boolean oncelikliMi() {
         return false;
-    }
-
-    /** Kenara çekilen araç şerit ortasından bu kadar sağa kayar (eksi: sola). Ambulans ezer: o yolun ortasına kayar. */
-    public double kenarKaydirmasi() {
-        return KENARA_CEKILME_PAYI;
     }
 
     /**
@@ -150,11 +147,15 @@ public abstract class Arac {
         kayma = 0;
     }
 
-    /** Kenara çekilmeyi (kenarda true) ya da kenardan dönmeyi KENAR_KAYMA_SURESI içinde yumuşakça ilerletir. */
-    void kenarKaymasiniGuncelle(double dt, boolean kenaraCekil) {
-        kenarda = kenaraCekil;
-        double adim = dt / KENAR_KAYMA_SURESI;
-        kenarKaymasi = kenaraCekil ? Math.min(1, kenarKaymasi + adim) : Math.max(0, kenarKaymasi - adim);
+    /** Aracı, şerit ortasından hedef kadar uzağa doğru YAN_KAYMA_HIZI ile yana kaydırır. */
+    void yanaKay(double dt, double hedef) {
+        yanHedef = hedef;
+        double adim = YAN_KAYMA_HIZI * dt;
+        if (yanKayma < hedef) {
+            yanKayma = Math.min(hedef, yanKayma + adim);
+        } else {
+            yanKayma = Math.max(hedef, yanKayma - adim);
+        }
     }
 
     /** Kaymayı ilerletir; kayma bittiyse true. */
@@ -189,9 +190,8 @@ public abstract class Arac {
         if (durum == AracDurumu.YOLDA) {
             Nokta orta = yoldakiNokta(konum).arasinda(yoldakiNokta(konum - uzunluk), 0.5);
             // aracın baktığı yöne dik, sağa doğru kayar (kavşakta dönerken de gövdeyle birlikte döner)
-            double yana = kenarKaymasi * kenarKaydirmasi();
             double aci = getAci();
-            return new Nokta(orta.getX() - Math.sin(aci) * yana, orta.getY() + Math.cos(aci) * yana);
+            return new Nokta(orta.getX() - Math.sin(aci) * yanKayma, orta.getY() + Math.cos(aci) * yanKayma);
         }
         Otopark otopark = getHedefOtopark();
         Nokta yerNoktasi = otopark.yerKonumu(otopark.yerIndeksi(this));
@@ -276,8 +276,13 @@ public abstract class Arac {
     public double getBeklemeSuresi() { return beklemeSuresi; }
     public double getDurusSuresi() { return durusSuresi; }
     public double getParkKalanSure() { return parkKalanSure; }
-    public boolean isKenarda() { return kenarda; }
-    public double getKenarKaymasi() { return kenarKaymasi; }
+    public double getYanKayma() { return yanKayma; }
+    /** Acil araca yol vermek için kenara çekiliyor ya da çekilmiş mi? */
+    public boolean isKenarda() { return yanHedef > 0; }
+    /** Kenara çekilmesi bitti mi (yanından geçilebilir mi)? */
+    boolean tamKenarda() { return yanKayma >= KENARA_CEKILME_PAYI; }
+    /** Yolun tam ortasında mı (kenardakilerin yanından geçebilir mi)? */
+    boolean tamOrtada() { return yanKayma <= ORTAYA_KAYMA; }
 
     Serit getGecisEskiSerit() { return gecisEskiSerit; }
     Arac getKavsaktakiOncu() { return kavsaktakiOncu; }

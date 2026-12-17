@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 /** Simülasyon davranışı: ışıkta durma, araç takibi, otopark yönlendirme, yol kapama, uzun koşuda tutarlılık. */
 class SimulasyonTest {
     private static final double DT = 1.0 / 30;
+    /** Yana kaymanın (kenara ya da yol ortasına) bitmesi için yeterli süre. */
+    private static final double YANA_KAYMA_SURESI = -Arac.ORTAYA_KAYMA / Arac.YAN_KAYMA_HIZI + 0.1;
 
     /** Hiç yeşil değiştirmeyen kontrolcü: başta yeşil olan şerit hep yeşil kalır. */
     private static final IsikKontrolcusu HEP_AYNI = new IsikKontrolcusu() {
@@ -401,8 +403,8 @@ class SimulasyonTest {
     @Test
     void ambulans_hedefKapiyaUlasir() {
         Simulasyon sim = sehirKur(true);
-        assertTrue(sim.ambulansGonder());
-        Arac ambulans = sim.getAraclar().get(0);
+        Arac ambulans = new Ambulans(sim.yeniId());
+        assertTrue(sim.acilAracGonder((AcilArac) ambulans));
         assertTrue(ambulans.oncelikliMi());
         calistir(sim, 60);
         assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
@@ -425,9 +427,9 @@ class SimulasyonTest {
         Arac araba = aracKoy(sim, g1k, 150, g2);
         Arac ambulans = ambulansKoy(sim, g1k, 50, g2);   // 100 birim arkada: KENARA_CEKILME_MESAFESI içinde
 
-        calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
+        calistir(sim, YANA_KAYMA_SURESI);
         assertTrue(araba.isKenarda(), "arkadan ambulans geliyor");
-        assertEquals(1, araba.getKenarKaymasi(), 1e-9, "yarım saniyede tam kenara çekilir");
+        assertTrue(araba.tamKenarda());
         assertEquals(150, araba.getKonum(), 1e-9, "kenarda durur");
 
         boolean gecti = false;
@@ -445,7 +447,7 @@ class SimulasyonTest {
 
         calistir(sim, 30);
         assertFalse(araba.isKenarda());
-        assertEquals(0, araba.getKenarKaymasi(), 1e-9, "ambulans geçince şeridine döner");
+        assertEquals(0, araba.getYanKayma(), 1e-9, "ambulans geçince şeridine döner");
         assertEquals(AracDurumu.AYRILDI, araba.getDurum(), "sonra yoluna devam eder");
     }
 
@@ -455,7 +457,7 @@ class SimulasyonTest {
         Simulasyon sim = hatKur();
         Arac ambulans = ambulansKoy(sim, g1k, 20, g2);
         calistir(sim, 1);
-        assertEquals(0, ambulans.getKenarKaymasi(), 1e-9);
+        assertEquals(0, ambulans.getYanKayma(), 1e-9);
     }
 
     @Test
@@ -464,16 +466,16 @@ class SimulasyonTest {
         Simulasyon sim = hatKur();
         Arac araba = aracKoy(sim, g1k, 100, g2);
         Arac ambulans = ambulansKoy(sim, g1k, 20, g2);
-        for (double t = 0; t < 10 && araba.getKenarKaymasi() < 1; t += DT) {
+        for (double t = 0; t < 10 && !araba.tamKenarda(); t += DT) {
             sim.adim(DT);
         }
         for (double t = 0; t < 10 && araba.isKenarda(); t += DT) {
             sim.adim(DT);
         }
         assertFalse(araba.isKenarda(), "ambulans aracı geçti");
-        calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
+        calistir(sim, YANA_KAYMA_SURESI);
         assertSame(g1k, ambulans.getSerit(), "hâlâ aynı yolda");
-        assertEquals(0, ambulans.getKenarKaymasi(), 1e-9, "boş yolda ortada kalmaz, şeridine döner");
+        assertEquals(0, ambulans.getYanKayma(), 1e-9, "boş yolda ortada kalmaz, şeridine döner");
     }
 
     @Test
@@ -484,19 +486,40 @@ class SimulasyonTest {
         Arac araba = aracKoy(sim, kg1, 50, g1);
         ambulansKoy(sim, g1k, 150, g2);                    // karşıdan, aradaki mesafe 120'den az
 
-        calistir(sim, Arac.KENAR_KAYMA_SURESI + 0.1);
+        calistir(sim, YANA_KAYMA_SURESI);
         assertTrue(araba.isKenarda(), "karşıdan ambulans geliyor");
-        assertTrue(araba.getKenarKaymasi() > 0.99, "kenara kayar");
+        assertTrue(araba.tamKenarda(), "kenara kayar");
         assertTrue(araba.getKonum() > 50, "durmaz, kenardan yoluna devam eder");
     }
 
     @Test
-    void sehirdeAyniAndaTekAmbulansOlur() {
+    void karsilasanIkiAcilArac_biriKenaraKayar_ikisiDeGecer() {
+        // Kural: önce yola çıkan (numarası küçük) ortadan gider, öteki kenara kayar; gövdeleri üst üste binmez.
         Simulasyon sim = sehirKur(true);
-        assertTrue(sim.ambulansGonder());
-        assertFalse(sim.ambulansGonder(), "karşılıklı iki ambulans aynı orta çizgiden geçemez");
-        calistir(sim, 60);
-        assertTrue(sim.ambulansGonder(), "ilk ambulans çıkınca yenisi gönderilebilir");
+        Harita h = sim.getHarita();
+        Serit giden = h.seritBul(dugum(h, "K5"), dugum(h, "K6"));
+        Serit gelen = giden.karsiSerit();
+        Arac polis = new Polis(901);
+        polis.seriteGir(gelen, 10);
+        polis.setHedef((SehirGirisi) dugum(h, "Batı 2"));
+        sim.getAraclar().add(polis);
+        sim.yonSec(polis);
+        Arac ambulans = ambulansKoy(sim, giden, 10, (SehirGirisi) dugum(h, "Doğu 2"));   // numarası 900
+        aracKoy(sim, giden, 110, (SehirGirisi) dugum(h, "Doğu 2"));                  // yol veren araç: ambulans ortaya kayar
+
+        boolean polisKenara = false;
+        for (double t = 0; t < 20 && polis.getSerit() == gelen; t += DT) {
+            sim.adim(DT);
+            polisKenara = polisKenara || polis.tamKenarda();
+            double boyuna = Math.abs(polis.getMerkez().getX() - ambulans.getMerkez().getX());
+            double yana = Math.abs(polis.getMerkez().getY() - ambulans.getMerkez().getY());
+            boolean yanYana = boyuna < (polis.getUzunluk() + ambulans.getUzunluk()) / 2;
+            assertFalse(yanYana && yana < 10, "t=" + t + ": gövdeler (10 birim geniş) üst üste");
+        }
+        assertTrue(polisKenara);
+        calistir(sim, 40);
+        assertEquals(AracDurumu.AYRILDI, polis.getDurum());
+        assertEquals(AracDurumu.AYRILDI, ambulans.getDurum());
     }
 
     @Test

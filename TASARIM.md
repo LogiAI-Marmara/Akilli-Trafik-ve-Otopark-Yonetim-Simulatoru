@@ -13,7 +13,7 @@ Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşa
 - Araçlar şeritte sağdan gider, öndeki araca ve kırmızı ışığa göre yavaşlar ve durur.
 - Her kavşağa gelmeden önce hedefine giden en kısa yolu hesaplar ve yön seçer (sinyal verir).
 - Park etmek isteyen araç otoparka girer, bir süre park eder, sonra çıkıp şehri terk eder.
-- Ambulans düğmeyle gönderilir; önündeki kavşakların ışıkları ona yeşil yanar. Yolda yaklaştığı araçlar (iki yönde de) kenara çekilip durur, ambulans orta çizgi üzerinden geçer.
+- Ambulans, polis ve itfaiye düğmeyle gönderilir; önlerindeki kavşakların ışıkları onlara yeşil yanar. Yolda yaklaştıkları araçlar (iki yönde de) kenara çekilir, acil araç orta çizgi üzerinden geçer.
 
 İki "akıllı" sistem vardır; ikisi de kullanıcı tarafından açılıp kapatılır, böylece fark ekranda görülür:
 
@@ -23,7 +23,7 @@ Yukarıdan bakılan küçük bir şehir: ızgara düzeninde 12 ışıklı kavşa
 | Rota | En kısa yol (uzunluk) | En kısa yol + yoğunluk cezası (şeritteki her araç maliyeti artırır), araçlar sıkışık yoldan kaçar |
 | Otopark | Araç en yakın otoparka gider; doluysa kapıdan döner, sıradakini dener | Merkezi yönetim boş yeri olan en yakın otoparkta araca yer **rezerve eder**; araç boşuna dolaşmaz |
 
-Her iki modda da: ambulansa öncelik, otopark ücretinin doluluğa göre artması (dinamik ücret).
+Her iki modda da: acil araca öncelik, otopark ücretinin doluluğa göre artması (dinamik ücret).
 
 ## 2. Harita
 
@@ -75,7 +75,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 |---|---|---|
 | `Nokta` | sınıf | x, y koordinatı; uzaklık, iki nokta arası ara nokta, Bezier eğrisi noktası |
 | `Dugum` | **abstract** | Haritadaki bir düğüm: ad, konum, gelen ve çıkan şeritler. Soyut metotlar: `getYaricap()`, `gecisIzniVar(Serit gelen, Arac arac)` |
-| `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Işık kontrolcüsünü kullanır, ambulansa öncelik verir |
+| `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Işık kontrolcüsünü kullanır, acil araca öncelik verir |
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
 | `Hedef` | **interface** | Aracın gidebileceği yer: bir şerit ve üzerindeki nokta. `SehirGirisi` ve `Otopark` uygular; rota ve araç hangisine gidildiğini bilmeden çalışır |
 | `Takvim` | sınıf | Simülasyon süresini takvim tarihine ve saatine çevirir; saate göre trafik katsayısını verir |
@@ -83,7 +83,9 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
 | `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi; hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
 | `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
-| `Ambulans` | Arac'tan türer | Hızlı, park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar. `kenarKaydirmasi()`'nı ezer: kenara değil yolun ortasına kayar. Şehirde aynı anda tek ambulans olur |
+| `AcilArac` | **abstract**, Arac'tan türer | Göreve giden araç: park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar, araçlar yol verir |
+| `Ambulans`, `Polis`, `Itfaiye` | AcilArac'tan türer | Yalnızca boy, hız, renk ve adda ayrılır |
+| `YolVerme` | sınıf | Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman ortadan gider |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
 | `IsikRengi` | enum | YESIL, SARI, KIRMIZI |
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
@@ -113,7 +115,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `SehirSusleri` | Şehrin süsleri: bloklar, binalar, park ağaçları, gölet (sabit tohumla rastgele yerleşim; modelde yoktur) |
 | `Bina` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
 | `Agac` | Parktaki süs ağacı |
-| `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; ambulansta çakar |
+| `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; acil araçta çakar |
 | `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü, seçili araç bilgisi |
 
 ## 4. Bir simülasyon adımında olanlar — `Simulasyon.adim(dt)`
@@ -125,7 +127,7 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
    %65 ihtimalle park etmek ister (`parkEtmekIstiyor`): `OtoparkYonetimi.otoparkSec` hedef otopark seçer. Park istemiyorsa ya da otopark seçilemezse
    hedefi başka bir kapıdır; park etmek isteyen araç bu isteği park edene ya da şehirden çıkana kadar taşır (aşağıda: yolda arama).
 3. **Işıklar:** her `Kavsak.guncelle(dt)`:
-   - Gelen şeritlerden birinde ambulans varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
+   - Gelen şeritlerden birinde acil araç varsa o şerit öncelikli: yeşil başka şeritteyse sarıya geçilir, sarı bitince yeşil ona verilir.
    - Yoksa YESIL fazında `kontrolcu.yesilBitsinMi(...)` true ise SARI'ya geçilir; SARI 1,5 sn sürer, sonra `kontrolcu.sonrakiYesil(...)` yeşil olur.
 4. **Araçlar:** her araç durumuna göre:
    - **YOLDA:** `bosluk` hesaplanır = aracın ön tamponunun gidebileceği en uzak mesafe:
@@ -147,24 +149,23 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
    - **Yolda arama:** `OtoparkYonetimi.otoparkSec(arac, YOLDA_ARAMA_MESAFESI)` ile yalnızca yol boyunca 400 birim içindeki otoparklara bakılır.
      Sınır olmasa uzaktaki araç, boşalan yeri yakındaki araçtan önce kapar ve yer o gelene kadar boş bekler (60 araç/dk'da park eden sayısı düşüyordu).
      Hedefi olan araç yolda hedef değiştirmez; yalnızca hedefi dolar ya da kapanırsa yenisini arar.
-   - **Ambulansa yol verme** (her YOLDA aracın ilerlemesinden önce). Şehrin tek ambulansı vardır; yoldayken "Ambulans gönder" uyarı verir.
-     - **Ambulans** yol boşken kendi şeridinden gider. Ona yol veren (kenara çekilmiş ya da çekilen) araç varken yolun ortasına
-       kayar (`kenarKaydirmasi()` = -7: şerit ortasından orta çizgiye); yol veren kalmayınca şeridine döner.
-     - **Ambulans nerede?** Kavşağa giren ambulans, arka tamponu eski şeritten çıkana kadar o şeritte de vardır (`seritteKonum`).
-       Bu yüzden eski şeritte kenara çekilmiş araçlar, ambulansın arkası yanlarından geçene kadar kenarda kalır; ambulans da o
-       zamana kadar ortadadır.
+   - **Acil araca yol verme** (`YolVerme`; her YOLDA aracın ilerlemesinden önce). Ambulans, polis ve itfaiye aynı kurallara uyar.
+     - **Acil araç** yol boşken kendi şeridinden gider. Bulunduğu yolda ona yol veren (kenara çekilmiş ya da çekilen) araç varken
+       yolun ortasına kayar (`ORTAYA_KAYMA` = -7); yol veren kalmayınca şeridine döner.
+     - **Acil araç nerede?** Kavşağa giren araç, arka tamponu eski şeritten çıkana kadar o şeritte de vardır (`seritteKonum`).
+       Bu yüzden eski şeritte kenara çekilmiş araçlar, acil aracın arkası yanlarından geçene kadar kenarda kalır.
      - **Arkadan gelirse** (aynı şeritte, `KENARA_CEKILME_MESAFESI` = 120 içinde, arka tamponu henüz aracın önünü geçmemiş):
        otomobil kenara çekilip durur, kavşağa da girmez. Kavşağın içindeki araç durmaz ve çekilmez, önce kavşaktan çıkar.
      - **Karşıdan gelirse** (aynı yolun öbür şeridinde, 120 içinde, henüz yanından geçmemiş): otomobil kenara kayar ama durmaz,
-       kenardan yoluna devam eder. Durursa ambulansın çıkacağı kavşağı tıkayabilirdi.
-     - Ortadaki ambulans tam kenara çekilmiş otomobili engel saymaz (ne şeritteki öndeki araç ne kavşaktaki öncü olarak) ve
-       yanından geçer; geçtiği araçların önüne çıktığı için şeritteki sırası konuma göre yeniden dizilir. Ambulansın arkası
-       yanından geçince araç şeridine döner.
-     - Ambulans yaklaşırken yola çıkılmaz: otoparktan ya da kapıdan çıkacak araç, çıkacağı yerde ambulansa yol vermesi gerekiyorsa bekler.
-     - `kenarKaymasi` 0'dan 1'e `KENAR_KAYMA_SURESI`'nde (0,5 sn) artar; araç çizilirken baktığı yöne dik, sağa `kenarKaydirmasi()`
-       (4 birim) kadar kayar.
-     - Ölçüler: şerit 14, otomobil 9, ambulans 10 birim geniş. Kenardaki araçlar yol ortasından 11 birim uzakta, ambulans orta çizgide:
-       arada 1,5'er birim kalır.
+       kenardan yoluna devam eder. Durursa acil aracın çıkacağı kavşağı tıkayabilirdi.
+     - **İki acil araç karşılaşırsa** ikisi birden ortadan geçemez: önce yola çıkan (numarası küçük) ortadan gider, öteki onu
+       yolun öbür ucundan itibaren görüp kenara kayar.
+     - Ortadaki acil araç tam kenara çekilmiş otomobili engel saymaz (ne şeritteki öndeki araç ne kavşaktaki öncü olarak) ve
+       yanından geçer; geçtiği araçların önüne çıktığı için şeritteki sırası konuma göre yeniden dizilir.
+     - Acil araç yaklaşırken yola çıkılmaz: otoparktan ya da kapıdan çıkacak araç, çıkacağı yerde yol vermesi gerekiyorsa bekler.
+     - `yanKayma` şerit ortasından uzaklıktır (artı sağa); hedefine `YAN_KAYMA_HIZI` (16 birim/sn) ile yaklaşır. Kenar +4 birimdir.
+     - Ölçüler: şerit 14, otomobil 9, acil araç 10 birim geniş. Kenardaki araçlar yol ortasından 11 birim uzakta, acil araç orta
+       çizgide: arada 1,5'er birim kalır.
    - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.
    - **PARKTA:** park süresi (25-55 sn) dolunca hedef olarak rastgele bir kapı seçer, PARKTAN_CIKIYOR olur.
    - **PARKTAN_CIKIYOR:** 0,8 sn'de geri geri yola kayar; şeritte otopark önü boşsa yerini boşaltıp şeride girer, YOLDA olur.
@@ -227,12 +228,12 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Asfalt yollar, kesikli orta çizgi, durma çizgileri; kapalı yolda kırmızı-beyaz bariyer ve "KAPALI".
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
 - Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
-- Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, kırmızı şeritli, mavi-kırmızı çakarlı.
+- Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
 - Dolu otoparka gelen araçta kısa süreli "DOLU" yazısı (klasik modda).
 - Seçili aracın etrafında halka ve hedefine kadar kesikli rota çizgisi.
 
-**Kontrol paneli**
-- Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans gönder, Kaydet, Yükle.
+**Kontrol paneli** (üç sekme: Kontrol, İstatistik, Olaylar; saat ve başlat/duraklat hep üstte)
+- Takvim saati ve tarihi; "+1 saat" takvimi ileri alır (yoğun saati beklemeden görmek için). Başlat/Duraklat, Yeniden başlat, Ambulans / Polis / İtfaiye gönder, Kaydet, Yükle.
 - Simülasyon hızı (0,5x-4x), trafik yoğunluğu (araç/dk, 5-60; saat katsayısı ve sonuç yanında yazar).
 - Trafik modu: Sabit süreli / Akıllı. Otopark modu: Klasik / Akıllı.
 - İstatistikler: şehirdeki araç, şu an bekleyen araç, ortalama bekleme, park eden, park bulamayan, dolu otoparktan dönen, toplam gelir.
@@ -251,10 +252,10 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
 | 2 | En az 3 class | 33 sınıf/arayüz/enum (bkz. bölüm 3) |
-| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `Ambulans` extends `Arac`; `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
-| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans` `getMaxHiz`, `getTurAdi`; `Ambulans.oncelikliMi`, `Ambulans.kenarKaydirmasi`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
+| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
+| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
-| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi) |
+| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac` |
 | 7 | Interface | `Hedef`; `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
 | 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
 | 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `Bina`, `Agac`, `AracCizici`), `KontrolPaneli` |
@@ -264,8 +265,8 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, araç hareket kuralı, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
-sabit ve akıllı ışık kararları, ambulans önceliği, ambulansa kenara çekilerek yol verme (arkadan ve karşıdan), ambulansın boş yolda kendi şeridinden gitmesi ve
-yol verenler bitince şeridine dönmesi, tek ambulans kuralı,
+sabit ve akıllı ışık kararları, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
+yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
@@ -11,6 +12,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Slider;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
@@ -19,10 +22,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
+import trafik.model.Ambulans;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Istatistik;
+import trafik.model.Itfaiye;
 import trafik.model.Otopark;
+import trafik.model.Polis;
 import trafik.model.Simulasyon;
 import trafik.model.Takvim;
 
@@ -83,11 +89,12 @@ public class KontrolPaneli extends VBox {
         baslatDurdur.setOnAction(e -> uygulama.baslatDurdur());
         Button yeniden = dugme("Yeniden başlat");
         yeniden.setOnAction(e -> uygulama.yenidenBaslat());
-        Button ambulans = dugme("Ambulans gönder");
-        ambulans.getStyleClass().add("dugme-ambulans");
-        ambulans.setOnAction(e -> uygulama.ambulansGonder());
-        HBox dugmeler = satir(baslatDurdur, yeniden);
-        ambulans.setMaxWidth(Double.MAX_VALUE);
+        Button ambulans = acilDugme("Ambulans");
+        ambulans.setOnAction(e -> uygulama.acilAracGonder(new Ambulans(uygulama.getSimulasyon().yeniId())));
+        Button polis = acilDugme("Polis");
+        polis.setOnAction(e -> uygulama.acilAracGonder(new Polis(uygulama.getSimulasyon().yeniId())));
+        Button itfaiye = acilDugme("İtfaiye");
+        itfaiye.setOnAction(e -> uygulama.acilAracGonder(new Itfaiye(uygulama.getSimulasyon().yeniId())));
 
         HBox isikSecici = modSecici(sabitIsik, akilliIsik);
         sabitIsik.setOnAction(e -> modlariUygula());
@@ -125,20 +132,26 @@ public class KontrolPaneli extends VBox {
         Button yukle = dugme("Yükle");
         yukle.setOnAction(e -> uygulama.yukle());
 
-        getChildren().addAll(
-                ust, baslik, satir(saat, tarih, saatIleri), dugmeler, ambulans,
+        VBox kontrol = sekmeIcerigi(
+                bolum("ACİL ARAÇ GÖNDER"), satir(ambulans, polis, itfaiye),
                 bolum("TRAFİK IŞIKLARI"), isikSecici,
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,
                 aciklama("Akıllı: araca boş yeri olan en yakın otoparkta yer ayrılır, boşuna dolaşmaz."),
                 bolum("TRAFİK YOĞUNLUĞU"), yogunlukYazisi, yogunluk,
                 bolum("SİMÜLASYON HIZI"), hizYazisi, hiz,
-                bolum("İSTATİSTİKLER"), kartlar,
-                bolum("BEKLEYEN ARAÇ (SON 2 SAAT)"), grafik(),
-                bolum("OTOPARKLAR"), otoparkKutusu,
-                bolum("SEÇİLİ ARAÇ"), seciliArac,
-                bolum("OLAYLAR"), olayKutusu,
                 bolum("KAYIT"), satir(kaydet, yukle), kayitDurumu);
+        VBox istatistikler = sekmeIcerigi(
+                kartlar,
+                bolum("BEKLEYEN ARAÇ (SON 2 SAAT)"), grafik(),
+                bolum("OTOPARKLAR"), otoparkKutusu);
+        VBox olaylar = sekmeIcerigi(
+                bolum("SEÇİLİ ARAÇ"), seciliArac,
+                bolum("OLAYLAR"), olayKutusu);
+
+        TabPane sekmeler = new TabPane(new Tab("Kontrol", kontrol), new Tab("İstatistik", istatistikler), new Tab("Olaylar", olaylar));
+        sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        getChildren().addAll(ust, baslik, satir(saat, tarih, saatIleri), satir(baslatDurdur, yeniden), sekmeler);
 
         simulasyonDegisti();
     }
@@ -149,6 +162,18 @@ public class KontrolPaneli extends VBox {
         Button b = new Button(yazi);
         b.getStyleClass().add("dugme");
         return b;
+    }
+
+    private Button acilDugme(String yazi) {
+        Button b = dugme(yazi);
+        b.getStyleClass().add("dugme-acil");
+        return b;
+    }
+
+    private VBox sekmeIcerigi(Node... ogeler) {
+        VBox v = new VBox(10, ogeler);
+        v.setPadding(new Insets(8, 0, 0, 0));
+        return v;
     }
 
     private HBox satir(Region... ogeler) {

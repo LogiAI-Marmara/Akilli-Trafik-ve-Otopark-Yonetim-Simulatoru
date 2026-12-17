@@ -5,12 +5,14 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
+import trafik.model.AcilArac;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
+import trafik.model.Itfaiye;
 import trafik.model.Nokta;
 
 /**
- * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, ambulansın çakarı.
+ * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, acil araçların şeridi ve çakarı.
  * Çizim aracın kendi koordinatında yapılır: orta nokta (0, 0), +x aracın önü, +y aracın sağı.
  * Aracın uzunluğu modelden gelir; aşağıdaki ölçüler gövdenin içindeki parçalarındır.
  */
@@ -29,7 +31,7 @@ class AracCizici {
 
     // ---- Gövde ----
     private static final double OTOMOBIL_GENISLIGI = 9;
-    private static final double AMBULANS_GENISLIGI = 10;
+    private static final double ACIL_ARAC_GENISLIGI = 10;
     private static final double GOVDE_KOSESI = 4;
     /** Gölge gövdenin bu kadar sağına ve arkasına düşer. */
     private static final double GOLGE_KAYMASI = 1.5;
@@ -50,17 +52,21 @@ class AracCizici {
     /** Sinyal bu kadar saniyede bir yanıp söner. */
     private static final double SINYAL_PERIYODU = 0.7;
 
-    // ---- Ambulans ----
+    // ---- Acil araçlar ----
     /** Çakar kırmızı ile mavi arasında bu kadar saniyede bir döner. */
     private static final double CAKAR_PERIYODU = 0.5;
     private static final double CAKAR_ISIGI_YARICAPI = 26;
     private static final double CAKAR_GENISLIGI = 3;
     private static final double SERIT_KALINLIGI = 2;
+    private static final Color MERDIVEN = Color.web("#d9dde2");
+    private static final double MERDIVEN_YARI_ENI = 2.4;
+    private static final double MERDIVEN_KALINLIGI = 0.8;
+    private static final double BASAMAK_ARALIGI = 2.5;
 
     void ciz(GraphicsContext g, Arac a, double zaman) {
         Nokta m = a.getMerkez();
         double l = a.getUzunluk();
-        double w = a.oncelikliMi() ? AMBULANS_GENISLIGI : OTOMOBIL_GENISLIGI;
+        double w = (a instanceof AcilArac) ? ACIL_ARAC_GENISLIGI : OTOMOBIL_GENISLIGI;
         boolean yolda = a.getDurum() == AracDurumu.YOLDA;
 
         g.save();
@@ -81,8 +87,8 @@ class AracCizici {
         if (sinyal != 0 && yanikMi(zaman, SINYAL_PERIYODU)) {
             sinyalCiz(g, l, w, sinyal);
         }
-        if (a.oncelikliMi()) {
-            ambulansIsaretleriCiz(g, l, w, zaman);
+        if (a instanceof AcilArac acil) {
+            acilIsaretleriCiz(g, acil, l, w, zaman);
         }
         g.restore();
     }
@@ -152,16 +158,32 @@ class AracCizici {
         }
     }
 
-    /** Ambulansın yanındaki kırmızı şerit ve tavandaki iki renkli çakar. */
-    private void ambulansIsaretleriCiz(GraphicsContext g, double l, double w, double zaman) {
-        g.setFill(HaritaCizici.KIRMIZI);
+    /** Acil aracın ortasındaki renkli şerit (itfaiyede merdiven) ve tavandaki iki renkli çakar. */
+    private void acilIsaretleriCiz(GraphicsContext g, AcilArac a, double l, double w, double zaman) {
+        g.setFill(Color.web(a.getSeritRengi()));
         g.fillRect(-l / 2 + IC_PAY, -SERIT_KALINLIGI / 2, l - 2 * IC_PAY, SERIT_KALINLIGI);
+        if (a instanceof Itfaiye) {
+            merdivenCiz(g, l);
+        }
         boolean kirmizi = yanikMi(zaman, CAKAR_PERIYODU);
         double yariGenislik = w / 2 - IC_PAY;
         g.setFill(kirmizi ? CAKAR_KIRMIZI : CAKAR_MAVI);
         g.fillRect(-CAKAR_GENISLIGI / 2, -yariGenislik, CAKAR_GENISLIGI, yariGenislik);
         g.setFill(kirmizi ? CAKAR_MAVI : CAKAR_KIRMIZI);
         g.fillRect(-CAKAR_GENISLIGI / 2, 0, CAKAR_GENISLIGI, yariGenislik);
+    }
+
+    /** Çakarın arkasında kalan merdiven: boyuna iki çubuk ve aralarında basamaklar. */
+    private void merdivenCiz(GraphicsContext g, double l) {
+        double arka = -l / 2 + IC_PAY;
+        double on = -CAKAR_GENISLIGI;
+        g.setStroke(MERDIVEN);
+        g.setLineWidth(MERDIVEN_KALINLIGI);
+        g.strokeLine(arka, -MERDIVEN_YARI_ENI, on, -MERDIVEN_YARI_ENI);
+        g.strokeLine(arka, MERDIVEN_YARI_ENI, on, MERDIVEN_YARI_ENI);
+        for (double x = arka; x <= on; x += BASAMAK_ARALIGI) {
+            g.strokeLine(x, -MERDIVEN_YARI_ENI, x, MERDIVEN_YARI_ENI);
+        }
     }
 
     /** Ortası (x, y) olan küçük yuvarlak lamba (renk önceden seçilir). */
