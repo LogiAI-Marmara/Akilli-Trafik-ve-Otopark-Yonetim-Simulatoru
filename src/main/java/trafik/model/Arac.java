@@ -225,6 +225,12 @@ public abstract class Arac {
         return yerNoktasi;
     }
 
+    /** Otoparkın üst katında mı park etti? Haritada yalnızca zemin kat görünür, bu araç görünmez. */
+    public boolean ustKattaMi() {
+        Otopark otopark = getHedefOtopark();
+        return durum == AracDurumu.PARKTA && otopark.katNo(otopark.yerIndeksi(this)) > 0;
+    }
+
     /** Aracın burnunun baktığı yön (radyan). Yolda arka tampondan ön tampona doğru; otoparkta park yerine doğru. */
     public double getAci() {
         if (durum == AracDurumu.YOLDA) {

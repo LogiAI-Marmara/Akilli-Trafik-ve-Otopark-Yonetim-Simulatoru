@@ -18,12 +18,12 @@ public class Simulasyon {
     public static final double ELEKTRIKLI_ORANI = 0.25;
     /** Yeşilde bu kadar saniye ilerleyemeyen araç başka yöne döner. */
     public static final double SIKISMA_SURESI = 15;
-    /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn). */
-    public static final double PARK_SURESI_EN_AZ = 25;
-    public static final double PARK_SURESI_EN_FAZLA = 55;
+    /** Park eden aracın otoparkta kalma süresi bu aralıktan rastgele seçilir (sn): takvimde 1-2 saat. */
+    public static final double PARK_SURESI_EN_AZ = 60;
+    public static final double PARK_SURESI_EN_FAZLA = 120;
     /** Kayıttan yüklenen park etmiş araçların kalan süresi bu aralıktan seçilir (sn). */
-    public static final double YUKLENEN_PARK_SURESI_EN_AZ = 5;
-    public static final double YUKLENEN_PARK_SURESI_EN_FAZLA = 45;
+    public static final double YUKLENEN_PARK_SURESI_EN_AZ = 10;
+    public static final double YUKLENEN_PARK_SURESI_EN_FAZLA = 100;
     /** Otoparktan çıkan araç, girişin arkasında bu kadar boş yol yoksa şeride çıkmaz (arkadan gelen araç için). */
     public static final double CIKIS_PAYI = 40;
     /** Sıkışma sayılması için aracın durma çizgisine en fazla bu kadar uzak olması gerekir. */
@@ -652,13 +652,13 @@ public class Simulasyon {
         this.yogunluk = yogunluk;
     }
 
-    /** Tıklanan noktaya en yakın araç (ARAC_SECME_UZAKLIGI içinde); yoksa null. */
+    /** Tıklanan noktaya en yakın, haritada görünen araç (ARAC_SECME_UZAKLIGI içinde); yoksa null. */
     public Arac aracBul(Nokta p) {
         Arac enYakin = null;
         double enKisa = ARAC_SECME_UZAKLIGI;
         for (Arac a : araclar) {
             double d = a.getMerkez().uzaklik(p);
-            if (d < enKisa) {
+            if (d < enKisa && !a.ustKattaMi()) {
                 enKisa = d;
                 enYakin = a;
             }

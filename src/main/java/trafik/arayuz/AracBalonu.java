@@ -72,10 +72,15 @@ class AracBalonu extends VBox {
         return switch (a.getDurum()) {
             case YOLDA -> yoldaYazisi(a);
             case PARKA_GIRIYOR -> "otoparka giriyor";
-            case PARKTA -> String.format("park etti, %.0f sn sonra çıkacak", a.getParkKalanSure());
+            case PARKTA -> String.format("%s, %.0f sn sonra çıkacak", katYazisi(a), a.getParkKalanSure());
             case PARKTAN_CIKIYOR -> "otoparktan çıkıyor";
             case AYRILDI -> "şehirden ayrıldı";
         };
+    }
+
+    private static String katYazisi(Arac a) {
+        Otopark o = a.getHedefOtopark();
+        return Otopark.katAdi(o.katNo(o.yerIndeksi(a))) + "ta park etti";
     }
 
     private static String yoldaYazisi(Arac a) {

@@ -47,13 +47,15 @@ Batı 3 -- K9 ------- K10 ------ K11 ------ K12 -- Doğu 3
 - Yollar: komşu kavşaklar arası 17 yol + 14 kapı yolu = 31 yol, her biri 2 şerit (62 şerit).
 - Otoparklar bir şeridin sağ kenarına bağlıdır; yalnızca o şeritten girilir ve o şeride çıkılır:
 
-| Ad | Şerit | Kapasite | Engelli yeri | Şarj yeri | Taban ücret |
+| Ad | Şerit | Kat x yer = kapasite | Engelli yeri | Şarj yeri | Taban ücret |
 |---|---|---|---|---|---|
-| O1 Merkez | K7 -> K6 | 8 | 1 | 2 | 20 TL |
-| O2 Carsi | K5 -> K6 | 6 | 1 | 0 | 15 TL |
-| O3 Hastane | K8 -> K12 | 8 | 2 | 1 | 25 TL |
-| O4 Park | K3 -> K4 | 6 | 1 | 1 | 15 TL |
+| O1 Merkez | K7 -> K6 | 3 x 8 = 24 | 2 | 3 | 20 TL |
+| O2 Carsi | K5 -> K6 | 2 x 6 = 12 | 1 | 0 | 15 TL |
+| O3 Hastane | K8 -> K12 | 2 x 8 = 16 | 3 | 2 | 25 TL |
+| O4 Park | K3 -> K4 | 2 x 6 = 12 | 1 | 2 | 15 TL |
 
+- Araçlar otoparkı alttan doldurur; özel yerler (şarj, engelli) zemin kattadır. Haritada yalnızca zemin kat çizilir: üst kata giden araç
+  iki yerin arasındaki rampadan girer ve haritadan kaybolur. Bütün katlar otopark penceresinde görünür.
 - Ortadaki blok (K6-K7-K10-K11 arası) şehir parkıdır (ağaçlar, gölet); diğer bloklarda binalar vardır. Bunlar yalnızca süstür, modelde yoktur.
 
 ### Geometri
@@ -94,7 +96,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine ve sıradaki yeşile karar verir |
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
-| `Otopark` | sınıf | `ParkYeri` dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
+| `Otopark` | sınıf | Bir ya da birkaç katın `ParkYeri` dizisi (`katNo(i)`), rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
 | `ParkYeri` | sınıf | Tek bir park yeri: tipi ve içindeki araç (boş, rezerve ya da dolu); bir aracın buraya uygun olup olmadığını söyler |
 | `YerTipi` | enum | NORMAL, ENGELLI, SARJ |
 | `OtoparkKaydi` | sınıf | Otopark defterinin bir satırı: araç, giriş, çıkış, ücret. Her otopark son 200 kaydını tutar |
@@ -128,7 +130,10 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Agac` | Parktaki süs ağacı |
 | `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; acil araçta çakar |
 | `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü |
-| `OtoparkPenceresi` | Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç, giriş-çıkış defteri |
+| `OtoparkPenceresi` | Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç, katların görünümü, giriş-çıkış defteri |
+| `KatGorunumu` | **abstract**; otoparkın bütün katlarının görünümü. `Platform.isSupported(SCENE3D)` ise 3D, değilse 2D alt sınıfı kurar |
+| `KatGorunumu3D` | `SubScene` + `PerspectiveCamera`: katlar üst üste, araç kendi renginde `Box`, rezervasyon tel kutu; fareyle döndürülür |
+| `KatGorunumu2D` | 3D desteklenmiyorsa: her kat bir satır, her yer bir kutu |
 | `RaporPenceresi` | Şarj harcama raporu: dönem seçimi, toplam, çubuk grafik (`BarChart`), harcama listesi |
 | `AracBalonu` | Seçili aracın yanında duran bilgi balonu: hedef, durum, bekleme |
 
@@ -199,7 +204,7 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
         kendi şeridine dönünce susar; daha erken susarsa kenarda duran araçların yanından geçemez.
      Olay yerinde bekleyen ekip kavşaktan geçmeyeceği için ışığı kendine çevirmez.
    - **PARKA_GIRIYOR:** 0,8 sn'de yoldan park yerine kayar, sonra PARKTA.
-   - **PARKTA:** park süresi (25-55 sn) dolunca hedef olarak rastgele bir kapı seçer, PARKTAN_CIKIYOR olur.
+   - **PARKTA:** park süresi (60-120 sn, takvimde 1-2 saat) dolunca hedef olarak rastgele bir kapı seçer, PARKTAN_CIKIYOR olur.
    - **PARKTAN_CIKIYOR:** 0,8 sn'de geri geri yola kayar; şeritte otopark önü boşsa yerini boşaltıp şeride girer, YOLDA olur.
 5. AYRILDI durumundaki araçlar listeden silinir.
 
@@ -270,7 +275,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Kaza: çapraz duran, dörtlüleri yanan araç; kırmızı şerit, başında bariyer; "ekip yolda" ya da "müdahale 8 sn" etiketi.
 - Elektrik kesikken ışıklar gri, binaların pencereleri ve sokak lambaları karanlıktır.
 - Her gelen şeridin durma çizgisinde ışık (parlayan nokta). Bekleyen araç varsa ışığın yanında sayı rozeti.
-- Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
+- Otopark: park yerleri çizgili alan, ad, `dolu/kapasite`, kat sayısı, güncel ücret, doluluğa göre renkli çerçeve ve doluluk çubuğu. Rezerve yerin çerçevesi o aracın renginde kesikli çizilir.
 - Engelli yerleri mavi (♿), şarj yerleri yeşil (⚡) zeminlidir; engelli aracının tavanında mavi, elektrikli aracınkinde yeşil kare vardır.
 - Araçlar: yönüne dönük gövde, ön cam, farlar; fren yaparken kırmızı stop lambaları; dönüşten önce yanıp sönen sinyal. Ambulans beyaz, polis lacivert, itfaiye kırmızı ve merdivenli; üçü de mavi-kırmızı çakarlı.
 - Otopark bildirimleri: araç girince (ücretiyle), çıkınca, son yer dolunca, araç geri dönünce (kırmızı) ve otopark kapanıp açılınca girişin üstünde 5 sn görünen balon.
@@ -291,7 +296,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini, fren mesafesini ve elektrikliyse bataryasını gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
   Balondaki "Hedefini değiştir" düğmesine basılınca kapılar ve otoparklar işaretlenir; tıklanan yer aracın yeni hedefi olur (`Simulasyon.hedefDegistir`).
   Akıllı modda seçilen otoparkta yer ayrılır, yer yoksa hedef değişmez; klasik modda araç gidip görür.
-- Otoparka tıkla: penceresi açılır: giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
+- Otoparka tıkla: penceresi açılır: fareyle döndürülebilen 3D katlar, giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
 - Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Aynı menüden o yolda kaza oluşturulabilir. Her durumda bütün araçlar yön seçimini yeniler.
 
 ## 7. Hocanın 10 kriteri nerede?
@@ -300,10 +305,10 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
 | 2 | En az 3 class | 33 sınıf/arayüz/enum (bkz. bölüm 3) |
-| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
+| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
 | 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`, `AcilArac.ilerle`; `ElektrikliOtomobil.ilerle`, `sarjIstiyorMu`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon.kazaOlustur()` ve `kazaOlustur(Yol)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
-| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac` |
+| 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac`, `KatGorunumu` (guncelle) |
 | 7 | Interface | `Hedef`; `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
 | 8 | Encapsulation | Bütün alanlar `private`; `Otopark.yerler` dizisine yalnızca `rezerveEt`/`parkEt`/`cik` ile dokunulur (kapasite aşılamaz); `Istatistik` sayaçları yalnızca olay metotlarıyla artar; `Arac` konum/hız değişikliği yalnızca `ilerle` ve paket içi metotlarla |
 | 9 | Arayüz | JavaFX: `Uygulama`, `HaritaCizici` (Canvas; yardımcıları `SehirSusleri`, `Bina`, `Agac`, `AracCizici`), `KontrolPaneli` |
@@ -312,7 +317,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 ## 8. Testler
 
 `src/test/java/trafik/...` altında JUnit 5. Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
-takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
+takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,

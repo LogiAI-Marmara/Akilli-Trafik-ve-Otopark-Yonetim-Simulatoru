@@ -5,8 +5,8 @@ import java.util.LinkedList;
 import java.util.List;
 
 /**
- * Bir şeridin sağ kenarındaki otopark. Park yerleri şerit boyunca tek sıra dizilir.
- * Önce şarj yerleri, sonra engelli yerleri, sonra normal yerler gelir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
+ * Bir şeridin sağ kenarındaki otopark. Bir ya da birkaç katlıdır; her katta yerler şerit boyunca tek sıra dizilir.
+ * Yerler zemin kattan başlayarak numaralanır, araçlar alttan doldurur. Önce şarj yerleri, sonra engelli yerleri, sonra normal yerler gelir. Yerlerdeki araçlara yalnızca bu sınıfın metotları dokunur; böylece kapasite hiçbir zaman aşılamaz.
  */
 public class Otopark implements Hedef {
     /** Bir park yerinin şerit boyunca genişliği. */
@@ -24,21 +24,24 @@ public class Otopark implements Hedef {
     private final Serit serit;
     private final double konum;          // girişin şerit üzerindeki yeri (otoparkın ortası)
     private final double tabanUcret;
-    private final ParkYeri[] yerler;
+    private final int katKapasitesi;     // bir kattaki yer sayısı
+    private final ParkYeri[] yerler;     // önce zemin katın yerleri, sonra birinci katın...
     private final LinkedList<OtoparkKaydi> defter = new LinkedList<>();   // en yenisi başta
     private final LinkedList<Bildirim> bildirimler = new LinkedList<>();   // en yenisi başta
     private boolean kapali = false;
     private double gelir = 0;
 
-    /** Kapasitenin sarjYeri kadarı şarj istasyonudur, engelliYer kadarı engelli araçlarına ayrılır. */
-    public Otopark(String ad, Serit serit, double konum, int kapasite, int engelliYer, int sarjYeri, double tabanUcret) {
-        if (kapasite <= 0) {
-            throw new IllegalArgumentException("Kapasite pozitif olmalı: " + kapasite);
+    /** Her katta katKapasitesi yer vardır. Toplamın sarjYeri kadarı şarj istasyonudur, engelliYer kadarı engelli araçlarına ayrılır. */
+    public Otopark(String ad, Serit serit, double konum, int katKapasitesi, int katSayisi, int engelliYer, int sarjYeri, double tabanUcret) {
+        int kapasite = katKapasitesi * katSayisi;
+        if (katKapasitesi <= 0 || katSayisi <= 0) {
+            throw new IllegalArgumentException("Kat ve yer sayısı pozitif olmalı: " + katSayisi + " x " + katKapasitesi);
         }
         this.ad = ad;
         this.serit = serit;
         this.konum = konum;
         this.tabanUcret = tabanUcret;
+        this.katKapasitesi = katKapasitesi;
         this.yerler = new ParkYeri[kapasite];
         for (int i = 0; i < kapasite; i++) {
             YerTipi tip = YerTipi.NORMAL;
@@ -53,6 +56,24 @@ public class Otopark implements Hedef {
 
     public int getKapasite() {
         return yerler.length;
+    }
+
+    public int getKatKapasitesi() {
+        return katKapasitesi;
+    }
+
+    public int getKatSayisi() {
+        return yerler.length / katKapasitesi;
+    }
+
+    /** i. yerin katı; zemin kat 0'dır. */
+    public int katNo(int i) {
+        return i / katKapasitesi;
+    }
+
+    /** Katın ekranda görünen adı. */
+    public static String katAdi(int kat) {
+        return kat == 0 ? "Zemin kat" : kat + ". kat";
     }
 
     /** Dolu + rezerve yer sayısı. */
@@ -225,13 +246,21 @@ public class Otopark implements Hedef {
         return yerler[i];
     }
 
-    /** Otopark alanının şerit boyunca başladığı konum. */
-    public double alanBaslangici() {
-        return konum - yerler.length * YER_GENISLIGI / 2;
+    /** Otopark alanının şerit boyunca uzunluğu. */
+    public double alanUzunlugu() {
+        return katKapasitesi * YER_GENISLIGI;
     }
 
-    /** i. park yerinin ortası. */
+    /** Otopark alanının şerit boyunca başladığı konum. */
+    public double alanBaslangici() {
+        return konum - alanUzunlugu() / 2;
+    }
+
+    /** i. park yerinin haritadaki ortası. Üst kattaki yerler için rampanın yeridir: girişin karşısı, iki yerin arası. */
     public Nokta yerKonumu(int i) {
+        if (katNo(i) > 0) {
+            return serit.kenarNoktasi(konum, YOLA_UZAKLIK + DERINLIK / 2);
+        }
         return serit.kenarNoktasi(alanBaslangici() + (i + 0.5) * YER_GENISLIGI, YOLA_UZAKLIK + DERINLIK / 2);
     }
 
@@ -247,7 +276,7 @@ public class Otopark implements Hedef {
         double dy = p.getY() - bas.getY();
         double ileri = dx * serit.getYonX() + dy * serit.getYonY();
         double sag = -dx * serit.getYonY() + dy * serit.getYonX();
-        return ileri >= alanBaslangici() && ileri <= alanBaslangici() + yerler.length * YER_GENISLIGI
+        return ileri >= alanBaslangici() && ileri <= alanBaslangici() + alanUzunlugu()
                 && sag >= YOLA_UZAKLIK && sag <= YOLA_UZAKLIK + DERINLIK;
     }
 

@@ -138,6 +138,8 @@ public class HaritaCizici {
     private static final double REZERVE_DIS_PAYI = 4;
     /** Otopark yazısı yatay otoparkta dış kenarın ötesinde, dikey otoparkta alanın önündedir. */
     private static final double YAZI_UZAKLIGI = 15;
+    /** Dikey otoparkta yazı, yola taşmasın diye şeritten bu kadar sağda ortalanır. */
+    private static final double DIKEY_YAZI_YANA = 96;
     /** Bildirim balonu bu kadar saniye görünür, son BILDIRIM_SONME_SURESI içinde söner. */
     private static final double BILDIRIM_SURESI = 5;
     private static final double BILDIRIM_SONME_SURESI = 1;
@@ -239,7 +241,9 @@ public class HaritaCizici {
             frenMesafesiCiz(g, secili);
         }
         for (Arac a : sim.getAraclar()) {
-            aracCizici.ciz(g, a, zaman);
+            if (!a.ustKattaMi()) {
+                aracCizici.ciz(g, a, zaman);
+            }
         }
         if (secili != null) {
             Nokta m = secili.getMerkez();
@@ -432,6 +436,7 @@ public class HaritaCizici {
 
     // ---------------- Otoparklar ----------------
 
+    /** Otoparkın zemin katı (üst katlar otopark penceresinde görünür) ve bütün katları sayan etiketi. */
     private void otoparkCiz(GraphicsContext g, Otopark o) {
         Serit s = o.getSerit();
         double ic = Otopark.YOLA_UZAKLIK;                       // otoparkın yola bakan kenarı
@@ -446,17 +451,17 @@ public class HaritaCizici {
                 Math.abs(b1.getX() - b2.getX()), Math.abs(b1.getY() - b2.getY()));
 
         double bas = o.alanBaslangici();
-        double son = bas + o.getKapasite() * Otopark.YER_GENISLIGI;
+        double son = bas + o.alanUzunlugu();
         dortgen(g, s, bas, son, ic, dis, OTOPARK_ZEMINI, durumRengi, OTOPARK_KENAR_KALINLIGI);
 
         // park yerlerini ayıran çizgiler
-        for (int i = 1; i < o.getKapasite(); i++) {
+        for (int i = 1; i < o.getKatKapasitesi(); i++) {
             double d = bas + i * Otopark.YER_GENISLIGI;
             cizgi(g, s.kenarNoktasi(d, ic + YER_CIZGISI_IC_PAYI), s.kenarNoktasi(d, dis - YER_CIZGISI_DIS_PAYI),
                     YER_CIZGISI_KALINLIGI, PARK_CIZGISI);
         }
         // özel yerler: engelli yeri mavi, şarj yeri yeşil zeminde işaret
-        for (int i = 0; i < o.getKapasite(); i++) {
+        for (int i = 0; i < o.getKatKapasitesi(); i++) {
             YerTipi tip = o.getYer(i).getTip();
             if (tip != YerTipi.NORMAL) {
                 double d = bas + i * Otopark.YER_GENISLIGI;
@@ -467,7 +472,7 @@ public class HaritaCizici {
         }
         // rezerve yerler: sahibinin renginde kesikli çerçeve
         g.setLineDashes(REZERVE_YAN_PAYI, REZERVE_YAN_PAYI);
-        for (int i = 0; i < o.getKapasite(); i++) {
+        for (int i = 0; i < o.getKatKapasitesi(); i++) {
             if (o.getYer(i).rezerveMi()) {
                 double d = bas + i * Otopark.YER_GENISLIGI;
                 dortgen(g, s, d + REZERVE_YAN_PAYI, d + Otopark.YER_GENISLIGI - REZERVE_YAN_PAYI,
@@ -478,8 +483,8 @@ public class HaritaCizici {
 
         Nokta yaziYeri = s.yatayMi()
                 ? s.kenarNoktasi(o.getSeritKonumu(), dis + YAZI_UZAKLIGI)
-                : s.kenarNoktasi(bas - YAZI_UZAKLIGI, (ic + dis) / 2);
-        String yazi = o.getAd() + "   " + o.doluYerSayisi() + "/" + o.getKapasite() + "  ·  " + (int) o.guncelUcret() + " ₺";
+                : s.kenarNoktasi(bas - YAZI_UZAKLIGI, DIKEY_YAZI_YANA);
+        String yazi = o.getAd() + "   " + o.doluYerSayisi() + "/" + o.getKapasite() + "  ·  " + o.getKatSayisi() + " kat  ·  " + (int) o.guncelUcret() + " ₺";
         etiket(g, yazi, yaziYeri, durumRengi, ETIKET_ZEMINI);
 
         if (o.isKapali()) {
@@ -537,7 +542,7 @@ public class HaritaCizici {
     static Rectangle2D otoparkKutusu(Otopark o, double pay) {
         Serit s = o.getSerit();
         double bas = o.alanBaslangici();
-        double son = bas + o.getKapasite() * Otopark.YER_GENISLIGI;
+        double son = bas + o.alanUzunlugu();
         Nokta a = s.kenarNoktasi(bas, Otopark.YOLA_UZAKLIK);
         Nokta b = s.kenarNoktasi(son, Otopark.YOLA_UZAKLIK + Otopark.DERINLIK);
         double minX = Math.min(a.getX(), b.getX());

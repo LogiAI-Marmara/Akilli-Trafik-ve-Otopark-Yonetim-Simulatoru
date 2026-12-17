@@ -16,18 +16,20 @@ import trafik.model.OtoparkKaydi;
 import trafik.model.Simulasyon;
 import trafik.model.Takvim;
 
-/** Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç düğmesi ve giriş-çıkış defteri. */
+/** Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç düğmesi, katların 3D görünümü ve giriş-çıkış defteri. */
 class OtoparkPenceresi extends Stage {
-    private static final double GENISLIK = 520;
-    private static final double YUKSEKLIK = 520;
+    private static final double GENISLIK = 560;
+    private static final double YUKSEKLIK = 780;
 
     private final Otopark otopark;
+    private final KatGorunumu katlar;
     private final Label durum = new Label();
     private final Button kapatAc = new Button();
     private final TableView<OtoparkKaydi> defter = new TableView<>();
 
     OtoparkPenceresi(Stage sahip, Simulasyon simulasyon, Otopark otopark) {
         this.otopark = otopark;
+        this.katlar = KatGorunumu.olustur(otopark);
         initOwner(sahip);
         setTitle(otopark.getAd() + " Otoparkı");
 
@@ -40,8 +42,6 @@ class OtoparkPenceresi extends Stage {
             guncelle();
         });
 
-        Label baslik = new Label("GİRİŞ - ÇIKIŞ DEFTERİ");
-        baslik.getStyleClass().add("bolum-basligi");
         defter.getColumns().add(sutun("Araç"));
         defter.getColumns().add(sutun("Giriş"));
         defter.getColumns().add(sutun("Çıkış"));
@@ -50,7 +50,8 @@ class OtoparkPenceresi extends Stage {
         defter.setPlaceholder(new Label("Henüz giren araç yok."));
         VBox.setVgrow(defter, Priority.ALWAYS);
 
-        VBox icerik = new VBox(10, new HBox(8, durum, kapatAc), baslik, defter);
+        VBox icerik = new VBox(10, new HBox(8, durum, kapatAc), KontrolPaneli.bolum("KATLAR"), katlar,
+                KontrolPaneli.bolum("GİRİŞ - ÇIKIŞ DEFTERİ"), defter);
         icerik.getStyleClass().add("panel");
         icerik.setPadding(new Insets(16));
         Scene sahne = new Scene(icerik, GENISLIK, YUKSEKLIK);
@@ -81,6 +82,7 @@ class OtoparkPenceresi extends Stage {
         durum.setText(iceride + " araç, " + (otopark.doluYerSayisi() - iceride) + " rezerve / " + otopark.getKapasite() + " yer"
                 + (otopark.isKapali() ? "  (kapalı)" : "") + String.format("  ·  kasa %,.0f ₺", otopark.getGelir()));
         kapatAc.setText(otopark.isKapali() ? "Otoparkı aç" : "Otoparkı kapat");
+        katlar.guncelle();
         if (!defter.getItems().equals(otopark.getDefter())) {
             defter.getItems().setAll(otopark.getDefter());
         }

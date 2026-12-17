@@ -224,7 +224,7 @@ public class KontrolPaneli extends VBox {
         return h;
     }
 
-    private Label bolum(String yazi) {
+    static Label bolum(String yazi) {
         Label l = new Label(yazi);
         l.getStyleClass().add("bolum-basligi");
         return l;
