@@ -561,6 +561,30 @@ class SimulasyonTest {
     }
 
     @Test
+    void kullaniciHedefDegistirir_eskiYerBosalir_yeniYerAyrilir() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Arac a = batidanParkEtmekIsteyenArac(sim);
+        Otopark eski = a.getHedefOtopark();
+        Otopark park = h.otoparkBul("Park");
+        assertNotSame(park, eski);
+
+        assertTrue(sim.hedefDegistir(a, park));
+        assertEquals(-1, eski.yerIndeksi(a), "eski yeri bırakır");
+        assertTrue(park.yerIndeksi(a) >= 0, "yeni yer ayrılır");
+        assertSame(park.getSerit(), a.getRota().get(a.getRota().size() - 1), "rota yeni hedefe gider");
+
+        Hedef kapi = (SehirGirisi) dugum(h, "Güney 4");
+        assertTrue(sim.hedefDegistir(a, kapi));
+        assertEquals(-1, park.yerIndeksi(a));
+        assertFalse(a.isParkEtmekIstiyor(), "kapıya gönderilen araç yolda park yeri aramaz");
+
+        doldur(park);
+        assertFalse(sim.hedefDegistir(a, park), "dolu otopark seçilemez");
+        assertSame(kapi, a.getHedef(), "araç eski hedefine gider");
+    }
+
+    @Test
     void kaza_seritKapanir_ekipGelir_sonraSeritAcilir() {
         Simulasyon sim = sehirKur(true);
         Harita h = sim.getHarita();

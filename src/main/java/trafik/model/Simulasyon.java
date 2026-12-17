@@ -590,6 +590,30 @@ public class Simulasyon {
         otoparkYonetimi.setAkilli(akilli);
     }
 
+    /** Kullanıcı bu aracın hedefini değiştirebilir mi? Yalnızca yolda giden otomobiller için. */
+    public boolean hedefiDegisebilirMi(Arac a) {
+        return a instanceof Otomobil && a.getDurum() == AracDurumu.YOLDA && !a.isKazali();
+    }
+
+    /**
+     * Kullanıcının seçtiği yeni hedef: bir kapı ya da otopark. Otopark kapalıysa ya da (akıllı modda) araca ayrılacak
+     * yer yoksa false döner, araç eski hedefine gider. Klasik modda doluluğa bakılmaz, araç gidip görür.
+     */
+    public boolean hedefDegistir(Arac a, Hedef yeni) {
+        if (yeni instanceof Otopark o && (o.isKapali() || isAkilliOtopark() && !o.rezerveEt(a))) {
+            return false;
+        }
+        Otopark eski = a.getHedefOtopark();
+        if (eski != null && eski != yeni) {
+            eski.rezervasyonIptal(a);
+        }
+        a.setParkEtmekIstiyor(yeni instanceof Otopark);
+        a.setHedef(yeni);
+        yonSec(a);
+        olayEkle(a + " için yeni hedef: " + yeni.getAd());
+        return true;
+    }
+
     /** Takvimi bir saat ileri alır (yoğun saati beklemeden görmek için); araçlar yerinde kalır. */
     public void saatiIleriAl() {
         sure += Takvim.BIR_SAAT;

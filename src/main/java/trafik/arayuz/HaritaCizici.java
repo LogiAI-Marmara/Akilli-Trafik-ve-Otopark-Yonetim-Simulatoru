@@ -162,6 +162,8 @@ public class HaritaCizici {
     private static final double NABIZ_BUYUMESI = 5;
     private static final double NABIZ_KALINLIGI = 2;
     private static final double HEDEF_NOKTASI_YARICAPI = 3;
+    /** Hedef seçerken seçeneklerin halkası rotanın ucundakinden bu kadar büyüktür. */
+    private static final double SECENEK_HALKASI_KATI = 2.5;
 
     private static final double FREN_SERIDI_YARI_ENI = 4.5;
 
@@ -200,7 +202,8 @@ public class HaritaCizici {
         return new Point2D(p.getX() * olcek + kaymaX, p.getY() * olcek + kaymaY);
     }
 
-    public void ciz(Simulasyon sim, Arac secili, double zaman) {
+    /** hedefSeciliyor: seçili araca yeni hedef seçiliyor; seçilebilecek kapı ve otoparklar işaretlenir. */
+    public void ciz(Simulasyon sim, Arac secili, boolean hedefSeciliyor, double zaman) {
         GraphicsContext g = canvas.getGraphicsContext2D();
         double w = canvas.getWidth();
         double h = canvas.getHeight();
@@ -254,10 +257,15 @@ public class HaritaCizici {
         }
         havaCizici.ciz(g, sim.getHava(), zaman);
         kapiEtiketleriCiz(g, harita);
+        if (hedefSeciliyor) {
+            hedefleriIsaretle(g, harita, zaman);
+        }
         g.restore();
 
         ustBilgiCiz(g, sim);
-        ipucuCiz(g, h);
+        ipucuCiz(g, h, hedefSeciliyor ? secili + " nereye gitsin? Bir kapıya ya da otoparka tıkla (vazgeçmek için boş yere tıkla)"
+                : "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat, yol çalışması ya da kaza",
+                hedefSeciliyor ? AMBER : SOLUK_YAZI);
     }
 
     // ---------------- Yollar ----------------
@@ -585,12 +593,28 @@ public class HaritaCizici {
         g.setLineDashes();
         g.setLineDashOffset(0);
 
+        hedefNoktasiCiz(g, hedef, 1, zaman);
+    }
+
+    /** Nabız gibi atan halka ve ortasında nokta; kat: normal boyunun kaç katı. */
+    private static void hedefNoktasiCiz(GraphicsContext g, Nokta p, double kat, double zaman) {
         double nabiz = (zaman * NABIZ_HIZI) % 1;      // 0'dan 1'e büyür, sonra başa döner
         g.setStroke(AMBER.deriveColor(0, 1, 1, 1 - nabiz));
         g.setLineWidth(NABIZ_KALINLIGI);
-        cember(g, hedef, NABIZ_EN_KUCUK + NABIZ_BUYUMESI * nabiz);
+        cember(g, p, kat * (NABIZ_EN_KUCUK + NABIZ_BUYUMESI * nabiz));
         g.setFill(AMBER);
-        daire(g, hedef, HEDEF_NOKTASI_YARICAPI);
+        daire(g, p, HEDEF_NOKTASI_YARICAPI);
+    }
+
+    /** Kullanıcı hedef seçerken tıklayabileceği kapıları ve otoparkları gösterir. */
+    private static void hedefleriIsaretle(GraphicsContext g, Harita harita, double zaman) {
+        for (SehirGirisi kapi : harita.getGirisler()) {
+            hedefNoktasiCiz(g, kapi.getKonum(), SECENEK_HALKASI_KATI, zaman);
+        }
+        for (Otopark o : harita.getOtoparklar()) {
+            hedefNoktasiCiz(g, o.getSerit().kenarNoktasi(o.getSeritKonumu(), Otopark.YOLA_UZAKLIK + Otopark.DERINLIK / 2),
+                    SECENEK_HALKASI_KATI, zaman);
+        }
     }
 
     /** Seçili aracın önünde, şu anki hızıyla frene bassa duracağı yere kadar uzanan şerit: kötü havada uzar. */
@@ -621,9 +645,8 @@ public class HaritaCizici {
         bilgiKutusu(g, yazi, KOSE_BOSLUGU, UST_BILGI_YUKSEKLIGI, UST_BILGI_FONTU, AMBER);
     }
 
-    private void ipucuCiz(GraphicsContext g, double h) {
-        String yazi = "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat, yol çalışması ya da kaza";
-        bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
+    private void ipucuCiz(GraphicsContext g, double h, String yazi, Color renk) {
+        bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, renk);
     }
 
     /** Ekranın sol kenarında, üstü y olan, yazıya göre genişleyen kutu. */

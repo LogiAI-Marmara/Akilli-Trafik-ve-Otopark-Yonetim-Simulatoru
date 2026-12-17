@@ -277,6 +277,8 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 
 **Fare**
 - Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu, beklemesini ve fren mesafesini gösteren balon aracı izler; önündeki kırmızı şerit fren mesafesidir.
+  Balondaki "Hedefini değiştir" düğmesine basılınca kapılar ve otoparklar işaretlenir; tıklanan yer aracın yeni hedefi olur (`Simulasyon.hedefDegistir`).
+  Akıllı modda seçilen otoparkta yer ayrılır, yer yoksa hedef değişmez; klasik modda araç gidip görür.
 - Otoparka tıkla: penceresi açılır: giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
 - Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Aynı menüden o yolda kaza oluşturulabilir. Her durumda bütün araçlar yön seçimini yeniler.
 
@@ -301,7 +303,7 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı,
-kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, park isteğinin korunması ve yolda arama mesafe sınırı,
+kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
 ## 9. Derleme, çalıştırma, paketleme

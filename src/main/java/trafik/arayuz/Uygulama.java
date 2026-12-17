@@ -19,6 +19,7 @@ import trafik.model.AcilArac;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Harita;
+import trafik.model.Hedef;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
 import trafik.model.Simulasyon;
@@ -36,11 +37,12 @@ public class Uygulama extends Application {
     private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
     private HaritaCizici cizici;
     private KontrolPaneli panel;
-    private final AracBalonu balon = new AracBalonu();
+    private final AracBalonu balon = new AracBalonu(() -> hedefSeciliyor = true);
     private Stage pencere;
     private OtoparkPenceresi otoparkPenceresi;   // açık değilse null
     private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
     private Arac secili;
+    private boolean hedefSeciliyor = false;      // sonraki tıklama seçili aracın yeni hedefini gösterir
     private boolean calisiyor = true;
     private double hizCarpani = 1;
 
@@ -63,7 +65,7 @@ public class Uygulama extends Application {
         canvas.setOnMouseMoved(e -> {
             Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
             Harita harita = simulasyon.getHarita();
-            boolean tiklanabilir = simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yolBul(p) != null;
+            boolean tiklanabilir = hedefSeciliyor && harita.kapiBul(p) != null || simulasyon.aracBul(p) != null || harita.otoparkBul(p) != null || harita.yolBul(p) != null;
             canvas.setCursor(tiklanabilir ? Cursor.HAND : Cursor.DEFAULT);
         });
 
@@ -110,8 +112,10 @@ public class Uygulama extends Application {
         if (secili != null && secili.getDurum() == AracDurumu.AYRILDI) {
             secili = null;
         }
-        cizici.ciz(simulasyon, secili, gercekZaman);
-        balon.guncelle(secili, secili == null ? null : cizici.haritadanEkrana(secili.getMerkez()));
+        boolean hedefiDegisebilir = secili != null && simulasyon.hedefiDegisebilirMi(secili);
+        hedefSeciliyor = hedefSeciliyor && hedefiDegisebilir;
+        cizici.ciz(simulasyon, secili, hedefSeciliyor, gercekZaman);
+        balon.guncelle(secili, secili == null ? null : cizici.haritadanEkrana(secili.getMerkez()), hedefiDegisebilir);
         panelSayaci += dt;
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
@@ -125,6 +129,10 @@ public class Uygulama extends Application {
     private void tiklandi(MouseEvent e) {
         menu.hide();
         Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
+        if (hedefSeciliyor) {
+            hedefiSec(p);
+            return;
+        }
         secili = simulasyon.aracBul(p);
         Otopark o = simulasyon.getHarita().otoparkBul(p);
         if (o != null) {
@@ -137,6 +145,19 @@ public class Uygulama extends Application {
         Yol y = simulasyon.getHarita().yolBul(p);
         if (y != null) {
             yolMenusunuAc(y, e);
+        }
+    }
+
+    /** Hedef seçilirken tıklanan kapı ya da otopark seçili aracın yeni hedefi olur; boş yere tıklamak vazgeçmektir. */
+    private void hedefiSec(Nokta p) {
+        hedefSeciliyor = false;
+        Hedef hedef = simulasyon.getHarita().otoparkBul(p);
+        if (hedef == null) {
+            hedef = simulasyon.getHarita().kapiBul(p);
+        }
+        if (hedef != null && !simulasyon.hedefDegistir(secili, hedef)) {
+            uyar(Alert.AlertType.INFORMATION, "Hedef değiştirilemedi",
+                    hedef.getAd() + " otoparkı kapalı ya da " + secili + " için uygun boş yer yok.");
         }
     }
 

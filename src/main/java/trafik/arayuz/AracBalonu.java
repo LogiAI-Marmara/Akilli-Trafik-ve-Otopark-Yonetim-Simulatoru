@@ -1,6 +1,7 @@
 package trafik.arayuz;
 
 import javafx.geometry.Point2D;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -16,21 +17,31 @@ class AracBalonu extends VBox {
 
     private final Label baslik = new Label();
     private final Label bilgi = new Label();
+    private final Button hedefDugmesi = new Button("Hedefini değiştir");
 
-    AracBalonu() {
+    /** hedefSec: "Hedefini değiştir" düğmesine basılınca yapılacak iş. */
+    AracBalonu(Runnable hedefSec) {
         super(4);
         getStyleClass().add("balon");
         baslik.getStyleClass().add("balon-baslik");
-        getChildren().addAll(baslik, bilgi);
+        hedefDugmesi.getStyleClass().add("dugme");
+        hedefDugmesi.setOnAction(e -> hedefSec.run());
+        // düğme gizliyken balonda yer kaplamasın
+        hedefDugmesi.managedProperty().bind(hedefDugmesi.visibleProperty());
+        getChildren().addAll(baslik, bilgi, hedefDugmesi);
         setVisible(false);
     }
 
-    /** Aracın bilgilerini yazar ve balonu aracın ekrandaki yerinin yanına taşır. a null ise balon gizlenir. */
-    void guncelle(Arac a, Point2D yer) {
+    /**
+     * Aracın bilgilerini yazar ve balonu aracın ekrandaki yerinin yanına taşır. a null ise balon gizlenir.
+     * hedefiDegisebilir: "Hedefini değiştir" düğmesi görünsün mü?
+     */
+    void guncelle(Arac a, Point2D yer, boolean hedefiDegisebilir) {
         setVisible(a != null);
         if (a == null) {
             return;
         }
+        hedefDugmesi.setVisible(hedefiDegisebilir);
         baslik.setText(a + (a.isEngelli() ? "  (engelli aracı)" : ""));
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())

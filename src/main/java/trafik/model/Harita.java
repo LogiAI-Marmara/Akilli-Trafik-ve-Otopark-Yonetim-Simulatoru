@@ -15,6 +15,9 @@ public class Harita {
     /** Tıklanan nokta bir yolun ortasına bu kadar yakınsa o yol seçilir. */
     public static final double YOL_SECME_UZAKLIGI = 16;
 
+    /** Tıklanan nokta kapıya bu kadar yakınsa (kapının etiketi de bu alandadır) o kapı seçilir. */
+    public static final double KAPI_SECME_UZAKLIGI = 65;
+
     private final List<Kavsak> kavsaklar = new ArrayList<>();
     private final List<SehirGirisi> girisler = new ArrayList<>();
     private final List<Yol> yollar = new ArrayList<>();
@@ -189,6 +192,16 @@ public class Harita {
         for (Yol y : yollar) {
             if (y.getAd().equals(ad)) {
                 return y;
+            }
+        }
+        return null;
+    }
+
+    /** Tıklanan noktaya KAPI_SECME_UZAKLIGI'ndan yakın kapı; yoksa null. */
+    public SehirGirisi kapiBul(Nokta p) {
+        for (SehirGirisi g : girisler) {
+            if (g.getKonum().uzaklik(p) < KAPI_SECME_UZAKLIGI) {
+                return g;
             }
         }
         return null;
