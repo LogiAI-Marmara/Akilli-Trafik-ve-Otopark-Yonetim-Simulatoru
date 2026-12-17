@@ -65,7 +65,6 @@ public class KontrolPaneli extends VBox {
     private final VBox otoparkKutusu = new VBox(8);
     private final List<ProgressBar> dolulukCubuklari = new ArrayList<>();
     private final List<Label> otoparkYazilari = new ArrayList<>();
-    private final Label seciliArac = new Label();
     private final VBox olayKutusu = new VBox(3);
     private final Label kayitDurumu = new Label();
 
@@ -123,8 +122,6 @@ public class KontrolPaneli extends VBox {
         kartlar.add(kart(bulamayan, "park yeri bulamayan"), 1, 2);
         kartlar.add(kart(gelir, "otopark geliri"), 0, 3, 2, 1);
 
-        seciliArac.getStyleClass().add("aciklama");
-        seciliArac.setWrapText(true);
         kayitDurumu.getStyleClass().add("aciklama");
         kayitDurumu.setWrapText(true);
         Button kaydet = dugme("Kaydet");
@@ -145,9 +142,7 @@ public class KontrolPaneli extends VBox {
                 kartlar,
                 bolum("BEKLEYEN ARAÇ (SON 2 SAAT)"), grafik(),
                 bolum("OTOPARKLAR"), otoparkKutusu);
-        VBox olaylar = sekmeIcerigi(
-                bolum("SEÇİLİ ARAÇ"), seciliArac,
-                bolum("OLAYLAR"), olayKutusu);
+        VBox olaylar = sekmeIcerigi(olayKutusu);
 
         TabPane sekmeler = new TabPane(new Tab("Kontrol", kontrol), new Tab("İstatistik", istatistikler), new Tab("Olaylar", olaylar));
         sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -303,7 +298,7 @@ public class KontrolPaneli extends VBox {
     }
 
     /** Her karede değil, saniyede birkaç kez çağrılır. */
-    public void guncelle(Arac secili) {
+    public void guncelle() {
         Simulasyon sim = uygulama.getSimulasyon();
         Istatistik ist = sim.getIstatistik();
         saat.setText(Takvim.saatYazisi(sim.getSure()));
@@ -347,8 +342,6 @@ public class KontrolPaneli extends VBox {
             cubuk.getStyleClass().add(o.doluluk() >= 1 ? "doluluk-kirmizi" : o.doluluk() >= 0.7 ? "doluluk-sari" : "doluluk-yesil");
         }
 
-        seciliArac.setText(seciliAracYazisi(secili));
-
         olayKutusu.getChildren().clear();
         int n = 0;
         for (String olay : sim.getOlaylar()) {
@@ -361,21 +354,5 @@ public class KontrolPaneli extends VBox {
         if (olayKutusu.getChildren().isEmpty()) {
             olayKutusu.getChildren().add(aciklama("Henüz olay yok."));
         }
-    }
-
-    private String seciliAracYazisi(Arac a) {
-        if (a == null || a.getDurum() == AracDurumu.AYRILDI) {
-            return a == null ? "Haritada bir araca tıklayın." : a + " şehirden ayrıldı.";
-        }
-        String hedef = a.getHedef().getAd() + (a.getHedefOtopark() != null ? " otoparkı" : " çıkışı");
-        String durum = switch (a.getDurum()) {
-            case YOLDA -> String.format("yolda, %.0f birim/sn", a.getHiz());
-            case PARKA_GIRIYOR -> "otoparka giriyor";
-            case PARKTA -> String.format("park etti, %.0f sn sonra çıkacak", a.getParkKalanSure());
-            case PARKTAN_CIKIYOR -> "otoparktan çıkıyor";
-            default -> "";
-        };
-        return a + "\nHedef: " + hedef + "\nDurum: " + durum
-                + String.format("\nBu yolculukta bekleme: %.1f sn", a.getBeklemeSuresi());
     }
 }

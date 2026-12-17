@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
@@ -176,6 +177,11 @@ public class HaritaCizici {
         return new Nokta((x - kaymaX) / olcek, (y - kaymaY) / olcek);
     }
 
+    /** Harita noktasının canvas üzerindeki yeri. */
+    public Point2D haritadanEkrana(Nokta p) {
+        return new Point2D(p.getX() * olcek + kaymaX, p.getY() * olcek + kaymaY);
+    }
+
     public void ciz(Simulasyon sim, Arac secili, double zaman) {
         GraphicsContext g = canvas.getGraphicsContext2D();
         double w = canvas.getWidth();
@@ -210,7 +216,7 @@ public class HaritaCizici {
         for (Arac a : sim.getAraclar()) {
             aracCizici.ciz(g, a, zaman);
         }
-        if (secili != null && secili.getDurum() != AracDurumu.AYRILDI) {
+        if (secili != null) {
             Nokta m = secili.getMerkez();
             g.setStroke(AMBER);
             g.setLineWidth(SECIM_HALKASI_KALINLIGI);
@@ -523,7 +529,7 @@ public class HaritaCizici {
     }
 
     private void ipucuCiz(GraphicsContext g, double h) {
-        String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
+        String yazi = "Araca tıkla: bilgisini ve rotasını gör   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
         bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
     }
 

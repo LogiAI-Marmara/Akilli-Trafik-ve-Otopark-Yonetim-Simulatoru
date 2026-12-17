@@ -136,6 +136,16 @@
     -fx-font-size: 11.5px;
 }
 
+/* Seçili aracın balonu */
+.balon {
+    -fx-background-color: rgba(13, 17, 22, 0.94);
+    -fx-background-radius: 8;
+    -fx-border-color: #f2a93b;
+    -fx-border-radius: 8;
+    -fx-padding: 8 12 9 12;
+}
+.balon-baslik { -fx-text-fill: #f2a93b; -fx-font-weight: bold; }
+
 /* Tablolar */
 .table-view { -fx-background-color: #1c222b; -fx-border-color: #2a3340; -fx-table-cell-border-color: transparent; }
 .table-view .column-header-background, .table-view .column-header, .table-view .filler { -fx-background-color: #222a34; }

@@ -17,6 +17,7 @@ import trafik.kayit.KayitHatasi;
 import trafik.kayit.KayitYoneticisi;
 import trafik.model.AcilArac;
 import trafik.model.Arac;
+import trafik.model.AracDurumu;
 import trafik.model.Harita;
 import trafik.model.Nokta;
 import trafik.model.Otopark;
@@ -35,6 +36,7 @@ public class Uygulama extends Application {
     private final KayitYoneticisi kayit = new KayitYoneticisi(KayitYoneticisi.varsayilanDosya());
     private HaritaCizici cizici;
     private KontrolPaneli panel;
+    private final AracBalonu balon = new AracBalonu();
     private Stage pencere;
     private OtoparkPenceresi otoparkPenceresi;   // açık değilse null
     private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
@@ -52,7 +54,7 @@ public class Uygulama extends Application {
         simulasyon = new Simulasyon();
 
         Canvas canvas = new Canvas();
-        Pane haritaAlani = new Pane(canvas);
+        Pane haritaAlani = new Pane(canvas, balon);
         haritaAlani.setMinSize(400, 300);
         canvas.widthProperty().bind(haritaAlani.widthProperty());
         canvas.heightProperty().bind(haritaAlani.heightProperty());
@@ -105,11 +107,15 @@ public class Uygulama extends Application {
                 kalan -= adim;
             }
         }
+        if (secili != null && secili.getDurum() == AracDurumu.AYRILDI) {
+            secili = null;
+        }
         cizici.ciz(simulasyon, secili, gercekZaman);
+        balon.guncelle(secili, secili == null ? null : cizici.haritadanEkrana(secili.getMerkez()));
         panelSayaci += dt;
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
-            panel.guncelle(secili);
+            panel.guncelle();
             if (otoparkPenceresi != null) {
                 otoparkPenceresi.guncelle();
             }
@@ -204,7 +210,7 @@ public class Uygulama extends Application {
         simulasyon = yeni;
         secili = null;
         panel.simulasyonDegisti();
-        panel.guncelle(null);
+        panel.guncelle();
     }
 
     private void uyar(Alert.AlertType tur, String baslik, String mesaj) {

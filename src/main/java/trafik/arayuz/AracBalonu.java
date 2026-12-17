@@ -1,0 +1,65 @@
+package trafik.arayuz;
+
+import javafx.geometry.Point2D;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.VBox;
+import trafik.model.Arac;
+import trafik.model.Otopark;
+
+/** Haritada seçili aracın yanında duran ve onu izleyen bilgi balonu: nereye gidiyor, ne yapıyor, ne kadar bekledi. */
+class AracBalonu extends VBox {
+    /** Balon aracın bu kadar sağında ve üstünde durur; haritanın dışına taşacaksa içeri kaydırılır. */
+    private static final double YANA = 22;
+    private static final double YUKARI = 14;
+
+    private final Label baslik = new Label();
+    private final Label bilgi = new Label();
+
+    AracBalonu() {
+        super(4);
+        getStyleClass().add("balon");
+        baslik.getStyleClass().add("balon-baslik");
+        getChildren().addAll(baslik, bilgi);
+        setVisible(false);
+    }
+
+    /** Aracın bilgilerini yazar ve balonu aracın ekrandaki yerinin yanına taşır. a null ise balon gizlenir. */
+    void guncelle(Arac a, Point2D yer) {
+        setVisible(a != null);
+        if (a == null) {
+            return;
+        }
+        baslik.setText(a.toString());
+        bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
+                + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi()));
+        Pane harita = (Pane) getParent();
+        setLayoutX(Math.min(yer.getX() + YANA, harita.getWidth() - getWidth()));
+        setLayoutY(Math.max(0, yer.getY() - YUKARI - getHeight()));
+    }
+
+    private static String hedefYazisi(Arac a) {
+        return a.getHedef().getAd() + (a.getHedef() instanceof Otopark ? " otoparkı" : " çıkışı");
+    }
+
+    private static String durumYazisi(Arac a) {
+        return switch (a.getDurum()) {
+            case YOLDA -> yoldaYazisi(a);
+            case PARKA_GIRIYOR -> "otoparka giriyor";
+            case PARKTA -> String.format("park etti, %.0f sn sonra çıkacak", a.getParkKalanSure());
+            case PARKTAN_CIKIYOR -> "otoparktan çıkıyor";
+            case AYRILDI -> "şehirden ayrıldı";
+        };
+    }
+
+    private static String yoldaYazisi(Arac a) {
+        String hareket = a.getHiz() < Arac.BEKLEME_HIZI ? "bekliyor" : String.format("yolda, %.0f birim/sn", a.getHiz());
+        if (a.isKenarda()) {
+            return hareket + ", acil araca yol veriyor";
+        }
+        if (a.isParkEtmekIstiyor()) {
+            return hareket + (a.getHedefOtopark() == null ? ", park yeri arıyor" : ", park edecek");
+        }
+        return hareket;
+    }
+}
