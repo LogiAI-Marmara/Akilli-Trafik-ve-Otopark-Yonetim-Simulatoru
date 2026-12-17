@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import trafik.model.Istatistik;
 import trafik.model.Otopark;
+import trafik.model.OtoparkKaydi;
 import trafik.model.Simulasyon;
 
 /** Kaydet/Yükle: kaydedilen her şey geri gelir; bozuk ya da olmayan dosya KayitHatasi verir. */
@@ -31,7 +33,11 @@ class KayitYoneticisiTest {
         sim.yolDurumDegistir(sim.getHarita().yolBul("K6-K7"));
         sim.yolCalismasiBaslat(sim.getHarita().yolBul("K2-K3"), 40);
         Otopark merkez = sim.getHarita().otoparkBul("Merkez");
-        sim.otoparkDurumunuYukle(merkez, 3, 120, false);
+        sim.parktakiAraciYukle(merkez, 41, 100, 30);
+        sim.parktakiAraciYukle(merkez, 42, 110, 33);
+        merkez.kaydiYukle(new OtoparkKaydi("Otomobil #40", 60, 20), 95);
+        sim.otoparkDurumunuYukle(merkez, 120, false);
+        sim.sonrakiIdYukle(43);
         Otopark park = sim.getHarita().otoparkBul("Park");
         sim.otoparkDurumDegistir(park);
 
@@ -55,9 +61,14 @@ class KayitYoneticisiTest {
         assertFalse(yuklenen.getHarita().yolBul("K5-K6").isKapali());
         assertEquals(40, yuklenen.getHarita().yolBul("K2-K3").getCalismaKalanSure());
         Otopark merkez2 = yuklenen.getHarita().otoparkBul("Merkez");
-        assertEquals(3, merkez2.parkEtmisAracSayisi());
+        assertEquals(2, merkez2.iceridekiAraclar().size());
+        assertEquals("Otomobil #42", merkez2.getDefter().get(0).getArac(), "en son giren başta");
+        assertEquals(110, merkez2.getDefter().get(0).getGiris());
+        assertTrue(merkez2.getDefter().get(0).isIceride());
+        assertEquals(95, merkez2.getDefter().get(2).getCikis());
+        assertEquals(43, yuklenen.getSonrakiId());
         assertEquals(120, merkez2.getGelir());
-        assertEquals(3, yuklenen.getAraclar().size(), "park etmiş araçlar simülasyona eklenir");
+        assertEquals(2, yuklenen.getAraclar().size(), "park etmiş araçlar simülasyona eklenir");
         assertTrue(yuklenen.getHarita().otoparkBul("Park").isKapali());
         assertFalse(merkez2.isKapali());
     }
@@ -81,13 +92,17 @@ class KayitYoneticisiTest {
     @Test
     void bilinmeyenOtopark_veEksikDeger_hataVerir() throws Exception {
         Path dosya = klasor.resolve("bozuk.txt");
-        Files.write(dosya, List.of("otopark=Yok;1;0.0;false"), StandardCharsets.UTF_8);
+        Files.write(dosya, List.of("otopark=Yok;0.0;false"), StandardCharsets.UTF_8);
         assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle());
 
         Files.write(dosya, List.of("istatistik=1;2;3"), StandardCharsets.UTF_8);
         assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle());
 
-        Files.write(dosya, List.of("otopark=Merkez;99;0.0;false"), StandardCharsets.UTF_8);
+        List<String> fazla = new ArrayList<>();
+        for (int i = 0; i <= new Simulasyon().getHarita().otoparkBul("Merkez").getKapasite(); i++) {
+            fazla.add("parktaki=Merkez;" + i + ";0.0;20.0");
+        }
+        Files.write(dosya, fazla, StandardCharsets.UTF_8);
         assertThrows(KayitHatasi.class, () -> new KayitYoneticisi(dosya).yukle(), "kapasiteden fazla dolu yer");
     }
 }

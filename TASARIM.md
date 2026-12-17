@@ -92,6 +92,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil |
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç sayısına göre karar |
 | `Otopark` | sınıf | Park yerleri dizisi, rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
+| `OtoparkKaydi` | sınıf | Otopark defterinin bir satırı: araç, giriş, çıkış, ücret. Her otopark son 200 kaydını tutar |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
 | `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
 | `Harita` | sınıf | Düğümler, yollar, otoparklar; örnek şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
@@ -116,7 +117,9 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Bina` | Süs binası: gölgeli dikdörtgen ve yanan pencereler |
 | `Agac` | Parktaki süs ağacı |
 | `AracCizici` | Aracı çizer: gövde, camlar, farlar, stop lambaları, sinyal; acil araçta çakar |
-| `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü, seçili araç bilgisi |
+| `KontrolPaneli` | Sağdaki panel: düğmeler, kaydırıcılar, mod seçimleri, istatistikler, grafik, olay günlüğü |
+| `OtoparkPenceresi` | Haritada tıklanan otoparkın penceresi: doluluk, kapat/aç, giriş-çıkış defteri |
+| `AracBalonu` | Seçili aracın yanında duran bilgi balonu: hedef, durum, bekleme |
 
 ## 4. Bir simülasyon adımında olanlar — `Simulasyon.adim(dt)`
 
@@ -212,11 +215,14 @@ akilliOtopark=true
 istatistik=giren;cikan;parkEden;parkBulamayan;yenidenYonlendirme;gelir;toplamBekleme;beklemeOlculen
 kapaliYol=K6-K7
 yolCalismasi=K2-K3;85.0            (ad;kalan süre)
-otopark=O1 Merkez;5;240.0;false      (ad;dolu yer;gelir;kapali)
+sonrakiId=105
+otopark=Merkez;240.0;false           (ad;gelir;kapali)
+parktaki=Merkez;61;108.9;38.0        (otopark;araç numarası;giriş;ücret)
+otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çıkış;ücret)
 ```
 
-- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın doluluğu, geliri ve açık/kapalı durumu yazılır. Yoldaki araçlar kaydedilmez.
-- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, her otoparka kayıttaki kadar park etmiş araç yerleştirilir (kalan park süresi rastgele).
+- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri yazılır. Yoldaki araçlar kaydedilmez.
+- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi rastgele).
 - Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
 
 ## 6. Ekran ve etkileşimler
@@ -239,11 +245,11 @@ iki ana renk koyu lacivert-antrasit zemin ve açık gri yazı; tek vurgu rengi s
 - İstatistikler: şehirdeki araç, şu an bekleyen araç, ortalama bekleme, park eden, park bulamayan, dolu otoparktan dönen, toplam gelir.
 - Son 2 takvim saatinde (120 sn) bekleyen araç sayısı grafiği (LineChart).
 - Otopark listesi: doluluk çubukları ve ücretler.
-- Seçili araç bilgisi; olay günlüğü (son olaylar).
+- Olay günlüğü (son olaylar).
 
 **Fare**
-- Araca tıkla: seç (rota ve bilgileri görünür).
-- Otoparka tıkla: kapat/aç (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
+- Araca tıkla: seç. Rotası çizilir, yanında hedefini, durumunu ve beklemesini gösteren balon aracı izler.
+- Otoparka tıkla: penceresi açılır: giriş-çıkış defteri ve kapat/aç düğmesi (kapanınca rezervasyonlu araçlar başka otoparka yönlendirilir).
 - Yola tıkla: açılan menüden yolu kapat/aç ya da 2 takvim saati süren yol çalışması başlat; çalışma bitince yol kendiliğinden açılır. Her durumda bütün araçlar yön seçimini yeniler.
 
 ## 7. Hocanın 10 kriteri nerede?

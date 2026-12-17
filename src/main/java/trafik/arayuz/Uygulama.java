@@ -36,6 +36,7 @@ public class Uygulama extends Application {
     private HaritaCizici cizici;
     private KontrolPaneli panel;
     private Stage pencere;
+    private OtoparkPenceresi otoparkPenceresi;   // açık değilse null
     private final ContextMenu menu = new ContextMenu();   // haritada tıklanan yerin seçenekleri
     private Arac secili;
     private boolean calisiyor = true;
@@ -109,28 +110,41 @@ public class Uygulama extends Application {
         if (panelSayaci > 0.2) {
             panelSayaci = 0;
             panel.guncelle(secili);
+            if (otoparkPenceresi != null) {
+                otoparkPenceresi.guncelle();
+            }
         }
     }
 
     private void tiklandi(MouseEvent e) {
         menu.hide();
         Nokta p = cizici.ekrandanHaritaya(e.getX(), e.getY());
-        Arac a = simulasyon.aracBul(p);
-        if (a != null) {
-            secili = a;
-            return;
-        }
+        secili = simulasyon.aracBul(p);
         Otopark o = simulasyon.getHarita().otoparkBul(p);
         if (o != null) {
-            simulasyon.otoparkDurumDegistir(o);
+            otoparkPenceresiniAc(o);       // park etmiş araca tıklanınca araç da seçilir
+            return;
+        }
+        if (secili != null) {
             return;
         }
         Yol y = simulasyon.getHarita().yolBul(p);
         if (y != null) {
             yolMenusunuAc(y, e);
-            return;
         }
-        secili = null;
+    }
+
+    private void otoparkPenceresiniAc(Otopark o) {
+        otoparkPenceresiniKapat();
+        otoparkPenceresi = new OtoparkPenceresi(pencere, simulasyon, o);
+        otoparkPenceresi.show();
+    }
+
+    private void otoparkPenceresiniKapat() {
+        if (otoparkPenceresi != null) {
+            otoparkPenceresi.close();
+            otoparkPenceresi = null;
+        }
     }
 
     /** Tıklanan yol için seçenekler: kapat/aç ya da süreli yol çalışması. */
@@ -186,6 +200,7 @@ public class Uygulama extends Application {
     }
 
     private void simulasyonuDegistir(Simulasyon yeni) {
+        otoparkPenceresiniKapat();     // pencere eski simülasyonun otoparkını gösteriyordu
         simulasyon = yeni;
         secili = null;
         panel.simulasyonDegisti();

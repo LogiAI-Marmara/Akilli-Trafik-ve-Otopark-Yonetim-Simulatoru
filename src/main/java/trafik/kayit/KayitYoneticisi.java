@@ -11,9 +11,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import trafik.model.Arac;
 import trafik.model.Harita;
 import trafik.model.Istatistik;
 import trafik.model.Otopark;
+import trafik.model.OtoparkKaydi;
 import trafik.model.Simulasyon;
 import trafik.model.Yol;
 
@@ -42,6 +44,7 @@ public class KayitYoneticisi {
         satirlar.add("# Akilli Trafik ve Otopark Simulatoru kayit dosyasi");
         satirlar.add("kayitTarihi=" + sonKayitTarihi);
         satirlar.add("sure=" + sim.getSure());
+        satirlar.add("sonrakiId=" + sim.getSonrakiId());
         satirlar.add("yogunluk=" + sim.getYogunluk());
         satirlar.add("akilliTrafik=" + sim.isAkilliTrafik());
         satirlar.add("akilliOtopark=" + sim.isAkilliOtopark());
@@ -57,7 +60,17 @@ public class KayitYoneticisi {
             }
         }
         for (Otopark o : sim.getHarita().getOtoparklar()) {
-            satirlar.add("otopark=" + o.getAd() + ";" + o.parkEtmisAracSayisi() + ";" + o.getGelir() + ";" + o.isKapali());
+            satirlar.add("otopark=" + o.getAd() + ";" + o.getGelir() + ";" + o.isKapali());
+            for (Arac a : o.iceridekiAraclar()) {
+                OtoparkKaydi k = o.kaydiBul(a);
+                satirlar.add("parktaki=" + o.getAd() + ";" + a.getId() + ";" + k.getGiris() + ";" + k.getUcret());
+            }
+            for (OtoparkKaydi k : o.getDefter()) {
+                if (!k.isIceride()) {
+                    satirlar.add("otoparkKaydi=" + o.getAd() + ";" + k.getArac() + ";" + k.getGiris() + ";" + k.getCikis()
+                            + ";" + k.getUcret());
+                }
+            }
         }
         try {
             Files.createDirectories(dosya.getParent());
@@ -106,6 +119,7 @@ public class KayitYoneticisi {
         switch (anahtar) {
             case "kayitTarihi" -> sonKayitTarihi = deger;
             case "sure" -> sim.setSure(Double.parseDouble(deger));
+            case "sonrakiId" -> sim.sonrakiIdYukle(Integer.parseInt(deger));
             case "yogunluk" -> sim.setYogunluk(Double.parseDouble(deger));
             case "akilliTrafik" -> sim.setAkilliTrafik(mantiksal(deger));
             case "akilliOtopark" -> sim.setAkilliOtopark(mantiksal(deger));
@@ -126,16 +140,21 @@ public class KayitYoneticisi {
                 sim.yolCalismasiBaslat(yolBul(harita, p[0]), Double.parseDouble(p[1]));
             }
             case "otopark" -> {
+                String[] p = parcala(deger, 3);
+                sim.otoparkDurumunuYukle(otoparkBul(harita, p[0]), Double.parseDouble(p[1]), mantiksal(p[2]));
+            }
+            case "parktaki" -> {
                 String[] p = parcala(deger, 4);
-                Otopark o = harita.otoparkBul(p[0]);
-                if (o == null) {
-                    throw new KayitHatasi("bilinmeyen otopark: " + p[0]);
+                Otopark o = otoparkBul(harita, p[0]);
+                if (o.bosYerSayisi() == 0) {
+                    throw new KayitHatasi(o.getAd() + " kapasitesinden çok araç var");
                 }
-                int dolu = Integer.parseInt(p[1]);
-                if (dolu < 0 || dolu > o.getKapasite()) {
-                    throw new KayitHatasi(o.getAd() + " için dolu yer sayısı geçersiz: " + dolu);
-                }
-                sim.otoparkDurumunuYukle(o, dolu, Double.parseDouble(p[2]), mantiksal(p[3]));
+                sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]));
+            }
+            case "otoparkKaydi" -> {
+                String[] p = parcala(deger, 5);
+                OtoparkKaydi k = new OtoparkKaydi(p[1], Double.parseDouble(p[2]), Double.parseDouble(p[4]));
+                otoparkBul(harita, p[0]).kaydiYukle(k, Double.parseDouble(p[3]));
             }
             default -> throw new KayitHatasi("bilinmeyen anahtar: " + anahtar);
         }
@@ -147,6 +166,14 @@ public class KayitYoneticisi {
             throw new KayitHatasi("bilinmeyen yol: " + ad);
         }
         return y;
+    }
+
+    private static Otopark otoparkBul(Harita harita, String ad) throws KayitHatasi {
+        Otopark o = harita.otoparkBul(ad);
+        if (o == null) {
+            throw new KayitHatasi("bilinmeyen otopark: " + ad);
+        }
+        return o;
     }
 
     private static String[] parcala(String deger, int beklenen) throws KayitHatasi {

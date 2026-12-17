@@ -1,5 +1,9 @@
 package trafik.model;
 
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+
 /**
  * Bir şeridin sağ kenarındaki otopark. Park yerleri şerit boyunca tek sıra dizilir.
  * Bir yer ya boştur (null), ya rezervedir (içindeki araç henüz yolda), ya da doludur (araç park etmiş).
@@ -12,11 +16,15 @@ public class Otopark implements Hedef {
     public static final double YOLA_UZAKLIK = 11;
     public static final double DERINLIK = 34;
 
+    /** Defterde tutulan son kayıt sayısı. */
+    public static final int DEFTER_BOYU = 200;
+
     private final String ad;
     private final Serit serit;
     private final double konum;          // girişin şerit üzerindeki yeri (otoparkın ortası)
     private final double tabanUcret;
     private final Arac[] yerler;
+    private final LinkedList<OtoparkKaydi> defter = new LinkedList<>();   // en yenisi başta
     private boolean kapali = false;
     private double gelir = 0;
     private double sonGeriCevirme = Double.NEGATIVE_INFINITY;   // henüz hiç araç geri çevirmedi
@@ -47,15 +55,15 @@ public class Otopark implements Hedef {
         return sayi;
     }
 
-    /** Yalnızca park etmiş (ya da giren/çıkan) araç sayısı; rezervasyonlar hariç. */
-    public int parkEtmisAracSayisi() {
-        int sayi = 0;
+    /** Park etmiş (ya da giren/çıkan) araçlar; rezervasyonlar hariç. */
+    public List<Arac> iceridekiAraclar() {
+        List<Arac> iceridekiler = new ArrayList<>();
         for (Arac a : yerler) {
             if (a != null && a.getDurum() != AracDurumu.YOLDA) {
-                sayi++;
+                iceridekiler.add(a);
             }
         }
-        return sayi;
+        return iceridekiler;
     }
 
     public int bosYerSayisi() {
@@ -96,11 +104,12 @@ public class Otopark implements Hedef {
     }
 
     /**
-     * Aracı park ettirir ve ücretini alır. Rezervasyonu varsa o yere, yoksa ilk boş yere.
+     * Aracı park ettirir, ücretini alır ve deftere yazar. Rezervasyonu varsa o yere, yoksa ilk boş yere.
+     * @param zaman giriş anı (simülasyon süresi)
      * @return alınan ücret
      * @throws OtoparkDoluHatasi otopark kapalıysa ya da boş yer yoksa
      */
-    public double parkEt(Arac a) throws OtoparkDoluHatasi {
+    public double parkEt(Arac a, double zaman) throws OtoparkDoluHatasi {
         if (kapali) {
             throw new OtoparkDoluHatasi(this, ad + " kapalı");
         }
@@ -114,15 +123,48 @@ public class Otopark implements Hedef {
         double ucret = guncelUcret();
         yerler[yer] = a;
         gelir += ucret;
+        deftereYaz(new OtoparkKaydi(a.toString(), zaman, ucret));
         return ucret;
     }
 
-    /** Araç otoparktan ayrıldı: yeri boşalır. */
-    public void cik(Arac a) {
-        int i = yerIndeksi(a);
-        if (i >= 0) {
-            yerler[i] = null;
+    /** Araç otoparktan ayrıldı: yeri boşalır, defterdeki kaydına çıkış zamanı yazılır. */
+    public void cik(Arac a, double zaman) {
+        yerler[yerIndeksi(a)] = null;
+        kaydiBul(a).cikti(zaman);
+    }
+
+    /** İçerideki aracın defterdeki satırı. Defter kapasiteden çok uzun olduğu için içerideki aracın satırı hep vardır. */
+    public OtoparkKaydi kaydiBul(Arac a) {
+        for (OtoparkKaydi k : defter) {
+            if (k.isIceride() && k.getArac().equals(a.toString())) {
+                return k;
+            }
         }
+        return null;
+    }
+
+    /** Satırı giriş zamanına göre yerine koyar (en yenisi başta); defter dolduysa en eski satır silinir. */
+    private void deftereYaz(OtoparkKaydi k) {
+        int i = 0;
+        while (i < defter.size() && defter.get(i).getGiris() > k.getGiris()) {
+            i++;
+        }
+        defter.add(i, k);
+        if (defter.size() > DEFTER_BOYU) {
+            defter.removeLast();
+        }
+    }
+
+    /** Kayıttan okunan, çıkmış bir aracın satırını deftere ekler. */
+    public void kaydiYukle(OtoparkKaydi k, double cikis) {
+        k.cikti(cikis);
+        deftereYaz(k);
+    }
+
+    /** Kayıttan okunan, hâlâ içeride olan aracı ilk boş yere koyar; ücretini girerken ödemişti. */
+    void parktakiniYukle(Arac a, double giris, double ucret) {
+        yerler[bosYerIndeksi()] = a;
+        deftereYaz(new OtoparkKaydi(a.toString(), giris, ucret));
     }
 
     public int yerIndeksi(Arac a) {
@@ -187,6 +229,7 @@ public class Otopark implements Hedef {
 
     /** Kayıttan geri yüklerken geliri ayarlar. */
     void setGelir(double gelir) { this.gelir = gelir; }
+    public List<OtoparkKaydi> getDefter() { return defter; }
 
     @Override
     public String getAd() { return ad; }

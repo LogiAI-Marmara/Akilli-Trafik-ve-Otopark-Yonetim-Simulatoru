@@ -523,7 +523,7 @@ public class HaritaCizici {
     }
 
     private void ipucuCiz(GraphicsContext g, double h) {
-        String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: kapat / aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
+        String yazi = "Araca tıkla: rotasını izle   ·   Otoparka tıkla: penceresini aç   ·   Yola tıkla: kapat ya da yol çalışması başlat";
         bilgiKutusu(g, yazi, h - KOSE_BOSLUGU - IPUCU_YUKSEKLIGI, IPUCU_YUKSEKLIGI, IPUCU_FONTU, SOLUK_YAZI);
     }
 

@@ -167,6 +167,8 @@ public class Simulasyon {
         return sonrakiId++;
     }
 
+    public int getSonrakiId() { return sonrakiId; }
+
     // ---------------- Yoldaki araç ----------------
 
     private void yoldaIlerlet(Arac a, double dt) {
@@ -356,7 +358,7 @@ public class Simulasyon {
 
     private void parkEtmeyiDene(Arac a, Otopark o) {
         try {
-            double ucret = o.parkEt(a);
+            double ucret = o.parkEt(a, sure);
             a.parkaGir();
             istatistik.parkEdildi(ucret);
         } catch (OtoparkDoluHatasi hata) {
@@ -409,7 +411,7 @@ public class Simulasyon {
             if (a.kaymayiIlerlet(dt) && s.yerVarMi(a.getUzunluk())
                     && s.bosMu(o.getSeritKonumu() - a.getUzunluk() - CIKIS_PAYI, o.getSeritKonumu())
                     && !yolVerme.yolVermesiGerekir(s, o.getSeritKonumu(), a.getUzunluk())) {
-                o.cik(a);
+                o.cik(a, sure);
                 a.setHedef(rastgeleKapi(null));
                 a.seriteGir(s, o.getSeritKonumu());
                 yonSec(a);
@@ -500,19 +502,20 @@ public class Simulasyon {
         this.istatistik = istatistik;
     }
 
-    /** Otoparkın kaydedilmiş durumunu kurar: 'dolu' kadar park etmiş otomobil yerleştirir (kalan park süresi rastgele). */
-    public void otoparkDurumunuYukle(Otopark o, int dolu, double gelir, boolean kapali) {
-        for (int i = 0; i < dolu && i < o.getKapasite(); i++) {
-            Otomobil a = new Otomobil(yeniId(), rastgele);
-            a.setHedef(o);
-            try {
-                o.parkEt(a);
-            } catch (OtoparkDoluHatasi hata) {
-                break;      // döngü kapasiteyi aşmadığı için olmaz
-            }
-            a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
-            araclar.add(a);
-        }
+    public void sonrakiIdYukle(int id) {
+        sonrakiId = id;
+    }
+
+    /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Otoparkta boş yer olmalı. */
+    public void parktakiAraciYukle(Otopark o, int id, double giris, double ucret) {
+        Otomobil a = new Otomobil(id, rastgele);
+        a.setHedef(o);
+        o.parktakiniYukle(a, giris, ucret);
+        a.parkEt(rastgeleSure(YUKLENEN_PARK_SURESI_EN_AZ, YUKLENEN_PARK_SURESI_EN_FAZLA));
+        araclar.add(a);
+    }
+
+    public void otoparkDurumunuYukle(Otopark o, double gelir, boolean kapali) {
         o.setGelir(gelir);
         o.setKapali(kapali);
     }

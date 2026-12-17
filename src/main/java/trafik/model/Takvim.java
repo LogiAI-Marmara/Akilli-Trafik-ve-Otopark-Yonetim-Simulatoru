@@ -30,6 +30,7 @@ public class Takvim {
 
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
     private static final DateTimeFormatter SAAT_BICIMI = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter KISA_BICIM = DateTimeFormatter.ofPattern("dd.MM HH:mm");
     private static final DateTimeFormatter TARIH_BICIMI = DateTimeFormatter.ofPattern("d MMMM EEEE", TURKCE);
 
     /** Simülasyon başladıktan sure saniye sonraki takvim anı. */
@@ -39,6 +40,11 @@ public class Takvim {
 
     public static String saatYazisi(double sure) {
         return an(sure).format(SAAT_BICIMI);
+    }
+
+    /** Ör. "21.12 07:15": günü de gösteren kısa yazı. */
+    public static String kisaYazi(double sure) {
+        return an(sure).format(KISA_BICIM);
     }
 
     /** Ör. "21 Aralık Pazartesi". */
