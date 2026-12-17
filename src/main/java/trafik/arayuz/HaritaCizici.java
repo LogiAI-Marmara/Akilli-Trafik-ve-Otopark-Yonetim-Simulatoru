@@ -27,6 +27,7 @@ import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 import trafik.model.Serit;
 import trafik.model.Simulasyon;
+import trafik.model.Takvim;
 import trafik.model.Yol;
 
 /**
@@ -484,9 +485,10 @@ public class HaritaCizici {
         }
     }
 
-    /** Sol üstte iki modun durumu (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
+    /** Sol üstte saat ve iki modun durumu (ekran görüntülerinde de görünsün diye haritanın üzerinde). */
     private void ustBilgiCiz(GraphicsContext g, Simulasyon sim) {
-        String yazi = "IŞIKLAR: " + (sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ")
+        String yazi = Takvim.saatYazisi(sim.getSure())
+                + (Takvim.yogunlukCarpani(sim.getSure()) > 1 ? "  YOĞUN SAAT" : "") + "     IŞIKLAR: " + (sim.isAkilliTrafik() ? "AKILLI" : "SABİT SÜRELİ")
                 + "     OTOPARK: " + (sim.isAkilliOtopark() ? "AKILLI" : "KLASİK");
         bilgiKutusu(g, yazi, KOSE_BOSLUGU, UST_BILGI_YUKSEKLIGI, UST_BILGI_FONTU, AMBER);
     }

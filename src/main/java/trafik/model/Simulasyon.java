@@ -47,7 +47,7 @@ public class Simulasyon {
 
     private boolean akilliTrafik;
     private double sure = 0;
-    private double yogunluk = 30;      // dakikada şehre giren araç
+    private double yogunluk = 30;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
     private double uretimSayaci = 0;
     private int sonrakiId = 1;
 
@@ -68,7 +68,7 @@ public class Simulasyon {
     public void adim(double dt) {
         sure += dt;
 
-        uretimSayaci += dt * yogunluk / 60;
+        uretimSayaci += dt * suAnkiYogunluk() / 60;
         while (uretimSayaci >= 1) {
             uretimSayaci -= 1;
             aracUret();
@@ -540,6 +540,11 @@ public class Simulasyon {
         otoparkYonetimi.setAkilli(akilli);
     }
 
+    /** Takvimi bir saat ileri alır (yoğun saati beklemeden görmek için); araçlar yerinde kalır. */
+    public void saatiIleriAl() {
+        sure += Takvim.BIR_SAAT;
+    }
+
     public void setYogunluk(double yogunluk) {
         this.yogunluk = yogunluk;
     }
@@ -602,16 +607,10 @@ public class Simulasyon {
     }
 
     private void olayEkle(String mesaj) {
-        olaylar.addFirst(saatYazisi(sure) + "  " + mesaj);
+        olaylar.addFirst(Takvim.saatYazisi(sure) + "  " + mesaj);
         if (olaylar.size() > OLAY_SAYISI) {
             olaylar.removeLast();
         }
-    }
-
-    /** Saniyeyi "dd:ss" yazısına çevirir. */
-    public static String saatYazisi(double saniye) {
-        int s = (int) saniye;
-        return String.format("%02d:%02d", s / 60, s % 60);
     }
 
     /** Yolda neredeyse duran araç sayısı. */
@@ -631,6 +630,8 @@ public class Simulasyon {
     public List<String> getOlaylar() { return olaylar; }
     public double getSure() { return sure; }
     public double getYogunluk() { return yogunluk; }
+    /** Günün saatine göre şu anda dakikada şehre giren araç. */
+    public double suAnkiYogunluk() { return yogunluk * Takvim.yogunlukCarpani(sure); }
     public boolean isAkilliTrafik() { return akilliTrafik; }
     public boolean isAkilliOtopark() { return otoparkYonetimi.isAkilli(); }
     public OtoparkYonetimi getOtoparkYonetimi() { return otoparkYonetimi; }

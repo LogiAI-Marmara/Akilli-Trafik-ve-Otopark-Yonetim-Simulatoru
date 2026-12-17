@@ -18,11 +18,13 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Istatistik;
 import trafik.model.Otopark;
 import trafik.model.Simulasyon;
+import trafik.model.Takvim;
 
 /** Sağdaki kontrol paneli: düğmeler, mod seçimleri, kaydırıcılar, istatistikler, grafik, otoparklar, olaylar. */
 public class KontrolPaneli extends VBox {
@@ -30,7 +32,8 @@ public class KontrolPaneli extends VBox {
 
     private final Uygulama uygulama;
 
-    private final Label saat = new Label("00:00");
+    private final Label saat = new Label();
+    private final Label tarih = new Label();
     private final Button baslatDurdur = new Button("Duraklat");
     private final ToggleButton sabitIsik = new ToggleButton("Sabit süreli");
     private final ToggleButton akilliIsik = new ToggleButton("Akıllı");
@@ -72,8 +75,9 @@ public class KontrolPaneli extends VBox {
         Label baslik = new Label("Trafik ve Otopark Yönetimi");
         baslik.getStyleClass().add("baslik");
         saat.getStyleClass().add("saat");
-        Label saatAdi = new Label("simülasyon saati");
-        saatAdi.getStyleClass().add("aciklama");
+        tarih.getStyleClass().add("aciklama");
+        Button saatIleri = dugme("+1 saat");
+        saatIleri.setOnAction(e -> uygulama.getSimulasyon().saatiIleriAl());
 
         baslatDurdur.getStyleClass().addAll("dugme", "dugme-vurgu");
         baslatDurdur.setOnAction(e -> uygulama.baslatDurdur());
@@ -122,7 +126,7 @@ public class KontrolPaneli extends VBox {
         yukle.setOnAction(e -> uygulama.yukle());
 
         getChildren().addAll(
-                ust, baslik, new HBox(8, saat, saatAdi), dugmeler, ambulans,
+                ust, baslik, satir(saat, tarih, saatIleri), dugmeler, ambulans,
                 bolum("TRAFİK IŞIKLARI"), isikSecici,
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,
@@ -130,7 +134,7 @@ public class KontrolPaneli extends VBox {
                 bolum("TRAFİK YOĞUNLUĞU"), yogunlukYazisi, yogunluk,
                 bolum("SİMÜLASYON HIZI"), hizYazisi, hiz,
                 bolum("İSTATİSTİKLER"), kartlar,
-                bolum("BEKLEYEN ARAÇ (SON 2 DAKİKA)"), grafik(),
+                bolum("BEKLEYEN ARAÇ (SON 2 SAAT)"), grafik(),
                 bolum("OTOPARKLAR"), otoparkKutusu,
                 bolum("SEÇİLİ ARAÇ"), seciliArac,
                 bolum("OLAYLAR"), olayKutusu,
@@ -200,6 +204,17 @@ public class KontrolPaneli extends VBox {
         zamanEkseni.setAutoRanging(false);
         zamanEkseni.setTickUnit(30);
         zamanEkseni.setMinorTickVisible(false);
+        zamanEkseni.setTickLabelFormatter(new StringConverter<>() {
+            @Override
+            public String toString(Number sure) {
+                return Takvim.saatYazisi(sure.doubleValue());
+            }
+
+            @Override
+            public Number fromString(String yazi) {
+                throw new UnsupportedOperationException("Eksen yazısı okunmaz, yalnızca gösterilir");
+            }
+        });
         NumberAxis aracEkseni = new NumberAxis();
         aracEkseni.setForceZeroInRange(true);
         aracEkseni.setMinorTickVisible(false);
@@ -222,7 +237,11 @@ public class KontrolPaneli extends VBox {
     }
 
     private void kaydiriciYazilari() {
-        yogunlukYazisi.setText(Math.round(yogunluk.getValue()) + " araç / dakika");
+        Simulasyon sim = uygulama.getSimulasyon();
+        double carpan = Takvim.yogunlukCarpani(sim.getSure());
+        String saatDurumu = carpan > 1 ? "yoğun saat" : carpan < 1 ? "gece" : "gündüz";
+        yogunlukYazisi.setText(String.format("%.0f x %.1f (%s) = %.0f araç / dakika",
+                yogunluk.getValue(), carpan, saatDurumu, sim.suAnkiYogunluk()));
         hizYazisi.setText(String.format("%.1fx", hiz.getValue()));
     }
 
@@ -262,7 +281,9 @@ public class KontrolPaneli extends VBox {
     public void guncelle(Arac secili) {
         Simulasyon sim = uygulama.getSimulasyon();
         Istatistik ist = sim.getIstatistik();
-        saat.setText(Simulasyon.saatYazisi(sim.getSure()));
+        saat.setText(Takvim.saatYazisi(sim.getSure()));
+        tarih.setText(Takvim.tarihYazisi(sim.getSure()));
+        kaydiriciYazilari();
 
         int yoldaki = 0;
         for (Arac a : sim.getAraclar()) {
