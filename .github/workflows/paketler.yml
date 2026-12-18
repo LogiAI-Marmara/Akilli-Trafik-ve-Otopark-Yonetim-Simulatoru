@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [yeni-ozellikler, main]
-    paths: ['src/main/**', 'pom.xml', '.github/workflows/paketler.yml']
+    paths: ['src/main/**', 'pom.xml', 'paketleme/**', '.github/workflows/paketler.yml']
 
 permissions:
   contents: read
@@ -35,8 +35,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21', cache: maven }
       - name: Jar
         run: |
@@ -48,7 +48,7 @@ jobs:
         # upgrade-uuid sabit kalmali: Windows yeni surumu eskisinin yerine bununla kurar
         run: |
           jpackage --type exe $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
-            --win-per-user-install --win-menu --win-shortcut \
+            --icon paketleme/simge.ico --win-per-user-install --win-menu --win-menu-group "Akilli Trafik" --win-shortcut \
             --win-upgrade-uuid 6f0d5b52-8c0e-4b8b-9a53-2f6a4a7c1e90
           mv cikti/*.exe cikti/AkilliTrafik-windows.exe
 
@@ -57,16 +57,17 @@ jobs:
         # JavaFX'in istedigi GTK jar'in icinde oldugu icin jpackage goremez, elle yazilir
         run: |
           jpackage --type deb $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
-            --linux-shortcut --linux-package-deps "libgtk-3-0, libgl1, libxtst6, libxxf86vm1"
+            --icon paketleme/simge.png --linux-shortcut --linux-package-deps "libgtk-3-0, libgl1, libxtst6, libxxf86vm1"
           jpackage --type rpm $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
-            --linux-shortcut --linux-package-deps "gtk3, libglvnd-glx, libXtst, libXxf86vm"
+            --icon paketleme/simge.png --linux-shortcut --linux-package-deps "gtk3, libglvnd-glx, libXtst, libXxf86vm"
           mv cikti/*.deb cikti/AkilliTrafik-linux.deb
           mv cikti/*.rpm cikti/AkilliTrafik-linux.rpm
 
       - name: Mac kurulum dosyasi
         if: startsWith(matrix.ad, 'mac')
         run: |
-          jpackage --type dmg $ORTAK --app-version $SURUM
+          sips -s format icns paketleme/simge.png --out simge.icns
+          jpackage --type dmg $ORTAK --app-version $SURUM --icon simge.icns
           mv cikti/*.dmg cikti/AkilliTrafik-${{ matrix.ad }}.dmg
 
       - name: Mac uygulamasi aciliyor mu
@@ -81,15 +82,16 @@ jobs:
           mkdir kanit && screencapture -x kanit/ekran-${{ matrix.ad }}.png || true
 
       - run: ls -l cikti
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "paket-${{ matrix.ad }}", path: cikti/*, if-no-files-found: error, compression-level: 0 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: startsWith(matrix.ad, 'mac')
         with: { name: "kanit-${{ matrix.ad }}", path: kanit/*, if-no-files-found: ignore }
 
   # Uretilen paketler temiz Linux sistemlerine gercekten kurulup aciliyor mu?
   linux-kurulum:
     needs: paket
+    if: always()      # Mac makinesi bulunamasa da Linux paketleri denensin
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -101,7 +103,7 @@ jobs:
           - { sistem: 'fedora:latest', dosya: rpm }
     container: ${{ matrix.sistem }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: paket-linux }
       - name: Kur (deb)
         if: matrix.dosya == 'deb'
@@ -126,5 +128,5 @@ jobs:
           sleep 20
           kill -0 $pid
           import -window root ekran.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "kanit-linux-${{ strategy.job-index }}", path: ekran.png }
