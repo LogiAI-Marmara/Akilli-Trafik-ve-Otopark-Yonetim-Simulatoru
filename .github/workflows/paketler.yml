@@ -82,10 +82,10 @@ jobs:
 
       - run: ls -l cikti
       - uses: actions/upload-artifact@v4
-        with: { name: paket-${{ matrix.ad }}, path: cikti/*, if-no-files-found: error, compression-level: 0 }
+        with: { name: "paket-${{ matrix.ad }}", path: cikti/*, if-no-files-found: error, compression-level: 0 }
       - uses: actions/upload-artifact@v4
         if: startsWith(matrix.ad, 'mac')
-        with: { name: kanit-${{ matrix.ad }}, path: kanit/*, if-no-files-found: ignore }
+        with: { name: "kanit-${{ matrix.ad }}", path: kanit/*, if-no-files-found: ignore }
 
   # Uretilen paketler temiz Linux sistemlerine gercekten kurulup aciliyor mu?
   linux-kurulum:
