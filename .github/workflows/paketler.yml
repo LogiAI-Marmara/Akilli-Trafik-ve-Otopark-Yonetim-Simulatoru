@@ -1,0 +1,130 @@
+# Kurulum dosyalarini GitHub'in makinelerinde uretir (her biri Java'yi icinde tasir).
+# Kod degisip dala push'laninca kendiliginden calisir; elle: gh workflow run paketler.yml --ref yeni-ozellikler
+name: Kurulum paketleri
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [yeni-ozellikler, main]
+    paths: ['src/main/**', 'pom.xml', '.github/workflows/paketler.yml']
+
+permissions:
+  contents: read
+
+env:
+  # surum her calismada artar; yeni kurulum dosyasi eskisinin ustune kurulabilsin diye
+  SURUM: 1.0.${{ github.run_number }}
+  ORTAK: >-
+    --name AkilliTrafik --input girdi --dest cikti
+    --main-jar akilli-trafik.jar --main-class trafik.arayuz.Baslat
+    --vendor LogiAI-Marmara
+
+jobs:
+  paket:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: windows, makine: windows-2022 }
+          # eski Ubuntu'da uretilen paket yeni surumlerde de kurulur, tersi olmaz
+          - { ad: linux, makine: ubuntu-22.04 }
+          - { ad: mac-apple-silicon, makine: macos-15 }
+          - { ad: mac-intel, makine: macos-15-intel }
+    runs-on: ${{ matrix.makine }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - name: Jar
+        run: |
+          mvn -B -q package -DskipTests
+          mkdir girdi && cp target/akilli-trafik.jar girdi/
+
+      - name: Windows kurulum dosyasi
+        if: matrix.ad == 'windows'
+        # upgrade-uuid sabit kalmali: Windows yeni surumu eskisinin yerine bununla kurar
+        run: |
+          jpackage --type exe $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
+            --win-per-user-install --win-menu --win-shortcut \
+            --win-upgrade-uuid 6f0d5b52-8c0e-4b8b-9a53-2f6a4a7c1e90
+          mv cikti/*.exe cikti/AkilliTrafik-windows.exe
+
+      - name: Linux paketleri
+        if: matrix.ad == 'linux'
+        # JavaFX'in istedigi GTK jar'in icinde oldugu icin jpackage goremez, elle yazilir
+        run: |
+          jpackage --type deb $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
+            --linux-shortcut --linux-package-deps "libgtk-3-0, libgl1, libxtst6, libxxf86vm1"
+          jpackage --type rpm $ORTAK --app-version $SURUM --description "Akilli Trafik ve Otopark Yonetim Simulatoru" \
+            --linux-shortcut --linux-package-deps "gtk3, libglvnd-glx, libXtst, libXxf86vm"
+          mv cikti/*.deb cikti/AkilliTrafik-linux.deb
+          mv cikti/*.rpm cikti/AkilliTrafik-linux.rpm
+
+      - name: Mac kurulum dosyasi
+        if: startsWith(matrix.ad, 'mac')
+        run: |
+          jpackage --type dmg $ORTAK --app-version $SURUM
+          mv cikti/*.dmg cikti/AkilliTrafik-${{ matrix.ad }}.dmg
+
+      - name: Mac uygulamasi aciliyor mu
+        if: startsWith(matrix.ad, 'mac')
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg cikti/*.dmg
+          cp -R /tmp/dmg/AkilliTrafik.app /tmp/
+          file /tmp/AkilliTrafik.app/Contents/MacOS/AkilliTrafik
+          /tmp/AkilliTrafik.app/Contents/MacOS/AkilliTrafik &
+          sleep 20
+          kill -0 $!
+          mkdir kanit && screencapture -x kanit/ekran-${{ matrix.ad }}.png || true
+
+      - run: ls -l cikti
+      - uses: actions/upload-artifact@v4
+        with: { name: paket-${{ matrix.ad }}, path: cikti/*, if-no-files-found: error, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.ad, 'mac')
+        with: { name: kanit-${{ matrix.ad }}, path: kanit/*, if-no-files-found: ignore }
+
+  # Uretilen paketler temiz Linux sistemlerine gercekten kurulup aciliyor mu?
+  linux-kurulum:
+    needs: paket
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sistem: 'ubuntu:22.04', dosya: deb }
+          - { sistem: 'ubuntu:24.04', dosya: deb }
+          - { sistem: 'debian:12', dosya: deb }
+          - { sistem: 'fedora:latest', dosya: rpm }
+    container: ${{ matrix.sistem }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: paket-linux }
+      - name: Kur (deb)
+        if: matrix.dosya == 'deb'
+        run: |
+          apt-get update -q
+          mkdir -p /usr/share/desktop-directories   # bos kapsayicida yok, masaustu sistemlerde var
+          apt-get install -y ./AkilliTrafik-linux.deb
+          apt-get install -y -q xvfb imagemagick procps
+          dpkg -s akillitrafik | grep -E '^(Status|Version)'
+      - name: Kur (rpm)
+        if: matrix.dosya == 'rpm'
+        run: |
+          mkdir -p /usr/share/desktop-directories
+          dnf install -y ./AkilliTrafik-linux.rpm
+          dnf install -y -q xorg-x11-server-Xvfb ImageMagick procps-ng
+          rpm -q akillitrafik
+      - name: Ac ve ekran goruntusu al
+        run: |
+          Xvfb :9 -screen 0 1600x1000x24 & sleep 3
+          export DISPLAY=:9
+          /opt/akillitrafik/bin/AkilliTrafik & pid=$!
+          sleep 20
+          kill -0 $pid
+          import -window root ekran.png
+      - uses: actions/upload-artifact@v4
+        with: { name: "kanit-linux-${{ strategy.job-index }}", path: ekran.png }
