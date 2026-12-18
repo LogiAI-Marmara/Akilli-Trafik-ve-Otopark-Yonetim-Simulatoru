@@ -1,0 +1,156 @@
+/* Renkler uygulamanin haritasindan: asfalt, kaldirim, cimen, serit cizgisi. Mavi, yol levhasinin mavisi.
+   Yazi tipi Overpass, Amerikan yol levhalarinin yazisindan turetilmistir. */
+@font-face {
+  font-family: Overpass; font-weight: 400 900; font-display: swap;
+  src: url(font/overpass-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
+}
+@font-face {
+  font-family: Overpass; font-weight: 400 900; font-display: swap;
+  src: url(font/overpass-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+:root {
+  --asfalt: #343941;
+  --asfalt-koyu: #262a31;
+  --kaldirim: #b9bdb8;
+  --cimen: #3f6b2e;
+  --levha: #1558a8;
+  --serit: #f2a93b;
+  --acik: #f4f5f1;
+  --murekkep: #1d2127;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--asfalt); color: var(--acik); font: 400 1.0625rem/1.6 Overpass, "Segoe UI", sans-serif; }
+img, video { display: block; max-width: 100%; height: auto; }
+[hidden] { display: none !important; }
+h1, h2, h3, h4, p, ol, dl, dd, pre { margin: 0; }
+h1, h2, h3 { line-height: 1.12; text-wrap: balance; }
+h2 { font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem); font-weight: 800; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--serit); outline-offset: 3px; }
+
+.sar { width: min(78rem, 100% - 3rem); margin-inline: auto; }
+.aciklama { max-width: 62ch; margin-top: .75rem; }
+
+/* Yol levhasi: mavi zemin, icte beyaz cizgi */
+.levha { background: var(--levha); border-radius: 1rem; padding: .4rem; }
+.levha-ic { border: 3px solid #fff; border-radius: .7rem; }
+
+/* Overpass'in harfleri satirda yukarida durur; ust dolgu bir tik fazla */
+.dugme {
+  display: inline-flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  min-height: 3rem; padding: .78rem 1.1rem .6rem;
+  background: #fff; color: #0d4080; border-radius: .5rem;
+  font-weight: 700; line-height: 1.5; text-decoration: none;
+  transition: background-color .12s, color .12s;
+}
+.dugme:hover { background: var(--serit); color: var(--murekkep); }
+.dugme:active { background: #dd9427; color: var(--murekkep); }
+.boyut { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---- Baslik: uygulamadaki sehir ---- */
+.giris { position: relative; min-height: min(100svh, 56rem); display: flex; align-items: flex-end; overflow: hidden; border-bottom: .75rem solid var(--kaldirim); }
+.giris-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.giris-levha { position: relative; width: min(44rem, 100% - 3rem); margin: 6rem 0 3.5rem max(1.5rem, (100% - 78rem) / 2); box-shadow: 0 .5rem 1.5rem rgb(20 24 30 / .45); }
+.giris-levha .levha-ic { padding: 2rem 2.25rem 2rem; }
+h1 { font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); font-weight: 800; line-height: 1.06; letter-spacing: -.01em; }
+.giris-levha p { margin-top: 1rem; font-size: 1.125rem; max-width: 56ch; }
+.giris-dugmeler { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.giris-levha .giris-dugmeler { margin-top: 1.5rem; }
+.levha-bag { padding: .4rem 0; font-weight: 600; }
+.levha-bag:hover { color: #ffd48f; }
+.dongu-dugme { position: absolute; right: 1.5rem; bottom: 1.5rem; padding: .55rem .9rem .4rem; border: 0; border-radius: .5rem; background: var(--asfalt-koyu); color: var(--acik); font: 600 .9375rem/1.4 Overpass, sans-serif; cursor: pointer; z-index: 1; }
+.dongu-dugme:hover { background: var(--serit); color: var(--murekkep); }
+
+/* ---- Galeri ve kunye ---- */
+.tanitim { padding: 4.5rem 0 5rem; }
+.tanitim-izgara { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
+.vitrin { aspect-ratio: 16 / 9; background: var(--asfalt-koyu); }
+.vitrin > * { width: 100%; height: 100%; object-fit: contain; }
+.vitrin-yazi { margin-top: .9rem; }
+.serit { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: .5rem; }
+.kucuk { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.kucuk img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left; opacity: .62; transition: opacity .12s; }
+.kucuk:hover img, .kucuk[aria-current] img { opacity: 1; }
+.kucuk[aria-current] { box-shadow: 0 0 0 3px var(--serit); }
+.kucuk-video::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.1rem; height: 1.3rem; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); filter: drop-shadow(0 0 2px #000); }
+.kunye p { margin-top: 1rem; }
+.kunye dl { margin-top: 1.75rem; border-top: 1px solid #5a616b; }
+.kunye dl div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1rem; padding: .65rem 0 .5rem; border-bottom: 1px solid #5a616b; }
+.kunye dt { color: #c5cac6; }
+.kunye dd a:hover, footer a:hover { color: var(--serit); }
+
+/* ---- Klasik / akilli: cimenli blok ---- */
+.karsilastirma { background: var(--cimen); border-block: .75rem solid var(--kaldirim); padding: 4.5rem 0 5rem; }
+table { width: 100%; margin-top: 2.25rem; border-collapse: collapse; background: var(--acik); color: var(--murekkep); }
+th, td { padding: 1.05rem 1.5rem .9rem; text-align: left; vertical-align: top; }
+thead th { font-size: 1.25rem; font-weight: 800; }
+thead th:last-child { background: var(--levha); color: #fff; }
+tbody tr { border-top: 1px solid #c3c7c1; }
+tbody th { width: 11rem; font-weight: 700; }
+tbody td { width: 42%; }
+tbody td:last-child { background: #dfe9f5; }
+
+/* ---- Indirme: yolun ustunde asili yon levhalari ---- */
+.indir { padding: 4.5rem 0 5.5rem; scroll-margin-top: 0; }
+.yonler { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2rem; margin-top: 2.5rem; padding-top: 2.6rem; }
+.yonler::before { content: ""; position: absolute; inset: 0 -50vw auto; height: 1rem; background: var(--kaldirim); }
+.indir { overflow: hidden; }
+.yon { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; }
+.yon > .levha { position: relative; display: flex; }
+.yon > .levha::before, .yon > .levha::after { content: ""; position: absolute; top: -1.6rem; width: .5rem; height: 1.6rem; background: var(--kaldirim); }
+.yon > .levha::before { left: 18%; }
+.yon > .levha::after { right: 18%; }
+.yon .levha-ic { flex: 1; display: flex; flex-direction: column; gap: .75rem; padding: 1.5rem 1.35rem 1.1rem; }
+.yon h3 { font-size: 2.1rem; font-weight: 800; }
+.yon .levha-ic p { font-size: .9688rem; line-height: 1.45; }
+.yon h4 { margin-top: 2rem; font-size: 1.1875rem; font-weight: 700; }
+.yon > p { margin-top: .4rem; }
+.yon ol { margin-top: 1rem; padding-left: 1.4rem; }
+.yon li + li { margin-top: .6rem; }
+.yon li::marker { color: var(--serit); font-weight: 800; }
+.komutlar { margin-top: 1rem; }
+.komutlar p + p { margin-top: 1rem; }
+pre { margin-top: .3rem; padding: .7rem .9rem; background: var(--asfalt-koyu); overflow-x: auto; font: 400 .875rem/1.5 Consolas, "DejaVu Sans Mono", Menlo, monospace; }
+pre code { font: inherit; }
+.komutlar pre + p { margin-top: .9rem; }
+
+footer { background: var(--asfalt-koyu); padding: 1.75rem 0 1.5rem; font-size: .9688rem; }
+footer .sar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; }
+
+@media (max-width: 60rem) {
+  .tanitim-izgara { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .yonler { grid-template-columns: minmax(0, 1fr); gap: 3.5rem; }
+  .yon { display: block; }
+  .yonler::before { content: none; }
+  .yon > .levha::before, .yon > .levha::after { content: none; }
+  .yonler { padding-top: 0; }
+}
+
+@media (max-width: 40rem) {
+  .sar { width: calc(100% - 2rem); }
+  .giris { min-height: 100svh; }
+  .giris-levha { width: calc(100% - 2rem); margin: 12rem 1rem 1.25rem; }
+  .giris-levha .levha-ic { padding: 1.35rem 1.25rem 1.35rem; }
+  .giris-levha p { font-size: 1.0625rem; }
+  .giris-levha .dugme { width: 100%; justify-content: center; }
+  .dongu-dugme { top: 1rem; right: 1rem; bottom: auto; }
+  .tanitim, .karsilastirma, .indir { padding-block: 3rem 3.25rem; }
+  .vitrin { margin-inline: -1rem; }
+  .vitrin-yazi { min-height: 4.8em; }
+  table, tbody, tr, tbody th, tbody td { display: block; width: auto; }
+  thead { display: none; }
+  tbody th { padding: 1.1rem 1.1rem .2rem; font-size: 1.1875rem; font-weight: 800; }
+  tbody td { padding: .5rem 1.1rem .7rem; }
+  tbody td::before { content: attr(data-mod); display: block; font-weight: 700; font-size: .9375rem; }
+  tbody td:last-child::before { color: #0d4080; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; }
+}

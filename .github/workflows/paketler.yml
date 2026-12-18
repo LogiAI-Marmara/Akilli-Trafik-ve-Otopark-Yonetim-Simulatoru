@@ -76,6 +76,12 @@ jobs:
           hdiutil attach -nobrowse -mountpoint /tmp/dmg cikti/*.dmg
           cp -R /tmp/dmg/AkilliTrafik.app /tmp/
           file /tmp/AkilliTrafik.app/Contents/MacOS/AkilliTrafik
+          # imza butunlugu bozuksa macOS "Yine de Ac" yerine "hasarli" der; sayfadaki adimlar ise yaramaz
+          codesign --verify --deep --strict --verbose=2 /tmp/AkilliTrafik.app
+          codesign -dv /tmp/AkilliTrafik.app 2>&1 | grep Signature
+          cp -R /tmp/AkilliTrafik.app /tmp/Inen.app
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" /tmp/Inen.app
+          spctl --assess --type execute -vv /tmp/Inen.app || true      # imzasiz oldugu icin reddedilmesi beklenir
           /tmp/AkilliTrafik.app/Contents/MacOS/AkilliTrafik &
           sleep 20
           kill -0 $!

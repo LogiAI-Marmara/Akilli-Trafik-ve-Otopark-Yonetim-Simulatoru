@@ -401,3 +401,6 @@ kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşım�
 - Java 21, JavaFX 21, Maven. `mvn test`, `mvn javafx:run`.
 - `mvn package` tek jar üretir (`target/akilli-trafik.jar`, JavaFX Windows kütüphaneleri dahil; ana sınıf `trafik.arayuz.Baslat`).
 - Windows paketi: `paketle.bat` JDK 21'in `jpackage` aracıyla `--type app-image` üretir: `paket/AkilliTrafik/AkilliTrafik.exe` (yaklaşık 160 MB; Java içindedir, başka bilgisayara klasörüyle kopyalanır). Betik JDK 21'i `JAVA_HOME`'da ya da bilinen klasörlerde arar. Paket çıktıları commit'lenmez.
+- Kurulum dosyaları: `.github/workflows/paketler.yml` GitHub'ın makinelerinde Windows `.exe`, Linux `.deb` ve `.rpm`, Mac `.dmg` (Apple Silicon ve Intel) üretir; hepsi Java'yı içinde taşır, imzasızdır.
+  Kod `yeni-ozellikler` ya da `main` dalına push'lanınca kendiliğinden çalışır, elle `gh workflow run paketler.yml --ref yeni-ozellikler` ile başlatılır. Linux paketleri temiz sistemlere kurulup açılarak denenir.
+- Canlı adres: https://trafik.shikilabs.io. Sayfa `site/` klasöründedir; `site/yayinla.sh` son başarılı paketleri ve sayfayı sunucuya koyar, dosya boyutlarını sayfaya yazar.

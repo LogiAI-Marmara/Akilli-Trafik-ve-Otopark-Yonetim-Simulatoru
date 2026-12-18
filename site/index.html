@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akıllı Trafik ve Otopark Yönetim Simülatörü</title>
+<meta name="description" content="48 ışıklı kavşağı ve 8 katlı otoparkıyla yaşayan bir şehrin trafiğini yöneten masaüstü simülatörü. Windows, Mac ve Linux için indirilebilir.">
+<meta name="theme-color" content="#343941">
+<meta property="og:title" content="Akıllı Trafik ve Otopark Yönetim Simülatörü">
+<meta property="og:description" content="Yaşayan bir şehrin trafiğini yöneten masaüstü simülatörü. Windows, Mac ve Linux için.">
+<meta property="og:image" content="https://trafik.shikilabs.io/medya/paylasim.jpg">
+<meta property="og:url" content="https://trafik.shikilabs.io/">
+<link rel="icon" href="simge.svg" type="image/svg+xml">
+<link rel="preload" href="font/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<header class="giris">
+  <video class="giris-video" autoplay muted loop playsinline poster="medya/sehir-dongu.webp" aria-hidden="true" tabindex="-1">
+    <source src="medya/sehir-dongu.mp4" type="video/mp4">
+  </video>
+  <button class="dongu-dugme" type="button" aria-pressed="false">Arka planı durdur</button>
+  <div class="levha giris-levha">
+    <div class="levha-ic">
+      <h1>Akıllı Trafik ve Otopark Yönetim Simülatörü</h1>
+      <p>Işıkları, otoparkları ve acil araçlarıyla yaşayan bir şehir. Trafik klasik ya da akıllı yöntemle yönetilir, aradaki fark ekranda görülür.</p>
+      <p class="giris-dugmeler">
+        <a class="dugme" id="onerilen" href="#indir">İndirme seçenekleri</a>
+        <a class="levha-bag" href="#indir" id="diger" hidden>Diğer sistemler</a>
+      </p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="tanitim" aria-labelledby="tanitim-baslik">
+    <div class="sar tanitim-izgara">
+      <div class="galeri">
+        <div class="vitrin">
+          <video id="vitrin-video" controls muted playsinline preload="none" poster="medya/kavsak.webp" aria-label="Tanıtım videosu, sessiz">
+            <source src="medya/tanitim.mp4" type="video/mp4">
+          </video>
+          <img id="vitrin-resim" alt="" width="1600" height="900" hidden>
+        </div>
+        <p class="vitrin-yazi" id="vitrin-yazi" aria-live="polite">Tanıtım videosu: şehir, ambulans, araç takibi, 3D otopark ve hava olayları.</p>
+        <div class="serit" role="group" aria-label="Video ve ekran görüntüleri">
+          <button type="button" class="kucuk kucuk-video" aria-current="true" data-yazi="Tanıtım videosu: şehir, ambulans, araç takibi, 3D otopark ve hava olayları."><img src="medya/kavsak.webp" alt="Tanıtım videosu" width="1600" height="900"></button>
+          <button type="button" class="kucuk" data-yazi="Bütün şehir: 48 ışıklı kavşak, 28 giriş kapısı ve doluluğu haritada yazan 8 otopark."><img src="medya/sehir.webp" alt="Bütün şehrin haritası ve kontrol paneli" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="Ambulans kavşağa yaklaşınca ışık ona yeşil yanar, diğer yönler bekler."><img src="medya/ambulans.webp" alt="Kavşaktan geçen ambulans" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="Bir otoparkın 3D görünümü. Yapı fareyle döndürülür; mavi yerler engelli, yeşil yerler şarj içindir."><img src="medya/otopark.webp" alt="Üç katlı otoparkın 3D görünümü" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="Şehirdeki her insanın bir adı, işi ve sözü vardır; tıklanınca profili açılır."><img src="medya/insan.webp" alt="Parkta yürüyen birinin profil kutusu" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="Karda araçlar yavaşlar, fren mesafesi uzar."><img src="medya/kar.webp" alt="Kar yağarken şehir" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="Elektrik kesilince ışıklar söner, kavşakta ilk duran ilk geçer."><img src="medya/kesinti.webp" alt="Elektrik kesintisinde karanlık şehir" width="1600" height="900" loading="lazy"></button>
+          <button type="button" class="kucuk" data-yazi="İstatistik sekmesi: bekleyen araç sayısı, ortalama bekleme, otopark doluluğu ve gelirleri."><img src="medya/istatistik.webp" alt="İstatistik sekmesi" width="1600" height="900" loading="lazy"></button>
+        </div>
+      </div>
+
+      <div class="kunye">
+        <h2 id="tanitim-baslik">Bir şehrin trafiğini yönetin</h2>
+        <p>Araçlar kapılardan şehre girer, kendi rotasını bulur, park eder; içindekiler iner, binaya yürür ve aynı araçla döner. Bir gün 24 dakika sürer, sabah ve akşam yoğun saatleri vardır.</p>
+        <p>Yol kapatılabilir, kaza çıkarılabilir, hava değiştirilebilir, ambulans, polis ya da itfaiye gönderilebilir. Şehrin buna nasıl uyum sağladığı haritada izlenir.</p>
+        <dl>
+          <div><dt>Geliştiren</dt><dd>LogiAI-Marmara</dd></div>
+          <div><dt>Proje</dt><dd>Nesne Yönelimli Programlama dersi takım projesi</dd></div>
+          <div><dt>Teknoloji</dt><dd>Java 21, JavaFX</dd></div>
+          <div><dt>Dil</dt><dd>Türkçe</dd></div>
+          <div><dt>Kaynak kodu</dt><dd><a href="https://github.com/LogiAI-Marmara/Akilli-Trafik-ve-Otopark-Yonetim-Simulatoru">GitHub'da aç</a></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="karsilastirma" aria-labelledby="mod-baslik">
+    <div class="sar">
+      <h2 id="mod-baslik">Aynı şehir, iki yönetim</h2>
+      <p class="aciklama">Işıklar ve otoparklar ayrı ayrı klasik ya da akıllı moda alınır. Değişiklik simülasyon sürerken yapılır; bekleme süresi ve kuyruklar anında izlenir.</p>
+      <table>
+        <thead><tr><td></td><th scope="col">Klasik</th><th scope="col">Akıllı</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Trafik ışıkları</th><td data-mod="Klasik">Her yön sırayla 6 saniye yeşil yanar.</td><td data-mod="Akıllı">Yeşil, en çok aracın beklediği yöne yanar; yön boşalınca erken biter.</td></tr>
+          <tr><th scope="row">Rota</th><td data-mod="Klasik">Araç en kısa yolu seçer.</td><td data-mod="Akıllı">Araç kalabalık yolu hesaba katar, sıkışıklıktan kaçar.</td></tr>
+          <tr><th scope="row">Yaya geçidi</th><td data-mod="Klasik">Yayalar ışık turunun sonunu bekler.</td><td data-mod="Akıllı">Bekleyen yaya çoksa yayalar hemen geçer.</td></tr>
+          <tr><th scope="row">Otopark</th><td data-mod="Klasik">Araç en yakın otoparka gider, doluysa kapıdan döner.</td><td data-mod="Akıllı">Boş yeri olan en yakın otoparkta araca yer ayrılır.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="indir" id="indir" aria-labelledby="indir-baslik">
+    <div class="sar">
+      <h2 id="indir-baslik">İndir</h2>
+      <p class="aciklama">Ücretsizdir. Java kurulum dosyasının içindedir, ayrıca bir şey kurmak gerekmez.</p>
+
+      <div class="yonler">
+        <div class="yon">
+          <div class="levha"><div class="levha-ic">
+            <h3>Windows</h3>
+            <a class="dugme" href="indir/AkilliTrafik-windows.exe" download><span>Kurulum (.exe)</span> <span class="boyut">{{AkilliTrafik-windows.exe}}</span></a>
+            <p>Windows 10 ve 11, 64 bit</p>
+          </div></div>
+          <h4>İlk açılıştaki uyarı</h4>
+          <p>Uygulama ücretli bir sertifikayla imzalanmadığı için Windows kurulumu durdurabilir.</p>
+          <ol>
+            <li>“Windows kişisel bilgisayarınızı korudu” penceresinde <b>Ek bilgi</b> yazısına tıklayın.</li>
+            <li><b>Yine de çalıştır</b> düğmesine basın.</li>
+            <li>Kurulum bitince uygulamayı Başlat menüsünden <b>AkilliTrafik</b> adıyla açın.</li>
+          </ol>
+        </div>
+
+        <div class="yon">
+          <div class="levha"><div class="levha-ic">
+            <h3>Mac</h3>
+            <a class="dugme" href="indir/AkilliTrafik-mac-apple-silicon.dmg" download><span>Apple Silicon (.dmg)</span> <span class="boyut">{{AkilliTrafik-mac-apple-silicon.dmg}}</span></a>
+            <a class="dugme" href="indir/AkilliTrafik-mac-intel.dmg" download><span>Intel (.dmg)</span> <span class="boyut">{{AkilliTrafik-mac-intel.dmg}}</span></a>
+            <p>M1 ve sonrası: Apple Silicon. Emin değilseniz Apple menüsü &gt; Bu Mac Hakkında.</p>
+          </div></div>
+          <h4>İlk açılıştaki uyarı</h4>
+          <p>Uygulama imzasız olduğu için macOS ilk açılışı engeller.</p>
+          <ol>
+            <li>İnen dosyayı açın, <b>AkilliTrafik</b> simgesini Applications klasörüne sürükleyin.</li>
+            <li>Uygulamayı bir kez açın ve çıkan uyarıyı kapatın.</li>
+            <li><b>Sistem Ayarları &gt; Gizlilik ve Güvenlik</b> sayfasının altında <b>Yine de Aç</b> düğmesine basın.</li>
+          </ol>
+        </div>
+
+        <div class="yon">
+          <div class="levha"><div class="levha-ic">
+            <h3>Linux</h3>
+            <a class="dugme" href="indir/AkilliTrafik-linux.deb" download><span>Ubuntu, Debian (.deb)</span> <span class="boyut">{{AkilliTrafik-linux.deb}}</span></a>
+            <a class="dugme" href="indir/AkilliTrafik-linux.rpm" download><span>Fedora (.rpm)</span> <span class="boyut">{{AkilliTrafik-linux.rpm}}</span></a>
+            <p>64 bit (x86-64)</p>
+          </div></div>
+          <h4>Kurulum</h4>
+          <p>Dosyanın indiği klasörde bir terminal açıp dağıtıma uygun komutu çalıştırın.</p>
+          <div class="komutlar">
+            <p>Ubuntu, Debian</p>
+            <pre><code>sudo apt install ./AkilliTrafik-linux.deb</code></pre>
+            <p>Fedora</p>
+            <pre><code>sudo dnf install ./AkilliTrafik-linux.rpm</code></pre>
+            <p>Uygulama, uygulamalar menüsüne <b>AkilliTrafik</b> adıyla eklenir.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="sar">
+    <p>Akıllı Trafik ve Otopark Yönetim Simülatörü, LogiAI-Marmara takımının ders projesidir.</p>
+    <p><a href="https://github.com/LogiAI-Marmara/Akilli-Trafik-ve-Otopark-Yonetim-Simulatoru">Kaynak kodu</a></p>
+  </div>
+</footer>
+
+<script src="sayfa.js"></script>
+</body>
+</html>
