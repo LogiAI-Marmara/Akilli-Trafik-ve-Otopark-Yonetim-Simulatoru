@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [yeni-ozellikler, main]
-    paths: ['src/main/**', 'pom.xml', 'paketleme/**', '.github/workflows/paketler.yml']
+    paths: ['src/**', 'pom.xml', 'paketleme/**', '.github/workflows/paketler.yml']
 
 permissions:
   contents: read
@@ -20,7 +20,24 @@ env:
     --vendor LogiAI-Marmara
 
 jobs:
+  # Testler gecmezse kurulum dosyasi uretilmez
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - run: mvn -B test
+      - name: Test ozeti
+        if: always()
+        run: |
+          echo "### Testler" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -h -A3 '^Test set:' target/surefire-reports/*.txt | grep -v '^---' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
   paket:
+    needs: test
     strategy:
       fail-fast: false
       matrix:
@@ -97,7 +114,8 @@ jobs:
   # Uretilen paketler temiz Linux sistemlerine gercekten kurulup aciliyor mu?
   linux-kurulum:
     needs: paket
-    if: always()      # Mac makinesi bulunamasa da Linux paketleri denensin
+    # Mac makinesi bulunamasa da Linux paketleri denensin; testler kaldiysa paket yoktur
+    if: always() && needs.paket.result != 'skipped'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
