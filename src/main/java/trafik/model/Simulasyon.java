@@ -629,6 +629,7 @@ public class Simulasyon {
     private void parkEtmeyiDene(Arac a, Otopark o) {
         if (!a.odeyebilirMi(o.ucretFor(a))) {          // yer ayırmadan gelen, yolda fiyatın arttığını girişte görür
             o.bildir(new Bildirim("Pahalı! " + a + " döndü", true, sure));
+            istatistik.yenidenYonlendirildi();
             olayEkle(a + " parası " + o.getAd() + " otoparkına yetmedi, başka otopark arıyor");
             baskaOtoparkaYonlendir(a, o);
             return;

@@ -59,7 +59,7 @@ park edenler yola çıkmadan, bloğun içinden yürür.
 - Seçim puanı `yol + ücret x 15`'tir, düşük olan seçilir (`YOL_BIRIMI_PER_LIRA`): 1 ₺ ucuza park etmek için 15 birim fazla yol göze alınır,
   yani merkez ile kenar arasındaki 20 ₺ fark yaklaşık bir buçuk blok yola değer.
 - Akıllı modda puandaki ücret güncel ücrettir; klasik modda sürücü doluluğu bilmez, tabeladaki taban ücrete bakar.
-- Parası yetmeyen otopark seçilmez. Hiçbirine yetmiyorsa araç yoluna devam eder ve her kavşakta yeniden sorar (otoparklar boşaldıkça ücret düşer);
+- Parası yetmeyen otopark seçilmez. Hiçbirine yetmiyorsa araç yoluna devam eder ve her kavşakta yakınındaki (yol boyunca 400 birim) otoparkları yeniden sorar (otoparklar boşaldıkça ücret düşer);
   bulamadan şehirden çıkarsa "park bulamayan" sayılır.
 - Yer ayrılırken söylenen ücret değişmez. Yer ayırmadan (klasik mod) gelip girişte parası yetmeyen araç döner, başka otopark arar.
 
