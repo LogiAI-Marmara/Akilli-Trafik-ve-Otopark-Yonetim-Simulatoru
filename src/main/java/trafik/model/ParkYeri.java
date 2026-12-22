@@ -7,6 +7,7 @@ package trafik.model;
 public class ParkYeri {
     private final YerTipi tip;
     private Arac arac;
+    private double ayrilanUcret;      // yer ayrılırken söylenen ücret; yolda doluluk artsa da değişmez
 
     ParkYeri(YerTipi tip) {
         this.tip = tip;
@@ -30,6 +31,8 @@ public class ParkYeri {
     }
 
     void setArac(Arac a) { arac = a; }
+    void setAyrilanUcret(double u) { ayrilanUcret = u; }
+    double getAyrilanUcret() { return ayrilanUcret; }
     public Arac getArac() { return arac; }
     public YerTipi getTip() { return tip; }
 }

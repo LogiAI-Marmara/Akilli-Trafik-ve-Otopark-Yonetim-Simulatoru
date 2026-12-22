@@ -128,6 +128,12 @@ public class Otopark implements Hedef {
         return Math.round(tabanUcret * (1 + doluluk()));
     }
 
+    /** Bu aracın girişte ödeyeceği ücret: yer ayırdıysa o günkü fiyat, ayırmadıysa güncel fiyat. */
+    public double ucretFor(Arac a) {
+        int yer = yerIndeksi(a);
+        return yer >= 0 ? yerler[yer].getAyrilanUcret() : guncelUcret();
+    }
+
     /** Bu aracın park edebileceği boş bir yer var mı? */
     public boolean uygunYerVarMi(Arac a) {
         return bosYerIndeksi(a) >= 0;
@@ -155,6 +161,7 @@ public class Otopark implements Hedef {
         if (bos < 0) {
             return false;
         }
+        yerler[bos].setAyrilanUcret(guncelUcret());
         yerler[bos].setArac(a);
         return true;
     }
@@ -184,8 +191,9 @@ public class Otopark implements Hedef {
         if (yer < 0) {
             throw new OtoparkDoluHatasi(this, ad + " dolu");
         }
-        double ucret = guncelUcret();
+        double ucret = ucretFor(a);
         yerler[yer].setArac(a);
+        a.ode(ucret);
         gelir += ucret;
         deftereYaz(new OtoparkKaydi(a.toString(), zaman, ucret));
         return ucret;

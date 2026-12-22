@@ -136,6 +136,19 @@ public abstract class Arac {
         return FREN_IVMESI * hava.getFrenKatsayisi();
     }
 
+    // ---- Park parası: otomobilin bakiyesi vardır (Otomobil), park etmeyen araçların yoktur ----
+
+    /** Park ücretini ödemeye parası yetiyor mu? */
+    public boolean odeyebilirMi(double ucret) {
+        return true;
+    }
+
+    /** Park ücretini öder. */
+    void ode(double ucret) { }
+
+    /** Yeni gün başlayınca para yenilenir. */
+    void bakiyeYenile() { }
+
     // ---- Durum değişiklikleri: yalnızca Simulasyon (aynı paket) çağırır ----
 
     /** Aracı bir şeride, verilen konuma koyar (şehre girerken ya da otoparktan çıkarken). */

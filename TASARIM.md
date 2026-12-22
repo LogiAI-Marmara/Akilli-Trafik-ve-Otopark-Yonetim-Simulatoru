@@ -24,7 +24,7 @@ Yukarıdan bakılan bir şehir: ızgara düzeninde 48 ışıklı kavşak, onlar�
 | Trafik ışıkları | Her yön sırayla 6 sn yeşil (sabit süre) | Bekleyen aracı en çok olan yöne yeşil; kimse beklemiyorsa yeşil uzar, yeşil yön boşalınca erken biter |
 | Rota | En kısa yol (uzunluk) | En kısa yol + yoğunluk cezası (şeritteki her araç maliyeti artırır), araçlar sıkışık yoldan kaçar |
 | Yaya geçidi | İstek varsa yayalar tur sonunda (son yönden sonra) geçer | Bekleyen yaya sayısı en uzun araç kuyruğuyla karşılaştırılır; yayalar kalabalıksa hemen geçer |
-| Otopark | Araç en yakın otoparka gider; doluysa kapıdan döner, sıradakini dener | Merkezi yönetim boş yeri olan en yakın otoparkta araca yer **rezerve eder**; araç boşuna dolaşmaz |
+| Otopark | Araç puanı en iyi otoparka (yol + ücret) gider; doluysa kapıdan döner, sıradakini dener | Merkezi yönetim boş yeri olanlar arasından seçip araca yer **rezerve eder**; araç boşuna dolaşmaz |
 
 Her iki modda da: acil araca öncelik, otopark ücretinin doluluğa göre artması (dinamik ücret).
 
@@ -42,14 +42,26 @@ park edenler yola çıkmadan, bloğun içinden yürür.
 
 | Otopark | Blok | Kat x yer = kapasite | Engelli | Şarj | Taban ücret | Binası |
 |---|---|---|---|---|---|---|
-| Merkez | (1, 3) | 3 x 12 = 36 | 3 | 4 | 20 TL | AVM |
-| Çarşı | (2, 2) | 2 x 10 = 20 | 2 | 2 | 15 TL | Karakol |
-| Hastane | (3, 5) | 2 x 12 = 24 | 4 | 2 | 25 TL | Hastane |
-| Park | (2, 4) | 2 x 10 = 20 | 2 | 2 | 15 TL | Okul |
-| Plaza | (0, 5) | 3 x 10 = 30 | 2 | 3 | 20 TL | AVM |
+| Merkez | (1, 3) | 3 x 12 = 36 | 3 | 4 | 30 TL | AVM |
+| Çarşı | (2, 2) | 2 x 10 = 20 | 2 | 2 | 30 TL | Karakol |
+| Hastane | (3, 5) | 2 x 12 = 24 | 4 | 2 | 20 TL | Hastane |
+| Park | (2, 4) | 2 x 10 = 20 | 2 | 2 | 25 TL | Okul |
+| Plaza | (0, 5) | 3 x 10 = 30 | 2 | 3 | 12 TL | AVM |
 | Kampüs | (4, 2) | 2 x 10 = 20 | 2 | 2 | 10 TL | Okul |
-| İstasyon | (0, 1) | 2 x 10 = 20 | 2 | 2 | 15 TL | Karakol |
-| Sahil | (3, 0) | 2 x 10 = 20 | 3 | 2 | 15 TL | Hastane |
+| İstasyon | (0, 1) | 2 x 10 = 20 | 2 | 2 | 10 TL | Karakol |
+| Sahil | (3, 0) | 2 x 10 = 20 | 3 | 2 | 10 TL | Hastane |
+
+Şehrin ortasındaki otoparklar (Merkez, Çarşı, Park) pahalı, kenardakiler ucuzdur.
+
+**Park parası ve otopark seçimi**
+- Her sürücünün park için günlük 100 ₺'si vardır (`Otomobil.GUNLUK_BAKIYE`), gece yarısı yeniden dolar. Şehre giren sürücü günün bir kısmını harcamış sayılır (10-100 ₺).
+  Park ücreti girişte bakiyeden düşer; şarj tutarı düşmez.
+- Seçim puanı `yol + ücret x 15`'tir, düşük olan seçilir (`YOL_BIRIMI_PER_LIRA`): 1 ₺ ucuza park etmek için 15 birim fazla yol göze alınır,
+  yani merkez ile kenar arasındaki 20 ₺ fark yaklaşık bir buçuk blok yola değer.
+- Akıllı modda puandaki ücret güncel ücrettir; klasik modda sürücü doluluğu bilmez, tabeladaki taban ücrete bakar.
+- Parası yetmeyen otopark seçilmez. Hiçbirine yetmiyorsa araç yoluna devam eder ve her kavşakta yeniden sorar (otoparklar boşaldıkça ücret düşer);
+  bulamadan şehirden çıkarsa "park bulamayan" sayılır.
+- Yer ayrılırken söylenen ücret değişmez. Yer ayırmadan (klasik mod) gelip girişte parası yetmeyen araç döner, başka otopark arar.
 
 Ayrıca iki itfaiye vardır. Kazaya, türünün en yakın binasındaki ekip gider (`Harita.binaBul(tur, nokta)`). Başlangıç yoğunluğu 90 araç/dk'dır.
 
@@ -94,7 +106,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu, süreli yol çalışması (çalışma sürerken yol kapalıdır) |
 | `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
 | `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi, içindeki insanlar (ilki sürücü) ve şu anki işleri (`getEylem`); hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
-| `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir |
+| `Otomobil` | Arac'tan türer | Normal araç; rastgele renk ve hız, park edebilir; sürücünün günlük park bakiyesi (`odeyebilirMi`, `ode`, `bakiyeYenile` override) |
 | `ElektrikliOtomobil` | Otomobil'den türer | Bataryası gittikçe azalan otomobil; azalınca şarj yeri ister, şarj yerinde park ederken dolar |
 | `AcilArac` | **abstract**, Arac'tan türer | Göreve giden araç: park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar, araçlar yol verir. Üssü olan binadan çıkar |
 | `Ambulans`, `Polis`, `Itfaiye` | AcilArac'tan türer | Yalnızca boy, hız, renk, ad, üs ve görevle ayrılır |
@@ -115,8 +127,8 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `IsikKontrolcusu` | **interface** | Bir kavşağın yeşilinin ne zaman biteceğine, sıradaki yeşile ve yayaların geçip geçmeyeceğine karar verir |
 | `SabitSureliKontrol` | IsikKontrolcusu'nu uygular | Her yöne sırayla 6 sn yeşil; istek varsa tur sonunda yayalar |
 | `AkilliKontrol` | IsikKontrolcusu'nu uygular | Bekleyen araç ve yaya sayısına göre karar |
-| `Otopark` | sınıf | Bir ya da birkaç katın `ParkYeri` dizisi (`katNo(i)`), rezervasyon, park etme/çıkma, dinamik ücret, gelir, açık/kapalı, yer koordinatları |
-| `ParkYeri` | sınıf | Tek bir park yeri: tipi ve içindeki araç (boş, rezerve ya da dolu); bir aracın buraya uygun olup olmadığını söyler |
+| `Otopark` | sınıf | Bir ya da birkaç katın `ParkYeri` dizisi (`katNo(i)`), rezervasyon, park etme/çıkma, dinamik ücret, araca uygulanacak ücret (`ucretFor`), gelir, açık/kapalı, yer koordinatları |
+| `ParkYeri` | sınıf | Tek bir park yeri: tipi ve içindeki araç (boş, rezerve ya da dolu) ve rezervasyonda sabitlenen ücret; bir aracın buraya uygun olup olmadığını söyler |
 | `YerTipi` | enum | NORMAL, ENGELLI, SARJ |
 | `OtoparkKaydi` | sınıf | Otopark defterinin bir satırı: araç, giriş, çıkış, ücret. Her otopark son 200 kaydını tutar |
 | `Bildirim` | sınıf | Otoparkın haritada kısa süre gösterdiği haber: giriş, çıkış, dolu, kapandı |
@@ -124,7 +136,7 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `SarjGunlugu` | sınıf | Bütün şarj kayıtları; bir dönemin kayıtlarını ve dilim (saat/gün) toplamlarını verir |
 | `Donem` | enum | GUNLUK, HAFTALIK, AYLIK: bir anın o dönemde olup olmadığını ve hangi dilime düştüğünü söyler |
 | `OtoparkDoluHatasi` | Exception'dan türer | Dolu ya da kapalı otoparka park etmeye çalışınca fırlatılır |
-| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (klasik: en yakın; akıllı: araca uygun boş yeri olan en yakın + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
+| `OtoparkYonetimi` | sınıf | Araca hangi otoparka gideceğini seçer (parası yeten ve puanı en düşük olan; akıllı: yalnızca araca uygun boş yeri olanlar + rezervasyon). `otoparkSec(arac, enFazlaMesafe)` yalnızca yol boyunca o mesafe içindeki otoparklara bakar |
 | `Harita` | sınıf | Düğümler, yollar, otoparklar, binalar, park; şehri kurar; en kısa rota (Dijkstra); tıklanan yolu/otoparkı bulur |
 | `Istatistik` | sınıf | Giren/çıkan/park eden araç, park bulamayan (park etmek isteyip park edemeden şehirden çıkan), yeniden yönlendirme, gelir, ortalama bekleme |
 | `Simulasyon` | sınıf | Bütün modeli bir arada tutar ve `adim(dt)` ile ilerletir; araç ve yaya üretir, kullanıcı komutlarını uygular, tıklanan aracı ve insanı bulur, olay günlüğü tutar |
@@ -207,8 +219,8 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
    - **Engelli yeri:** araçların %10'u engelli aracıdır. Engelli yerine yalnızca onlar park eder; engelli aracı önce engelli yerine,
      orası doluysa normal yere girer. Yalnızca engelli yeri boşsa otopark normal araç için doludur.
    - **Elektrikli araç ve şarj:** araçların %25'i elektriklidir (50 kWh batarya, birim yolda 0,002 kWh harcar, şehre %15-95 dolu girer).
-     Doluluk %40'ın altındaysa araç park etmek ister ve önce şarj yeri olan en yakın otopark aranır; yoksa normal park yeri aranır.
-     Şarj yerine yalnızca bu araçlar girer. PARKTA iken saniyede 0,8 kWh alır; otoparktan çıkarken aldığı enerji (kWh başına 9 TL)
+     Doluluk %40'ın altındaysa araç park etmek ister ve önce şarj yeri olan otoparklar arasından aranır; yoksa normal park yeri aranır.
+     Şarj yerine yalnızca bu araçlar girer. PARKTA iken saniyede 0,8 kWh alır (elektrik kesikken şarj durur); otoparktan çıkarken aldığı enerji (kWh başına 9 TL)
      `SarjGunlugu`ne yazılır. Park ücreti otoparkın geliridir, şarj tutarı ona eklenmez; raporda ayrı görünür.
    - Otopark girişine vardıysa `Otopark.parkEt` denenir: başarılıysa ücret alınır, durum PARKA_GIRIYOR olur.
      `OtoparkDoluHatasi` yakalanırsa araç bu otoparkı "denendi" listesine ekler, yönetimden yeni otopark ister (yoksa bir kapıya yönelir ve yolda aramayı sürdürür), olay günlüğüne yazılır.
@@ -320,13 +332,13 @@ kapaliYol=K6-K7
 yolCalismasi=K2-K3;85.0            (ad;kalan süre)
 sonrakiId=105
 otopark=Merkez;240.0;false           (ad;gelir;kapali)
-parktaki=Merkez;4;61;yok;0;false;108.9;38.0    (otopark;park yeri;araç numarası;batarya kWh, elektrikli değilse yok;bu parkta alınan kWh;engelli;giriş;ücret)
+parktaki=Merkez;4;61;yok;0;false;108.9;38.0;62.0   (otopark;park yeri;araç numarası;batarya kWh, elektrikli değilse yok;bu parkta alınan kWh;engelli;giriş;ücret;kalan bakiye)
 sarj=Elektrikli #42;Merkez;130.5;21.1          (araç;otopark;zaman;kWh)
 otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çıkış;ücret)
 ```
 
 - **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Araç taşıyan çekici de yazılır (`cekici=numara;yol;yön;konum;çıkacağı kapı;taşınanın numarası;taşınanın rengi`): yüklenince kasasındaki araçla yoluna devam eder. Yoldaki diğer araçlar, yayalar ve kazalar kaydedilmez: yüklenen şehirde kaza yoktur, kazanın kapattığı şerit açıktır, kazaya giden (henüz boş) çekici de gelmez.
-- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi ve içindeki insanlar rastgele; insanlar araçtan yeniden iner).
+- **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi ve içindeki insanlar rastgele; insanlar araçtan yeniden iner). Bakiye alanı olmayan eski kayıtta sürücüler tam bakiyeyle yüklenir.
 - Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
 
 ## 6. Ekran ve etkileşimler
@@ -414,8 +426,8 @@ Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmış
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, her yer sayısında yerleşimin sığması, rampaların sokağa sığması, her kapıdan her yere rota ve trafiğin akması, insanların profili, işi ve sözü, acil araçların hiçbir araca değmemesi, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, yaya isteği ve iki ışığın yayalara sıra vermesi, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
 yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne ve çekicinin aracı alıp çıkmasına kadar akışı, yaralıya göre ekip, kazanın arkasında kalanların yanından geçmesi, çekici yoldayken kayıt, gece kararması, yanan kazaya itfaiyenin de gelmesi ve ekibin hangi sırayla dizilirse dizilsin varmış sayılması, sık kazalarda kilitlenme olmaması, acil aracın binadan çıkışı, insanların binaya gidip aynı araca dönmesi,
-kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,
-kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
+kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), bakiyesi yetmeyenin ucuz otoparka gitmesi, ücretin bakiyeden düşmesi, elektrik kesintisinde şarjın durması, dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,
+kaydet/yükle (bakiye dahil, eski kayıt da) ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
 ## 9. Derleme, çalıştırma, paketleme
 

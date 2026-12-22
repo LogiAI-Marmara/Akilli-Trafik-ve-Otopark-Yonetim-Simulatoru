@@ -141,14 +141,14 @@ public class Harita {
         Kavsak[][] k = izgaraKur(h, kontrolcu);
         h.park = new Park(k[2][3].getKonum(), k[3][4].getKonum());
         // her otoparkın bloğunda, öbür yola bakan bir bina: park edenler yola çıkmadan oraya yürür
-        h.otoparkEkle("Merkez", h.altKenar(k, 1, 3), 12, 3, 3, 4, 20).setBina(h.binaEkle(BinaTuru.AVM, h.ustKenar(k, 1, 3)));
-        h.otoparkEkle("Çarşı", h.ustKenar(k, 2, 2), 10, 2, 2, 2, 15).setBina(h.binaEkle(BinaTuru.KARAKOL, h.altKenar(k, 2, 2)));
-        h.otoparkEkle("Hastane", h.sagKenar(k, 3, 5), 12, 2, 4, 2, 25).setBina(h.binaEkle(BinaTuru.HASTANE, h.altKenar(k, 3, 5)));
-        h.otoparkEkle("Park", h.altKenar(k, 2, 4), 10, 2, 2, 2, 15).setBina(h.binaEkle(BinaTuru.OKUL, h.ustKenar(k, 2, 4)));
-        h.otoparkEkle("Plaza", h.ustKenar(k, 0, 5), 10, 3, 2, 3, 20).setBina(h.binaEkle(BinaTuru.AVM, h.altKenar(k, 0, 5)));
+        h.otoparkEkle("Merkez", h.altKenar(k, 1, 3), 12, 3, 3, 4, 30).setBina(h.binaEkle(BinaTuru.AVM, h.ustKenar(k, 1, 3)));
+        h.otoparkEkle("Çarşı", h.ustKenar(k, 2, 2), 10, 2, 2, 2, 30).setBina(h.binaEkle(BinaTuru.KARAKOL, h.altKenar(k, 2, 2)));
+        h.otoparkEkle("Hastane", h.sagKenar(k, 3, 5), 12, 2, 4, 2, 20).setBina(h.binaEkle(BinaTuru.HASTANE, h.altKenar(k, 3, 5)));
+        h.otoparkEkle("Park", h.altKenar(k, 2, 4), 10, 2, 2, 2, 25).setBina(h.binaEkle(BinaTuru.OKUL, h.ustKenar(k, 2, 4)));
+        h.otoparkEkle("Plaza", h.ustKenar(k, 0, 5), 10, 3, 2, 3, 12).setBina(h.binaEkle(BinaTuru.AVM, h.altKenar(k, 0, 5)));
         h.otoparkEkle("Kampüs", h.ustKenar(k, 4, 2), 10, 2, 2, 2, 10).setBina(h.binaEkle(BinaTuru.OKUL, h.altKenar(k, 4, 2)));
-        h.otoparkEkle("İstasyon", h.altKenar(k, 0, 1), 10, 2, 2, 2, 15).setBina(h.binaEkle(BinaTuru.KARAKOL, h.ustKenar(k, 0, 1)));
-        h.otoparkEkle("Sahil", h.solKenar(k, 3, 0), 10, 2, 3, 2, 15).setBina(h.binaEkle(BinaTuru.HASTANE, h.ustKenar(k, 3, 0)));
+        h.otoparkEkle("İstasyon", h.altKenar(k, 0, 1), 10, 2, 2, 2, 10).setBina(h.binaEkle(BinaTuru.KARAKOL, h.ustKenar(k, 0, 1)));
+        h.otoparkEkle("Sahil", h.solKenar(k, 3, 0), 10, 2, 3, 2, 10).setBina(h.binaEkle(BinaTuru.HASTANE, h.ustKenar(k, 3, 0)));
         h.binaEkle(BinaTuru.ITFAIYE, h.sagKenar(k, 1, 6));
         h.binaEkle(BinaTuru.ITFAIYE, h.altKenar(k, 4, 4));
 

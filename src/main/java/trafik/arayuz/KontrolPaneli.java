@@ -161,7 +161,7 @@ public class KontrolPaneli extends VBox {
                 bolum("TRAFİK IŞIKLARI"), isikSecici,
                 aciklama("Akıllı: yeşil, en çok aracın beklediği yöne yanar; araçlar kalabalık yoldan kaçar."),
                 bolum("OTOPARK YÖNETİMİ"), otoparkSecici,
-                aciklama("Akıllı: araca boş yeri olan en yakın otoparkta yer ayrılır, boşuna dolaşmaz."),
+                aciklama("Akıllı: yol ve ücrete göre en uygun otoparkta yer ayrılır, araç boşuna dolaşmaz."),
                 bolum("HAVA DURUMU"), modSecici(havaDugmeleri),
                 bolum("TRAFİK YOĞUNLUĞU"), yogunlukYazisi, yogunluk,
                 bolum("SİMÜLASYON HIZI"), satir(hizYazisi, hizliSar), hiz,

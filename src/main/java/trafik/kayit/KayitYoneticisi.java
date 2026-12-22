@@ -78,7 +78,7 @@ public class KayitYoneticisi {
             for (Arac a : o.iceridekiAraclar()) {
                 OtoparkKaydi k = o.kaydiBul(a);
                 satirlar.add("parktaki=" + o.getAd() + ";" + o.yerIndeksi(a) + ";" + a.getId() + ";" + bataryaYazisi(a) + ";" + a.isEngelli() + ";"
-                        + k.getGiris() + ";" + k.getUcret());
+                        + k.getGiris() + ";" + k.getUcret() + ";" + ((Otomobil) a).getBakiye());
             }
             for (OtoparkKaydi k : o.getDefter()) {
                 if (!k.isIceride()) {
@@ -172,10 +172,12 @@ public class KayitYoneticisi {
                 sim.otoparkDurumunuYukle(otoparkBul(harita, p[0]), Double.parseDouble(p[1]), mantiksal(p[2]));
             }
             case "parktaki" -> {
-                String[] p = parcala(deger, 8);
+                // eski kayıtlarda son alan (bakiye) yoktur: o sürücü tam bakiyeyle yüklenir
+                String[] p = deger.split(";").length == 8 ? parcala(deger, 8) : parcala(deger, 9);
                 Otopark o = otoparkBul(harita, p[0]);
                 Otomobil a = otomobilKur(Integer.parseInt(p[2]), p[3], Double.parseDouble(p[4]));
                 a.setEngelli(mantiksal(p[5]));
+                a.setBakiye(p.length == 9 ? Double.parseDouble(p[8]) : Otomobil.GUNLUK_BAKIYE);
                 if (!sim.parktakiAraciYukle(o, Integer.parseInt(p[1]), a, Double.parseDouble(p[6]), Double.parseDouble(p[7]))) {
                     throw new KayitHatasi(o.getAd() + " otoparkında böyle boş bir yer yok: " + p[1]);
                 }

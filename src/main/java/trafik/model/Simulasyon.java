@@ -1,5 +1,6 @@
 package trafik.model;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -81,6 +82,7 @@ public class Simulasyon {
     private HavaDurumu hava = HavaDurumu.ACIK;
     private boolean elektrikKesik = false;
     private double sure = 0;
+    private LocalDate gun = Takvim.an(0).toLocalDate();   // bakiyelerin en son yenilendiği gün
     private double yogunluk = BASLANGIC_YOGUNLUGU;      // gündüz dakikada şehre giren araç; yoğun saatte artar, gece azalır
     private double uretimSayaci = 0;
     private int sonrakiId = 1;
@@ -104,6 +106,13 @@ public class Simulasyon {
     /** Simülasyonu dt saniye ilerletir. TASARIM.md bölüm 4. */
     public void adim(double dt) {
         sure += dt;
+        LocalDate bugun = Takvim.an(sure).toLocalDate();
+        if (!bugun.equals(gun)) {
+            gun = bugun;
+            for (Arac a : araclar) {
+                a.bakiyeYenile();
+            }
+        }
 
         uretimSayaci += dt * suAnkiYogunluk() / 60;
         while (uretimSayaci >= 1) {
@@ -618,6 +627,12 @@ public class Simulasyon {
     // ---------------- Otopark ----------------
 
     private void parkEtmeyiDene(Arac a, Otopark o) {
+        if (!a.odeyebilirMi(o.ucretFor(a))) {          // yer ayırmadan gelen, yolda fiyatın arttığını girişte görür
+            o.bildir(new Bildirim("Pahalı! " + a + " döndü", true, sure));
+            olayEkle(a + " parası " + o.getAd() + " otoparkına yetmedi, başka otopark arıyor");
+            baskaOtoparkaYonlendir(a, o);
+            return;
+        }
         try {
             double ucret = o.parkEt(a, sure);
             a.parkaGir();
@@ -666,7 +681,7 @@ public class Simulasyon {
                 parkEttir(a, rastgeleSure(PARK_SURESI_EN_AZ, PARK_SURESI_EN_FAZLA));
             }
         } else if (a.getDurum() == AracDurumu.PARKTA) {
-            if (a instanceof ElektrikliOtomobil e && sarjYerindeMi(e)) {
+            if (!elektrikKesik && a instanceof ElektrikliOtomobil e && sarjYerindeMi(e)) {
                 e.sarjOl(dt);
             }
             boolean sureDoldu = a.parkSuresiniAzalt(dt);
@@ -792,7 +807,7 @@ public class Simulasyon {
      * yer yoksa false döner, araç eski hedefine gider. Klasik modda doluluğa bakılmaz, araç gidip görür.
      */
     public boolean hedefDegistir(Arac a, Hedef yeni) {
-        if (yeni instanceof Otopark o && (o.isKapali() || isAkilliOtopark() && !o.rezerveEt(a))) {
+        if (yeni instanceof Otopark o && (o.isKapali() || !a.odeyebilirMi(o.ucretFor(a)) || isAkilliOtopark() && !o.rezerveEt(a))) {
             return false;
         }
         Otopark eski = a.getHedefOtopark();
@@ -882,6 +897,7 @@ public class Simulasyon {
 
     public void setSure(double sure) {
         this.sure = sure;
+        gun = Takvim.an(sure).toLocalDate();
     }
 
     public void istatistigiYukle(Istatistik istatistik) {

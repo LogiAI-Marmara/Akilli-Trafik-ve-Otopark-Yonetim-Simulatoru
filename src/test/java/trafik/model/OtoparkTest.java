@@ -170,4 +170,26 @@ class OtoparkTest {
             }
         }
     }
+
+    @Test
+    void bakiyesiYetmeyen_uzaktakiUcuzOtoparkaGider() {
+        Simulasyon sim = new Simulasyon(Harita.sehirKur(new AkilliKontrol()), 1);
+        Otomobil a = arac(1);
+        a.seriteGir(sim.getHarita().otoparkBul("Merkez").getSerit(), 0);   // Merkez hemen önünde ama 30 ₺
+        a.setBakiye(15);
+        Otopark secilen = sim.getOtoparkYonetimi().otoparkSec(a);
+        assertNotEquals("Merkez", secilen.getAd());
+        assertTrue(secilen.guncelUcret() <= 15, "parasının yettiği otopark");
+
+        a.setBakiye(5);
+        assertNull(sim.getOtoparkYonetimi().otoparkSec(a), "hiçbirine parası yetmiyor");
+    }
+
+    @Test
+    void parkUcreti_bakiyedenDuser() throws OtoparkDoluHatasi {
+        Otopark o = new Otopark("Test", serit, 200, 4, 1, 0, 0, 20);
+        Otomobil a = arac(1);
+        o.parkEt(a, 0);
+        assertEquals(Otomobil.GUNLUK_BAKIYE - 20, a.getBakiye());
+    }
 }

@@ -7,6 +7,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import trafik.model.Arac;
 import trafik.model.ElektrikliOtomobil;
+import trafik.model.Otomobil;
 import trafik.model.Insan;
 import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
@@ -39,7 +40,7 @@ class AracBalonu extends VBox {
         bilgi.setText("Hedef: " + hedefYazisi(a) + "\nDurum: " + durumYazisi(a)
                 + String.format("\nBekleme: %.0f sn", a.getBeklemeSuresi())
                 + String.format("\nFren mesafesi: %.0f birim", a.durmaMesafesi())
-                + bataryaYazisi(a) + inenlerYazisi(a));
+                + bataryaYazisi(a) + bakiyeYazisi(a) + inenlerYazisi(a));
     }
 
     /** Park edip inenler varsa nerede oldukları; araçtakiler zaten profil kartlarında görünür. */
@@ -63,6 +64,10 @@ class AracBalonu extends VBox {
             yazi += "\n   " + i.getAd();
         }
         return yazi;
+    }
+
+    private static String bakiyeYazisi(Arac a) {
+        return a instanceof Otomobil o ? String.format("\nBakiye: %.0f ₺", o.getBakiye()) : "";
     }
 
     private static String bataryaYazisi(Arac a) {

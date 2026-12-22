@@ -5,10 +5,14 @@ import java.util.List;
 /**
  * Park etmek isteyen araca hangi otoparka gideceğini söyler.
  * Bataryası azalan elektrikli araç için önce şarj yeri olan otoparklara bakar.
- * Klasik mod: doluluğa bakmadan en yakın otopark (araç dolu otoparka gidip dönebilir).
- * Akıllı mod: araca uygun boş yeri olan en yakın otopark (engelli yeri yalnızca engelli aracına uygundur); araca orada bir yer rezerve edilir.
+ * Parası yeten otoparklar arasından puanı en düşük olan seçilir: puan = yol + ücret * YOL_BIRIMI_PER_LIRA.
+ * Klasik mod: doluluğa bakılmaz (araç dolu otoparka gidip dönebilir).
+ * Akıllı mod: yalnızca araca uygun boş yeri olanlar (engelli yeri yalnızca engelli aracına uygundur); araca orada bir yer rezerve edilir.
  */
 public class OtoparkYonetimi {
+    /** 1 ₺ ucuza park etmek için bu kadar birim fazla yol göze alınır (20 ₺ fark yaklaşık bir buçuk blok). */
+    public static final double YOL_BIRIMI_PER_LIRA = 15;
+
     private final Harita harita;
     private boolean akilli = true;
 
@@ -25,10 +29,10 @@ public class OtoparkYonetimi {
     public Otopark otoparkSec(Arac a, double enFazlaMesafe) {
         Otopark secilen = null;
         if (a.sarjIstiyorMu()) {
-            secilen = enYakin(a, enFazlaMesafe, true);
+            secilen = enUygun(a, enFazlaMesafe, true);
         }
         if (secilen == null) {                      // şarj gerekmiyor ya da uygun şarj yeri yok
-            secilen = enYakin(a, enFazlaMesafe, false);
+            secilen = enUygun(a, enFazlaMesafe, false);
         }
         if (secilen != null && akilli) {
             secilen.rezerveEt(a);
@@ -36,12 +40,14 @@ public class OtoparkYonetimi {
         return secilen;
     }
 
-    /** Gidilebilecek en yakın otopark; sarjGerek ise yalnızca şarj yeri olanlar. Yoksa null. */
-    private Otopark enYakin(Arac a, double enFazlaMesafe, boolean sarjGerek) {
+    /** Gidilebilen ve parası yeten otoparklardan puanı en düşük olan; sarjGerek ise yalnızca şarj yeri olanlar. Yoksa null. */
+    private Otopark enUygun(Arac a, double enFazlaMesafe, boolean sarjGerek) {
         Otopark enIyi = null;
-        double enKisa = Double.MAX_VALUE;
+        double enDusuk = Double.MAX_VALUE;
         for (Otopark o : harita.getOtoparklar()) {
-            if (o.isKapali() || a.getDenenenOtoparklar().contains(o)) {
+            // klasik modda sürücü doluluğu bilmez: tabeladaki taban ücrete bakar, gerçek ücreti girişte öğrenir
+            double ucret = akilli ? o.ucretFor(a) : o.getTabanUcret();
+            if (o.isKapali() || a.getDenenenOtoparklar().contains(o) || !a.odeyebilirMi(ucret)) {
                 continue;
             }
             if (akilli && !o.uygunYerVarMi(a)) {
@@ -51,8 +57,9 @@ public class OtoparkYonetimi {
                 continue;
             }
             double mesafe = mesafe(a, o);
-            if (mesafe >= 0 && mesafe < enKisa && mesafe <= enFazlaMesafe) {
-                enKisa = mesafe;
+            double puan = mesafe + ucret * YOL_BIRIMI_PER_LIRA;
+            if (mesafe >= 0 && puan < enDusuk && mesafe <= enFazlaMesafe) {
+                enDusuk = puan;
                 enIyi = o;
             }
         }

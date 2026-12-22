@@ -267,7 +267,7 @@ public class Uygulama extends Application {
             acikKutulariKapat();
         } else if (!simulasyon.hedefDegistir(secili, hedef)) {
             uyar(Alert.AlertType.INFORMATION, "Hedef değiştirilemedi",
-                    hedef.getAd() + " otoparkı kapalı ya da " + secili + " için uygun boş yer yok.");
+                    hedef.getAd() + " otoparkı kapalı, " + secili + " için uygun boş yer yok ya da parası yetmiyor.");
         }
     }
 

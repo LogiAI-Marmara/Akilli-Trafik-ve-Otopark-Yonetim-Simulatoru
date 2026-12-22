@@ -105,6 +105,19 @@ class KayitYoneticisiTest {
     }
 
     @Test
+    void bakiye_kaydedilipYuklenir_eskiKayittaTamdir() throws Exception {
+        Path dosya = klasor.resolve("bakiye.txt");
+        Files.write(dosya, List.of("parktaki=Merkez;4;61;yok;0;false;10.0;30.0;42.0", "parktaki=Merkez;5;62;yok;0;false;10.0;30.0"),
+                StandardCharsets.UTF_8);
+        KayitYoneticisi kayit = new KayitYoneticisi(dosya);
+        Simulasyon sim = kayit.yukle();
+        assertEquals(42, ((Otomobil) sim.getAraclar().get(0)).getBakiye());
+        assertEquals(Otomobil.GUNLUK_BAKIYE, ((Otomobil) sim.getAraclar().get(1)).getBakiye());
+        kayit.kaydet(sim);
+        assertTrue(Files.readString(dosya).contains(";30.0;42.0"));
+    }
+
+    @Test
     void dosyaYoksa_KayitHatasi() {
         KayitYoneticisi kayit = new KayitYoneticisi(klasor.resolve("yok.txt"));
         assertFalse(kayit.kayitVarMi());
