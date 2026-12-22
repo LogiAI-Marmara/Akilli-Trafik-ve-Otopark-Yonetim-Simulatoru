@@ -7,6 +7,7 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
 import trafik.model.Bina;
@@ -17,19 +18,22 @@ import trafik.model.Otopark;
 import trafik.model.SehirGirisi;
 import trafik.model.Serit;
 import trafik.model.Simulasyon;
+import trafik.model.Takvim;
 import trafik.model.YayaGecidi;
 
 /**
- * Simülasyonu üst üste duran iki Canvas'a çizer. Alttakinde yerinde duranlar (binalar, yollar, otoparklar) vardır; binlerce
- * parça olduğu için yalnızca görünüm değişince yeniden çizilir. Üsttekinde hareket edenler ve yazılar vardır, her karede çizilir.
+ * Simülasyonu üst üste duran katmanlara çizer. En altta yerinde duranlar (binalar, yollar, otoparklar) vardır; binlerce
+ * parça olduğu için yalnızca görünüm değişince yeniden çizilir. Üstüne gecenin ve elektrik kesintisinin karanlığı iner; ışıklı
+ * pencereler karanlığın üstündedir. En üstte hareket edenler ve yazılar vardır, her karede çizilir.
  * Çizim sırasını yönetir; her parçayı kendi sınıfı çizer (SehirSusleri, YolCizici,
  * OtoparkCizici, BinaCizici, AracCizici, EtiketCizici, HavaCizici). Seçili aracın rotası ve hedef işaretleri buradadır.
  */
 public class HaritaCizici {
     private static final Color ARKA = Color.web("#0d1116");
     private static final Color ZEMIN = Color.web("#7d8a70");
-    /** Elektrik kesikken şehrin üstüne inen karanlık. */
-    private static final Color KARANLIK = Color.web("#070b14", 0.5);
+    private static final Color KARANLIK = Color.web("#070b14");
+    /** Gece ve elektrik kesintisi, her biri ışığın bu kadarını keser. */
+    private static final double KARANLIK_PAYI = 0.5;
     private static final Color FREN_SERIDI = Cizim.KIRMIZI.deriveColor(0, 1, 1, 0.6);
 
     private static final double SECIM_HALKASI_YARICAPI = 15;
@@ -51,6 +55,8 @@ public class HaritaCizici {
     private static final double FREN_SERIDI_YARI_ENI = 4.5;
 
     private final Canvas sehirTuvali;
+    private final Rectangle karanlik;
+    private final Canvas isikTuvali;
     private final Canvas hareketTuvali;
     private final Gorunum gorunum = new Gorunum();
     private final YolCizici yolCizici = new YolCizici();
@@ -59,11 +65,13 @@ public class HaritaCizici {
     private final EtiketCizici etiketCizici = new EtiketCizici(gorunum);
     private SehirSusleri susler;
     private Harita susHaritasi;      // süsler bu harita için hazırlandı
-    private int cizilenGorunum = -1;        // şehir tuvali bu görünüm ve elektrik durumuyla çizildi
-    private boolean cizilenElektrik;
+    private int cizilenGorunum = -1;        // şehir ve ışık tuvalleri bu görünümle çizildi
 
-    public HaritaCizici(Canvas sehirTuvali, Canvas hareketTuvali) {
+    public HaritaCizici(Canvas sehirTuvali, Rectangle karanlik, Canvas isikTuvali, Canvas hareketTuvali) {
         this.sehirTuvali = sehirTuvali;
+        this.karanlik = karanlik;
+        this.isikTuvali = isikTuvali;
+        karanlik.setFill(KARANLIK);
         this.hareketTuvali = hareketTuvali;
     }
 
@@ -80,17 +88,22 @@ public class HaritaCizici {
         }
         gorunum.ayarla(harita, w, h);
 
-        boolean elektrikVar = !sim.isElektrikKesik();
-        if (gorunum.getSurum() != cizilenGorunum || elektrikVar != cizilenElektrik) {
+        if (gorunum.getSurum() != cizilenGorunum) {
             cizilenGorunum = gorunum.getSurum();
-            cizilenElektrik = elektrikVar;
             GraphicsContext alt = sehirTuvali.getGraphicsContext2D();
             alt.setFill(ARKA);
             alt.fillRect(0, 0, w, h);
             haritayaGec(alt);
-            sehriCiz(alt, harita, elektrikVar);
+            sehriCiz(alt, harita);
             alt.restore();
+            GraphicsContext isik = isikTuvali.getGraphicsContext2D();
+            isik.clearRect(0, 0, w, h);
+            haritayaGec(isik);
+            isikliPencereleriCiz(isik, harita);
+            isik.restore();
         }
+        karanlik.setOpacity(karanlikOpakligi(sim));
+        isikTuvali.setVisible(!sim.isElektrikKesik());
 
         GraphicsContext g = hareketTuvali.getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
@@ -113,21 +126,32 @@ public class HaritaCizici {
         g.scale(gorunum.getOlcek(), gorunum.getOlcek());
     }
 
-    /** Yerinde duranlar: zemin, süsler, yollar, otoparklar, binalar. Elektrik kesikken üstlerine karanlık iner. */
-    private void sehriCiz(GraphicsContext g, Harita harita, boolean elektrikVar) {
+    /** Gece ve kesinti ayrı ayrı ışığın bir payını keser; kalan ışık ikisinin çarpımıdır. */
+    private static double karanlikOpakligi(Simulasyon sim) {
+        double geceIsigi = 1 - KARANLIK_PAYI * Takvim.karanlik(sim.getSure());
+        double kesintiIsigi = sim.isElektrikKesik() ? 1 - KARANLIK_PAYI : 1;
+        return 1 - geceIsigi * kesintiIsigi;
+    }
+
+    /** Yerinde duranlar: zemin, süsler, yollar, otoparklar, binalar. */
+    private void sehriCiz(GraphicsContext g, Harita harita) {
         Rectangle2D butun = new Rectangle2D(0, 0, harita.getGenislik(), harita.getYukseklik());
         Cizim.kutu(g, butun, ZEMIN);
-        susler.ciz(g, gorunum.gorunenAlan(), elektrikVar);
+        susler.ciz(g, gorunum.gorunenAlan());
         yolCizici.yollariCiz(g, harita);
         for (Otopark o : harita.getOtoparklar()) {
             BinaCizici.yurumeYoluCiz(g, o);
             OtoparkCizici.ciz(g, o);
         }
         for (Bina b : harita.getBinalar()) {
-            BinaCizici.ciz(g, b, elektrikVar);
+            BinaCizici.ciz(g, b);
         }
-        if (!elektrikVar) {
-            Cizim.kutu(g, butun, KARANLIK);
+    }
+
+    private void isikliPencereleriCiz(GraphicsContext g, Harita harita) {
+        susler.isiklariCiz(g, gorunum.gorunenAlan());
+        for (Bina b : harita.getBinalar()) {
+            BinaCizici.isiklariCiz(g, b);
         }
     }
 

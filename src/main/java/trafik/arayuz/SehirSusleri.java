@@ -163,8 +163,17 @@ class SehirSusleri {
                 Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())), DOLU_ALAN_PAYI);
     }
 
-    /** Yalnızca görünen alandakileri çizer. elektrikVar false ise pencereler karanlıktır. */
-    void ciz(GraphicsContext g, Rectangle2D gorunen, boolean elektrikVar) {
+    /** Görünen süs binalarının ışığı yanan pencereleri. */
+    void isiklariCiz(GraphicsContext g, Rectangle2D gorunen) {
+        for (SusBinasi b : binalar) {
+            if (b.getAlan().intersects(gorunen)) {
+                b.isiklariCiz(g);
+            }
+        }
+    }
+
+    /** Yalnızca görünen alandakileri çizer. */
+    void ciz(GraphicsContext g, Rectangle2D gorunen) {
         for (int i = 0; i < bloklar.size(); i++) {
             Rectangle2D b = bloklar.get(i);
             if (b.intersects(gorunen)) {
@@ -175,7 +184,7 @@ class SehirSusleri {
         park.ciz(g);
         for (SusBinasi b : binalar) {
             if (b.getAlan().intersects(gorunen)) {
-                b.ciz(g, elektrikVar);
+                b.ciz(g);
             }
         }
         for (Agac a : agaclar) {

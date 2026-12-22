@@ -98,7 +98,7 @@ class AracBalonu extends VBox {
 
     private static String yoldaYazisi(Arac a) {
         if (a.isKazali()) {
-            return "kaza yaptı, ekip bekliyor";
+            return "kaza yaptı, " + (a.getSerit().getKaza().mudahaleBittiMi() ? "çekici bekliyor" : "ekip bekliyor");
         }
         String hareket = a.getHiz() < Arac.BEKLEME_HIZI ? "bekliyor" : String.format("yolda, %.0f birim/sn", a.getHiz());
         if (a.isKenarda()) {

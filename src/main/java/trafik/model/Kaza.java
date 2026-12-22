@@ -3,8 +3,8 @@ package trafik.model;
 import java.util.List;
 
 /**
- * Bir şeritteki kaza. Şerit kapanır; ekip (polis ve ambulans, araç yanıyorsa itfaiye de) kazalı aracın arkasına varınca müdahale başlar,
- * süre dolunca araç kaldırılır ve şerit açılır. Ekip için bir hedeftir: rotasını ona göre bulur.
+ * Bir şeritteki kaza. Şerit kapanır; ekip (polis, yaralı varsa ambulans, araç yanıyorsa itfaiye) kazalı aracın arkasına varınca
+ * müdahale başlar, süre dolunca çekici çağrılır; o aracı alınca şerit açılır. Ekip ve çekici için bir hedeftir: rotalarını ona göre bulurlar.
  */
 public class Kaza implements Hedef {
     /** Ekibin hepsi vardıktan sonra müdahale bu kadar sürer (sn). */
@@ -14,6 +14,7 @@ public class Kaza implements Hedef {
     private final Serit serit;
     private final List<AcilArac> ekip;
     private double kalanSure = MUDAHALE_SURESI;
+    private Cekici cekici;            // müdahale bitince çağrılır, o zamana kadar null
 
     Kaza(Arac arac, List<AcilArac> ekip) {
         this.arac = arac;
@@ -47,6 +48,10 @@ public class Kaza implements Hedef {
         if (ekipVardiMi()) {
             kalanSure -= dt;
         }
+        return mudahaleBittiMi();
+    }
+
+    public boolean mudahaleBittiMi() {
         return kalanSure <= 0;
     }
 
@@ -54,7 +59,7 @@ public class Kaza implements Hedef {
     public String getAd() { return "Kaza yeri " + serit; }
     @Override
     public Serit getSerit() { return serit; }
-    /** Ekip kazalı aracın arkasında, güvenli mesafede durur. */
+    /** Ekip ve çekici kazalı aracın arkasında, güvenli mesafede durur. */
     @Override
     public double getSeritKonumu() { return arac.getKonum() - arac.getUzunluk() - Serit.GUVENLI_MESAFE; }
     @Override
@@ -62,6 +67,8 @@ public class Kaza implements Hedef {
 
     /** Ekibin duracağı yer. */
     public Nokta getYer() { return serit.konumHesapla(getSeritKonumu()); }
+    void setCekici(Cekici c) { cekici = c; }
+    public Cekici getCekici() { return cekici; }
     public Arac getArac() { return arac; }
     public List<AcilArac> getEkip() { return ekip; }
     public double getKalanSure() { return kalanSure; }

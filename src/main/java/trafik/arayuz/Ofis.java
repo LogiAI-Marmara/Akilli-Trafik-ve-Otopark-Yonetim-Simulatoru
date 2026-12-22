@@ -48,8 +48,8 @@ class Ofis extends SusBinasi {
     }
 
     @Override
-    protected void cepheCiz(GraphicsContext g, Rectangle2D k, boolean elektrikVar) {
+    protected void cepheCiz(GraphicsContext g, Rectangle2D k) {
         Cizim.kutu(g, k, cephe);
-        pencereleriCiz(g, k, kat, (int) (k.getWidth() / PENCERE_ARALIGI), 0.7, elektrikVar);
+        pencereleriCiz(g, k, kat, (int) (k.getWidth() / PENCERE_ARALIGI), 0.7);
     }
 }

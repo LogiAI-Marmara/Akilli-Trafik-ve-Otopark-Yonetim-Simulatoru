@@ -684,7 +684,7 @@ class SimulasyonTest {
         Arac uzaktaki = aracKoy(sim, h.seritBul(dugum(h, "K19"), dugum(h, "K20")), 20, dogu);
         assertSame(k20k21, uzaktaki.getSonrakiSerit());
 
-        sim.kazaYaptir(kazali, false);
+        sim.kazaYaptir(kazali, true, false);
         Kaza kaza = k20k21.getKaza();
         assertEquals(2, kaza.getEkip().size(), "yanmayan kazaya yalnızca polis ve ambulans gelir");
         assertTrue(k20k21.isKapali());
@@ -699,14 +699,41 @@ class SimulasyonTest {
         assertTrue(k20k21.isKapali(), "müdahale bitene kadar şerit kapalı");
 
         calistir(sim, Kaza.MUDAHALE_SURESI + 0.1);
-        assertFalse(k20k21.isKapali(), "müdahale bitince şerit açılır");
+        assertTrue(k20k21.isKapali(), "çekici gelene kadar şerit kapalı");
+        Cekici cekici = kaza.getCekici();
+        cekiciAlanaKadarCalistir(sim, kaza);
+        assertFalse(k20k21.isKapali(), "çekici aracı alınca şerit açılır");
+        assertSame(kazali, cekici.getYuk());
         assertEquals(AracDurumu.AYRILDI, kazali.getDurum());
+        assertFalse(sim.getAraclar().contains(kazali), "kazalı araç haritadan kalkar");
+        assertTrue(cekici.getHedef() instanceof SehirGirisi, "çekici bir kapıya gider");
+        assertFalse(cekici.oncelikliMi());
         calistir(sim, 10);
         for (AcilArac e : kaza.getEkip()) {
             assertFalse(e.oncelikliMi(), "görevden dönen araç siren çalmaz");
         }
         calistir(sim, 90);
         assertTrue(sim.getAraclar().isEmpty(), "ekip üssüne döner");
+    }
+
+    private static void cekiciAlanaKadarCalistir(Simulasyon sim, Kaza kaza) {
+        for (double t = 0; t < 90 && kaza.getSerit().getKaza() == kaza; t += DT) {
+            sim.adim(DT);
+        }
+    }
+
+    @Test
+    void yaraliYoksa_yalnizcaPolis_yaraliVarsaAmbulansDaGelir() {
+        for (boolean yarali : new boolean[] {false, true}) {
+            Simulasyon sim = sehirKur(true);
+            Harita h = sim.getHarita();
+            Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
+            sim.kazaYaptir(aracKoy(sim, s, 150, (SehirGirisi) dugum(h, "Doğu 3")), yarali, false);
+            List<AcilArac> ekip = s.getKaza().getEkip();
+            assertEquals(yarali ? 2 : 1, ekip.size());
+            assertTrue(ekip.get(0) instanceof Polis);
+            assertEquals(yarali, ekip.get(ekip.size() - 1) instanceof Ambulans);
+        }
     }
 
     /** Kazalı araç, kaza olabilecek en yakın yerde yanıyor; ekip hangi sırayla dizilirse dizilsin sığar ve varmış sayılır. */
@@ -718,7 +745,7 @@ class SimulasyonTest {
             Harita h = sim.getHarita();
             Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
             Arac kazali = aracKoy(sim, s, Simulasyon.KAZA_EN_AZ_KONUM, (SehirGirisi) dugum(h, "Doğu 3"));
-            sim.kazaYaptir(kazali, true);
+            sim.kazaYaptir(kazali, true, true);
             Kaza kaza = s.getKaza();
             assertTrue(kazali.isYaniyor());
             assertEquals(3, kaza.getEkip().size());
@@ -743,7 +770,7 @@ class SimulasyonTest {
         Harita h = sim.getHarita();
         Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
         Arac kazali = aracKoy(sim, s, 150, (SehirGirisi) dugum(h, "Doğu 3"));
-        sim.kazaYaptir(kazali, true);
+        sim.kazaYaptir(kazali, true, true);
         Kaza kaza = s.getKaza();
 
         for (double t = 0; t < 90 && !kaza.ekipVardiMi(); t += DT) {
@@ -752,7 +779,9 @@ class SimulasyonTest {
         assertTrue(kaza.ekipVardiMi(), "polis, ambulans ve itfaiye varır");
         assertTrue(s.isKapali());
         calistir(sim, Kaza.MUDAHALE_SURESI + 0.1);
-        assertFalse(s.isKapali(), "müdahale bitince şerit açılır");
+        assertFalse(kazali.isYaniyor(), "müdahale alevi söndürür");
+        cekiciAlanaKadarCalistir(sim, kaza);
+        assertFalse(s.isKapali(), "çekici aracı alınca şerit açılır");
         assertEquals(AracDurumu.AYRILDI, kazali.getDurum());
         calistir(sim, 100);
         assertTrue(sim.getAraclar().isEmpty(), "itfaiye dahil ekip üssüne döner");

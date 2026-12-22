@@ -12,6 +12,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import trafik.model.Cekici;
 import trafik.model.ElektrikliOtomobil;
 import trafik.model.HavaDurumu;
 import trafik.model.Istatistik;
@@ -86,6 +87,21 @@ class KayitYoneticisiTest {
         assertEquals(2, yuklenen.getAraclar().size(), "park etmiş araçlar simülasyona eklenir");
         assertTrue(yuklenen.getHarita().otoparkBul("Park").isKapali());
         assertFalse(merkez2.isKapali());
+    }
+
+    @Test
+    void aracTasiyanCekici_kaydedilipYuklenir() throws Exception {
+        Path dosya = klasor.resolve("cekici.txt");
+        Files.write(dosya, List.of("sonrakiId=50", "cekici=12;K20-K21;gidis;100.0;Doğu 3;7;#ff0000"), StandardCharsets.UTF_8);
+        KayitYoneticisi kayit = new KayitYoneticisi(dosya);
+        Simulasyon sim = kayit.yukle();
+        Cekici c = (Cekici) sim.getAraclar().get(0);
+        assertEquals("Otomobil #7", c.getYuk().toString());
+        assertEquals("#ff0000", c.getYuk().getRenk());
+        assertEquals("Doğu 3", c.getHedef().getAd());
+        assertEquals(0, sim.getIstatistik().getGiren(), "yeniden şehre girmiş sayılmaz");
+        kayit.kaydet(sim);
+        assertTrue(Files.readAllLines(dosya, StandardCharsets.UTF_8).contains("cekici=12;K20-K21;gidis;100.0;Doğu 3;7;#ff0000"));
     }
 
     @Test

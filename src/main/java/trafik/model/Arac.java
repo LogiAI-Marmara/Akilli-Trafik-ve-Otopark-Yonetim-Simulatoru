@@ -27,6 +27,11 @@ public abstract class Arac {
     /** Yol verilen acil araç şerit ortasından yolun orta çizgisine (sola, eksi yöne) kayar. */
     public static final double ORTAYA_KAYMA = -Serit.YOL_ORTASINA_UZAKLIK;
 
+    /** Kaza yapan araç bu kadar sağa savrulur: ortası şeridin kenarına, yarısı kaldırıma gelir. */
+    public static final double KAZA_SAVRULMASI = Serit.GENISLIK / 2;
+    /** Kazalı aracın yanından geçen otomobil bu kadar sola kayar: sağ kenarı şerit ortasına gelir, karşı şeritten geçene değmez. */
+    public static final double KAZAYI_GECME_KAYMASI = -4.5;
+
     private final int id;
     private final String renk;
     private final double uzunluk;
@@ -48,7 +53,7 @@ public abstract class Arac {
     private final List<Otopark> denenenOtoparklar = new ArrayList<>();
 
     private Ziyaret ziyaret;          // park etmişken inenlerin bina ziyareti; yoksa null
-    private boolean kazali;           // kaza yaptı, ekip gelene kadar yerinde durur
+    private boolean kazali;           // kaza yaptı, çekici alana kadar yerinde durur
     private boolean yaniyor;          // kazada alev aldı
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
@@ -177,14 +182,12 @@ public abstract class Arac {
     void kazaYap() {
         kazali = true;
         hiz = 0;
-        yanHedef = KENARA_CEKILME_PAYI;
-        yanKayma = KENARA_CEKILME_PAYI;
+        yanHedef = KAZA_SAVRULMASI;
+        yanKayma = KAZA_SAVRULMASI;
     }
 
-    /** Kazada alev alır; kaldırılana kadar yanar. */
-    void alevAl() {
-        yaniyor = true;
-    }
+    /** Kazada alev alır; müdahale bitince söner. */
+    void setYaniyor(boolean y) { yaniyor = y; }
 
     void parkEt(double sure) {
         durum = AracDurumu.PARKTA;
@@ -367,6 +370,8 @@ public abstract class Arac {
     boolean tamKenarda() { return yanKayma >= KENARA_CEKILME_PAYI; }
     /** Yolun tam ortasında mı (kenardakilerin yanından geçebilir mi)? */
     boolean tamOrtada() { return yanKayma <= ORTAYA_KAYMA; }
+    /** Kazalı aracın yanından geçecek kadar solda mı? */
+    boolean kazayiGecebilir() { return yanKayma <= KAZAYI_GECME_KAYMASI; }
 
     Serit getGecisEskiSerit() { return gecisEskiSerit; }
     Arac getKavsaktakiOncu() { return kavsaktakiOncu; }

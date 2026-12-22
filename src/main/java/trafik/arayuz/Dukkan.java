@@ -40,11 +40,11 @@ class Dukkan extends SusBinasi {
     }
 
     @Override
-    protected void cepheCiz(GraphicsContext g, Rectangle2D k, boolean elektrikVar) {
+    protected void cepheCiz(GraphicsContext g, Rectangle2D k) {
         Cizim.kutu(g, k, CEPHE);
         double tenteBoyu = k.getHeight() * TENTE_ORANI;
         pencereleriCiz(g, new Rectangle2D(k.getMinX(), k.getMinY() + tenteBoyu, k.getWidth(), k.getHeight() - tenteBoyu),
-                1, Math.max(1, (int) (k.getWidth() / VITRIN_ARALIGI)), 0.8, elektrikVar);
+                1, Math.max(1, (int) (k.getWidth() / VITRIN_ARALIGI)), 0.8);
         boolean renkli = true;
         for (double x = k.getMinX(); x < k.getMaxX(); x += TENTE_CIZGISI) {
             g.setFill(renkli ? tente : TENTE_BEYAZI);

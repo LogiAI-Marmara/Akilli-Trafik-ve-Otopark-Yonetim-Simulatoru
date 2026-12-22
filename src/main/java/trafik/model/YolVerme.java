@@ -4,7 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman yolun ortasından gider.
+ * Araçların yana kayma kuralları: acil araca kim yol verir, acil araç ne zaman yolun ortasından gider,
+ * kazalı aracın yanından kim geçer.
  * Araçların yerine bakar, hiçbir şeyi değiştirmez; sonucu Simulasyon uygular.
  */
 class YolVerme {
@@ -51,14 +52,17 @@ class YolVerme {
 
     /**
      * Aracın şerit ortasından ne kadar yana kayması gerektiği: kenara çekilecekse KENARA_CEKILME_PAYI,
-     * ortadan gidecek acil araçsa ORTAYA_KAYMA, değilse 0.
+     * ortadan gidecek acil araçsa ORTAYA_KAYMA, kazalı aracın yanından geçecekse KAZAYI_GECME_KAYMASI, değilse 0.
      */
     double yanHedefi(Arac a) {
         if (a.oncelikliMi()) {
             if (karsidanDahaOncelikliGeliyor(a) && !yanindaAracVar(a)) {
                 return Arac.KENARA_CEKILME_PAYI;
             }
-            return yolVerenVar(a) ? Arac.ORTAYA_KAYMA : 0;
+            return yolVerenVar(a) && !kazayiGecenVar(a) ? Arac.ORTAYA_KAYMA : 0;
+        }
+        if (kazayiGecmeli(a)) {
+            return Arac.KAZAYI_GECME_KAYMASI;
         }
         boolean cekilir = arkadanGeliyor(a) || karsidanGeliyor(a.getSerit(), a.getKonum(), a.getUzunluk());
         return cekilir ? Arac.KENARA_CEKILME_PAYI : 0;
@@ -74,7 +78,8 @@ class YolVerme {
 
     /** Araç, arkasındaki acil araç geçene kadar yerinde durmalı mı? Kavşağı yeterince geçmemişse kenardan ilerler. */
     boolean durmali(Arac a) {
-        return a.getKonum() >= a.getUzunluk() + KAVSAKTAN_CIKMA_PAYI && arkadanGeliyor(a);
+        // yolun ortasına taşmış (kazanın yanından geçen) araç durmaz: orada dursa acil aracın dönüşünü keserdi
+        return a.getYanKayma() >= 0 && a.getKonum() >= a.getUzunluk() + KAVSAKTAN_CIKMA_PAYI && arkadanGeliyor(a);
     }
 
     /**
@@ -163,12 +168,55 @@ class YolVerme {
     private boolean yolVerenVar(Arac acil) {
         for (Arac a : araclar) {
             if (a != acil && a.isKenarda() && a.getDurum() == AracDurumu.YOLDA
-                    && (!Double.isNaN(seritteKonum(acil, a.getSerit()))
-                        || !Double.isNaN(seritteKonum(acil, a.getSerit().karsiSerit())))) {
+                    && ayniYoldaMi(acil, a.getSerit())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Müdahalesi biten kazanın arkasında kalan araç kazalı aracın yanından geçer (yoksa çekicinin önünü kapatırdı).
+     * Sırası gelen, yani kazalı aracın hemen arkasındaki, yolda acil araç yoksa başlar; yanına gelen artık durmadan geçer.
+     */
+    private boolean kazayiGecmeli(Arac a) {
+        Kaza k = a.getSerit().getKaza();
+        if (k == null && a.getKonum() < a.getUzunluk() && a.getGecisEskiSerit() != null) {
+            k = a.getGecisEskiSerit().getKaza();          // önü kavşakta, arkası hâlâ kazalı aracın yanında olabilir
+        }
+        if (k == null || !k.mudahaleBittiMi() || a.getHedef() == k) {
+            return false;
+        }
+        Arac kazali = k.getArac();
+        double on = seritteKonum(a, k.getSerit());
+        boolean yaninda = on > kazali.getKonum() - kazali.getUzunluk()
+                && on - a.getUzunluk() < kazali.getKonum() + Serit.GUVENLI_MESAFE;
+        return yaninda || k.getSerit().ondekiArac(a) == kazali && !yoldaAcilVar(k.getSerit());
+    }
+
+    /** Bu yolun iki şeridinden birinde görevde acil araç var mı? */
+    private boolean yoldaAcilVar(Serit s) {
+        for (Arac acil : acilAraclar) {
+            if (goreveGidiyor(acil) && ayniYoldaMi(acil, s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Acil aracın yolunda kazalı aracın yanından geçen otomobil var mı? Varken ortaya kayarsa ona çarpar. */
+    private boolean kazayiGecenVar(Arac acil) {
+        for (Arac a : araclar) {
+            if (!a.oncelikliMi() && a.getDurum() == AracDurumu.YOLDA && a.getYanKayma() < 0 && ayniYoldaMi(acil, a.getSerit())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** a, s'de ya da s'nin karşı şeridinde mi? */
+    private static boolean ayniYoldaMi(Arac a, Serit s) {
+        return !Double.isNaN(seritteKonum(a, s)) || !Double.isNaN(seritteKonum(a, s.karsiSerit()));
     }
 
     private static boolean goreveGidiyor(Arac a) {

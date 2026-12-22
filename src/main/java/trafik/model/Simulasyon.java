@@ -48,6 +48,8 @@ public class Simulasyon {
     private static final double DONUS_PAYI = 4;
     /** Kazada aracın alev alma olasılığı. */
     public static final double YANMA_ORANI = 0.3;
+    /** Kazada yaralı olma olasılığı. */
+    public static final double YARALI_ORANI = 0.5;
     /** Kazalı araç ve arkasında sıralanan en kalabalık ekip (polis, ambulans, itfaiye) kavşağa taşmasın diye kaza en az bu kadar ileride olur. */
     public static final double KAZA_EN_AZ_KONUM = Otomobil.UZUNLUK + Polis.UZUNLUK + Ambulans.UZUNLUK + Itfaiye.UZUNLUK
             + 3 * Serit.GUVENLI_MESAFE;
@@ -59,6 +61,9 @@ public class Simulasyon {
     public static final double INSAN_SECME_UZAKLIGI = 6;
     /** Panelde gösterilen son olay sayısı. */
     private static final int OLAY_SAYISI = 12;
+
+    /** Kaza şeridin sonuna bundan yakın olmaz: yanından geçen, ışıkta beklemeden önce şeridine dönebilsin. */
+    public static final double KAZA_SON_PAYI = Otomobil.UZUNLUK + 2 * Serit.GUVENLI_MESAFE;
 
     private final Harita harita;
     private final OtoparkYonetimi otoparkYonetimi;
@@ -264,7 +269,7 @@ public class Simulasyon {
 
     private void yoldaIlerlet(Arac a, double dt) {
         if (a.isKazali()) {
-            return;                         // ekip kaldırana kadar yerinde durur
+            return;                         // çekici alana kadar yerinde durur
         }
         Serit s = a.getSerit();
         sikismayiCoz(a);
@@ -273,8 +278,8 @@ public class Simulasyon {
         // arkadan acil araç gelen kenarda durur; karşıdan gelene yol veren kenardan yoluna devam eder
         boolean yolVeriyor = yolVerme.durmali(a);
         a.ilerle(dt, yolVeriyor ? 0 : boslukHesapla(a));
-        if (a.oncelikliMi()) {
-            // kenara çekilen aracın yanından geçen acil araç onun önüne çıkar: şeritteki sırası yeniden dizilir
+        if (a.oncelikliMi() || a.kazayiGecebilir()) {
+            // kenardaki aracın yanından geçen onun önüne çıkar: şeritteki sırası yeniden dizilir
             s.aracCikar(a);
             s.aracEkle(a);
         }
@@ -327,6 +332,14 @@ public class Simulasyon {
                     + (son.getKonum() - son.getUzunluk()) - Serit.GUVENLI_MESAFE;
         }
         bosluk = Math.min(bosluk, kavsaktakiOncuyeBosluk(a));
+        // ortadan geçmekte olan acil aracın yanında duran (çekici gibi ondan uzun) araç da unutulmaz
+        Arac yanindaki = on;
+        while (yanindaki != null && yanindaki.oncelikliMi() && !a.oncelikliMi()) {
+            yanindaki = s.ondekiArac(yanindaki);
+        }
+        if (yanindaki != null && yanindaki != on) {
+            bosluk = Math.min(bosluk, yanindaki.getKonum() - yanindaki.getUzunluk() - takipPayi(a) - a.getKonum());
+        }
 
         if (a.duragiOnunde()) {
             bosluk = Math.min(bosluk, a.getHedef().getSeritKonumu() - a.getKonum());
@@ -352,8 +365,14 @@ public class Simulasyon {
         return a.getKonum() < 0 ? Serit.GUVENLI_MESAFE + DONUS_PAYI : Serit.GUVENLI_MESAFE;
     }
 
-    /** Ortadan giden acil araç, tam kenara çekilmiş otomobili engel saymaz, yanından geçer; başka her araç engeldir. */
+    /**
+     * Ortadan giden acil araç tam kenara çekilmiş otomobili, sola kaymış araç da kazalı aracı engel saymaz, yanından geçer;
+     * başka her araç engeldir.
+     */
     private boolean engelMi(Arac a, Arac on) {
+        if (on.isKazali() && a.kazayiGecebilir()) {
+            return false;
+        }
         return !(a.oncelikliMi() && a.tamOrtada() && !on.oncelikliMi() && on.tamKenarda());
     }
 
@@ -479,12 +498,23 @@ public class Simulasyon {
 
     /**
      * Araç burada kaza yapabilir mi? Ekip şeride arkadan gireceği için şeridin başında yer olmalı ve şerit
-     * bir kavşaktan başlamalı (kapıdan giren şeride şehrin içinden ulaşılamaz). Binaların önünde de kaza olmaz:
-     * arkasında sıkışan araçlar acil araçların çıkışını kapatırdı.
+     * bir kavşaktan başlamalı (kapıdan giren şeride şehrin içinden ulaşılamaz). Bina ve otopark olan şeritte de kaza olmaz:
+     * arkasında sıkışan araçlar çıkışlarını kapatırdı. Yolun öbür şeridinde de kaza olmamalı: iki yönden kazanın yanından geçenler çarpışırdı.
      */
     public boolean kazaYapabilirMi(Arac a) {
-        return a.getDurum() == AracDurumu.YOLDA && a instanceof Otomobil && a.getSerit().getKaza() == null && a.getSerit().getBina() == null
-                && a.getSerit().getBaslangic() instanceof Kavsak && a.getKonum() >= KAZA_EN_AZ_KONUM;
+        Serit s = a.getSerit();
+        return a.getDurum() == AracDurumu.YOLDA && a instanceof Otomobil && s.getKaza() == null && s.karsiSerit().getKaza() == null
+                && s.getBina() == null && !otoparkVarMi(s) && s.getBaslangic() instanceof Kavsak && a.getKonum() >= KAZA_EN_AZ_KONUM
+                && a.getKonum() <= s.getUzunluk() - KAZA_SON_PAYI;
+    }
+
+    private boolean otoparkVarMi(Serit s) {
+        for (Otopark o : harita.getOtoparklar()) {
+            if (o.getSerit() == s) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Yoldaki uygun araçlardan rastgele biri kaza yapar. Uygun araç yoksa false. */
@@ -509,21 +539,24 @@ public class Simulasyon {
         if (uygunlar.isEmpty()) {
             return false;
         }
-        kazaYaptir(uygunlar.get(rastgele.nextInt(uygunlar.size())), rastgele.nextDouble() < YANMA_ORANI);
+        Arac kazali = uygunlar.get(rastgele.nextInt(uygunlar.size()));
+        kazaYaptir(kazali, rastgele.nextDouble() < YARALI_ORANI, rastgele.nextDouble() < YANMA_ORANI);
         return true;
     }
 
-    /** Araç durur, şeridi kapanır, polis ve ambulans (araç yanıyorsa itfaiye de) çağrılır; diğer araçlar başka yoldan gider. */
-    void kazaYaptir(Arac a, boolean yanan) {
+    /** Araç durur, şeridi kapanır, polis, yaralı varsa ambulans, araç yanıyorsa itfaiye çağrılır; diğer araçlar başka yoldan gider. */
+    void kazaYaptir(Arac a, boolean yarali, boolean yanan) {
         a.kazaYap();
+        a.setYaniyor(yanan);
         if (a.getHedefOtopark() != null) {
             a.getHedefOtopark().rezervasyonIptal(a);
         }
         List<AcilArac> ekip = new ArrayList<>();
         ekip.add(new Polis(yeniId()));
-        ekip.add(new Ambulans(yeniId()));
+        if (yarali) {
+            ekip.add(new Ambulans(yeniId()));
+        }
         if (yanan) {
-            a.alevAl();
             ekip.add(new Itfaiye(yeniId()));
         }
         Kaza k = new Kaza(a, ekip);
@@ -533,22 +566,53 @@ public class Simulasyon {
             e.setHedef(k);
             harita.binaBul(e.getUs(), k.getYer()).cikisBekle(e);
         }
-        olayEkle(a + (yanan ? " kaza yaptı ve alev aldı, " : " kaza yaptı, ") + a.getSerit() + " şeridi kapandı");
+        olayEkle(a + " kaza yaptı" + (yanan ? " ve alev aldı" : "") + (yarali ? ", yaralı var, " : ", yaralı yok, ") + a.getSerit() + " şeridi kapandı");
         yonleriYenile();
     }
 
     private void kazayiIlerlet(Kaza k, double dt) {
-        if (k.mudahaleyiIlerlet(dt)) {
-            k.getArac().sehirdenAyril();
-            k.getSerit().setKaza(null);
-            kazalar.remove(k);
+        if (k.mudahaleBittiMi()) {
+            cekiciyiIlerlet(k, k.getCekici());
+        } else if (k.mudahaleyiIlerlet(dt)) {
+            k.getArac().setYaniyor(false);
             for (AcilArac e : k.getEkip()) {
                 e.gorevBitti();
                 e.setHedef(harita.binaBul(e.getUs(), k.getYer()));
+                yonSec(e);
             }
-            olayEkle("Kaza kaldırıldı, " + k.getSerit() + " şeridi açıldı");
+            k.setCekici(new Cekici(yeniId()));
+            k.getCekici().setHedef(k);
+            olayEkle("Müdahale bitti, " + k.getSerit() + " şeridi çekiciyi bekliyor");
+        }
+    }
+
+    /** Çekici önce kazaya en yakın açık kapıdan şehre girer (girişte yer yoksa bekler); kazaya varınca aracı alır, şerit açılır. */
+    private void cekiciyiIlerlet(Kaza k, Cekici c) {
+        if (c.getSerit() == null) {
+            SehirGirisi kapi = enYakinAcikKapi(k.getYer());
+            if (kapi != null && sehreSok(c, kapi)) {
+                yonSec(c);
+                olayEkle(c + " " + kapi.getAd() + " kapısından girdi → " + k.getAd());
+            }
+        } else if (c.kazayaVardiMi()) {
+            c.yukle(k.getArac());
+            k.getSerit().setKaza(null);
+            kazalar.remove(k);
+            c.setHedef(rastgeleKapi(null));
+            olayEkle(c + " " + k.getArac() + " aracını aldı, " + k.getSerit() + " şeridi açıldı");
             yonleriYenile();
         }
+    }
+
+    /** Yolu açık kapılardan p'ye en yakını; hepsi kapalıysa null. */
+    private SehirGirisi enYakinAcikKapi(Nokta p) {
+        SehirGirisi enYakin = null;
+        for (SehirGirisi g : harita.getGirisler()) {
+            if (!g.getSerit().isKapali() && (enYakin == null || g.getKonum().uzaklik(p) < enYakin.getKonum().uzaklik(p))) {
+                enYakin = g;
+            }
+        }
+        return enYakin;
     }
 
     // ---------------- Otopark ----------------
@@ -826,6 +890,17 @@ public class Simulasyon {
 
     public void sonrakiIdYukle(int id) {
         sonrakiId = id;
+    }
+
+    /** Kayıtta araç taşıyarak çıkışa giden çekiciyi yoluna koyar. Şehre yeniden girmiş sayılmaz. */
+    public void cekiciyiYukle(int id, Serit s, double konum, SehirGirisi kapi, Arac yuk) {
+        Cekici c = new Cekici(id);
+        c.yukle(yuk);
+        c.setHedef(kapi);
+        insanlariBindir(c);
+        c.seriteGir(s, Math.max(konum, 0));       // kavşak ortasında kaydedildiyse şeridin başından sürer
+        araclar.add(c);
+        yonSec(c);
     }
 
     /** Kayıtta otoparkta görünen otomobili yerine koyar (kalan park süresi rastgele). Öyle bir yer yoksa ya da doluysa false. */

@@ -16,6 +16,8 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import trafik.kayit.KayitHatasi;
@@ -72,14 +74,20 @@ public class Uygulama extends Application {
         simulasyon = new Simulasyon();
 
         Canvas sehirTuvali = new Canvas();
+        Rectangle karanlik = new Rectangle();
+        Canvas isikTuvali = new Canvas();
         Canvas canvas = new Canvas();          // üstteki tuval: hareket edenler, yazılar; fareyi de bu dinler
-        Pane haritaAlani = new Pane(sehirTuvali, canvas, secimKutusu);
+        Pane haritaAlani = new Pane(sehirTuvali, karanlik, isikTuvali, canvas, secimKutusu);
         haritaAlani.setMinSize(400, 300);
         canvas.widthProperty().bind(haritaAlani.widthProperty());
         canvas.heightProperty().bind(haritaAlani.heightProperty());
         sehirTuvali.widthProperty().bind(haritaAlani.widthProperty());
         sehirTuvali.heightProperty().bind(haritaAlani.heightProperty());
-        cizici = new HaritaCizici(sehirTuvali, canvas);
+        karanlik.widthProperty().bind(haritaAlani.widthProperty());
+        karanlik.heightProperty().bind(haritaAlani.heightProperty());
+        isikTuvali.widthProperty().bind(haritaAlani.widthProperty());
+        isikTuvali.heightProperty().bind(haritaAlani.heightProperty());
+        cizici = new HaritaCizici(sehirTuvali, karanlik, isikTuvali, canvas);
         canvas.setOnMousePressed(this::fareyiHatirla);
         canvas.setOnMouseDragged(e -> {
             cizici.getGorunum().kaydir(e.getX() - fareX, e.getY() - fareY);
@@ -296,7 +304,7 @@ public class Uygulama extends Application {
         kaza.setOnAction(o -> {
             if (!simulasyon.kazaOlustur(y)) {
                 uyar(Alert.AlertType.INFORMATION, "Kaza oluşturulamadı",
-                        "Bu yolda uygun araç yok: araç kavşaktan çıkıp biraz ilerlemiş olmalı, şeritte başka kaza ya da bina olmamalı.");
+                        "Bu yolda uygun araç yok: araç kavşaktan çıkıp biraz ilerlemiş olmalı, yolda başka kaza, şeritte bina ya da otopark olmamalı.");
             }
         });
         menu.getItems().setAll(kapat, calisma, kaza);

@@ -28,6 +28,12 @@ public class Takvim {
     public static final double YOGUN_CARPAN = 1.6;
     public static final double GECE_CARPANI = 0.4;
 
+    /** Hava bu saatler arasında yavaşça aydınlanır ve kararır (ondalık saat: 6.5 = 06:30). */
+    public static final double AYDINLANMA_BASI = 5;
+    public static final double AYDINLANMA_SONU = 6.5;
+    public static final double KARARMA_BASI = 18;
+    public static final double KARARMA_SONU = 20;
+
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
     private static final DateTimeFormatter SAAT_BICIMI = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter KISA_BICIM = DateTimeFormatter.ofPattern("dd.MM HH:mm");
@@ -50,6 +56,21 @@ public class Takvim {
     /** Ör. "21 Aralık Pazartesi". */
     public static String tarihYazisi(double sure) {
         return an(sure).format(TARIH_BICIMI);
+    }
+
+    /** Hava ne kadar karanlık: gündüz 0, gece 1, sabah ve akşam arada. */
+    public static double karanlik(double sure) {
+        double saat = an(sure).toLocalTime().toSecondOfDay() / 3600.0;
+        if (saat < AYDINLANMA_BASI || saat >= KARARMA_SONU) {
+            return 1;
+        }
+        if (saat < AYDINLANMA_SONU) {
+            return (AYDINLANMA_SONU - saat) / (AYDINLANMA_SONU - AYDINLANMA_BASI);
+        }
+        if (saat < KARARMA_BASI) {
+            return 0;
+        }
+        return (saat - KARARMA_BASI) / (KARARMA_SONU - KARARMA_BASI);
     }
 
     /** Günün saatine göre trafiğin kaç katına çıkacağı. */

@@ -18,7 +18,7 @@ import trafik.model.Serit;
 class BinaCizici {
     private static final Color YURUME_YOLU = Color.web("#d3c9b2");
     private static final Color PENCERE = Color.web("#ffe7a8");
-    private static final Color KARANLIK_PENCERE = Color.web("#252d37");
+    private static final Color SONUK_PENCERE = Color.web("#252d37");
     private static final double YURUME_YOLU_ENI = 9;
     private static final double CEPHE_BOYU = 10;
     private static final double GOLGE_KAYMASI = 5;
@@ -30,7 +30,7 @@ class BinaCizici {
     private static final double ARTI_KALINLIGI = 6;
     private static final Font ISARET_FONTU = Font.font("Segoe UI Symbol", FontWeight.BOLD, 17);
 
-    static void ciz(GraphicsContext g, Bina b, boolean elektrikVar) {
+    static void ciz(GraphicsContext g, Bina b) {
         if (acilUsMu(b.getTur())) {
             Serit s = b.getSerit();
             Cizim.cizgi(g, s.kenarNoktasi(b.getSeritKonumu(), Serit.GENISLIK / 2), b.getOrta(), Serit.GENISLIK, Cizim.ASFALT);
@@ -47,7 +47,17 @@ class BinaCizici {
 
         double cepheY = k.getMaxY() - CEPHE_BOYU;
         Cizim.kutu(g, new Rectangle2D(k.getMinX(), cepheY, k.getWidth(), CEPHE_BOYU), cati.deriveColor(0, 1, 0.6, 1));
-        g.setFill(elektrikVar ? PENCERE : KARANLIK_PENCERE);
+        pencereleriCiz(g, k, SONUK_PENCERE);
+    }
+
+    /** Binanın bütün pencerelerinde ışık yanar. */
+    static void isiklariCiz(GraphicsContext g, Bina b) {
+        pencereleriCiz(g, kutu(b), PENCERE);
+    }
+
+    private static void pencereleriCiz(GraphicsContext g, Rectangle2D k, Color renk) {
+        double cepheY = k.getMaxY() - CEPHE_BOYU;
+        g.setFill(renk);
         for (double x = k.getMinX() + PENCERE_ENI / 2; x + PENCERE_ENI < k.getMaxX(); x += PENCERE_ARALIGI) {
             g.fillRect(x, cepheY + CEPHE_BOYU * 0.25, PENCERE_ENI, CEPHE_BOYU / 2);
         }

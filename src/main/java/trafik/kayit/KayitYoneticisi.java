@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 import trafik.model.Arac;
+import trafik.model.Cekici;
 import trafik.model.ElektrikliOtomobil;
 import trafik.model.Harita;
 import trafik.model.HavaDurumu;
@@ -21,12 +22,14 @@ import trafik.model.Otomobil;
 import trafik.model.Otopark;
 import trafik.model.OtoparkKaydi;
 import trafik.model.SarjKaydi;
+import trafik.model.SehirGirisi;
+import trafik.model.Serit;
 import trafik.model.Simulasyon;
 import trafik.model.Yol;
 
 /**
  * Simülasyonun durumunu düz metin dosyasına yazar ve geri okur. Her satır "anahtar=deger" biçimindedir.
- * Yoldaki araçlar kaydedilmez; ayarlar, istatistikler, kapalı yollar ve otoparkların durumu kaydedilir.
+ * Ayarlar, istatistikler, kapalı yollar, otoparkların durumu ve araç taşıyan çekiciler kaydedilir; yoldaki diğer araçlar kaydedilmez.
  */
 public class KayitYoneticisi {
     private static final DateTimeFormatter TARIH_BICIMI = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -83,6 +86,10 @@ public class KayitYoneticisi {
                             + ";" + k.getUcret());
                 }
             }
+        }
+        for (Yol y : sim.getHarita().getYollar()) {
+            cekicileriYaz(satirlar, y, "gidis", y.getGidis());
+            cekicileriYaz(satirlar, y, "donus", y.getDonus());
         }
         for (SarjKaydi k : sim.getSarjGunlugu().getKayitlar()) {
             satirlar.add("sarj=" + k.getArac() + ";" + k.getOtopark() + ";" + k.getZaman() + ";" + k.getEnerji());
@@ -178,12 +185,38 @@ public class KayitYoneticisi {
                 OtoparkKaydi k = new OtoparkKaydi(p[1], Double.parseDouble(p[2]), Double.parseDouble(p[4]));
                 otoparkBul(harita, p[0]).kaydiYukle(k, Double.parseDouble(p[3]));
             }
+            case "cekici" -> {
+                String[] p = parcala(deger, 7);
+                Yol y = yolBul(harita, p[1]);
+                Serit s = p[2].equals("gidis") ? y.getGidis() : y.getDonus();
+                Otomobil yuk = new Otomobil(Integer.parseInt(p[5]), p[6], Otomobil.EN_AZ_HIZ);
+                sim.cekiciyiYukle(Integer.parseInt(p[0]), s, Double.parseDouble(p[3]), kapiBul(harita, p[4]), yuk);
+            }
             case "sarj" -> {
                 String[] p = parcala(deger, 4);
                 sim.getSarjGunlugu().ekle(new SarjKaydi(p[0], p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3])));
             }
             default -> throw new KayitHatasi("bilinmeyen anahtar: " + anahtar);
         }
+    }
+
+    /** Şeritte araç taşıyan çekiciler: "numara;yol;yön;konum;çıkacağı kapı;taşınanın numarası;taşınanın rengi". */
+    private static void cekicileriYaz(List<String> satirlar, Yol y, String yon, Serit s) {
+        for (Arac a : s.getAraclar()) {
+            if (a instanceof Cekici c && c.getYuk() != null) {
+                satirlar.add("cekici=" + c.getId() + ";" + y.getAd() + ";" + yon + ";" + c.getKonum() + ";"
+                        + c.getHedef().getAd() + ";" + c.getYuk().getId() + ";" + c.getYuk().getRenk());
+            }
+        }
+    }
+
+    private static SehirGirisi kapiBul(Harita harita, String ad) throws KayitHatasi {
+        for (SehirGirisi g : harita.getGirisler()) {
+            if (g.getAd().equals(ad)) {
+                return g;
+            }
+        }
+        throw new KayitHatasi("bilinmeyen kapı: " + ad);
     }
 
     /** Elektrikli aracın bataryası ve bu parkta aldığı enerji; elektrikli değilse "yok;0". */

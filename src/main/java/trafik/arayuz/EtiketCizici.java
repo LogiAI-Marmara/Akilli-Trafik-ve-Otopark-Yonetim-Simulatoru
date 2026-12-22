@@ -183,7 +183,8 @@ class EtiketCizici {
     private void kazaEtiketi(Serit s) {
         Kaza k = s.getKaza();
         if (k != null) {
-            String yazi = k.ekipVardiMi() ? "KAZA  ·  müdahale " + (int) Math.ceil(k.getKalanSure()) + " sn" : "KAZA  ·  ekip yolda";
+            String yazi = "KAZA  ·  " + (k.mudahaleBittiMi() ? "çekici yolda"
+                    : k.ekipVardiMi() ? "müdahale " + (int) Math.ceil(k.getKalanSure()) + " sn" : "ekip yolda");
             double uzaklik = YolCizici.KALDIRIMLI_YOL_GENISLIGI / 2 * gorunum.getOlcek() + ARALIK
                     + (s.yatayMi() ? BOY : etiketEni(yazi, ETIKET_FONTU)) / 2;
             Point2D p = gorunum.ekrana(s.konumHesapla(k.getArac().getKonum()));

@@ -54,9 +54,10 @@ class Konut extends SusBinasi {
     }
 
     @Override
-    protected void cepheCiz(GraphicsContext g, Rectangle2D k, boolean elektrikVar) {
+    protected void cepheCiz(GraphicsContext g, Rectangle2D k) {
         Cizim.kutu(g, k, cephe);
-        pencereleriCiz(g, k, 1, Math.max(2, (int) (k.getWidth() / PENCERE_ARALIGI)), 0.5, elektrikVar);
+        // pencere sayısı çift olur: ortada kapı var
+        pencereleriCiz(g, k, 1, 2 * Math.max(1, (int) (k.getWidth() / PENCERE_ARALIGI / 2)), 0.5);
         g.setFill(KAPI);
         g.fillRect(k.getMinX() + k.getWidth() / 2 - KAPI_ENI / 2, k.getMinY() + k.getHeight() * 0.3, KAPI_ENI, k.getHeight() * 0.7);
     }

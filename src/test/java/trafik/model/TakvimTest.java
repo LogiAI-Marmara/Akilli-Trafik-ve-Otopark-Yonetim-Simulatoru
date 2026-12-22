@@ -38,4 +38,20 @@ class TakvimTest {
         }
         return sim.getIstatistik().getGiren();
     }
+
+    /** Günün verilen saatine (6.5 = 06:30) denk gelen simülasyon süresi. */
+    private static double saat(double gununSaati) {
+        return ((gununSaati - 6.5 + 24) % 24) * Takvim.BIR_SAAT;
+    }
+
+    @Test
+    void karanlik_aksamYavasIner_sabahYavasKalkar() {
+        assertEquals(0, Takvim.karanlik(saat(12)), 1e-9);
+        assertEquals(0, Takvim.karanlik(saat(18)), 1e-9);
+        assertEquals(0.5, Takvim.karanlik(saat(19)), 1e-9);
+        assertEquals(1, Takvim.karanlik(saat(20)), 1e-9);
+        assertEquals(1, Takvim.karanlik(saat(2)), 1e-9);
+        assertEquals(0.5, Takvim.karanlik(saat(5.75)), 1e-9);
+        assertEquals(0, Takvim.karanlik(saat(6.5)), 1e-9);
+    }
 }

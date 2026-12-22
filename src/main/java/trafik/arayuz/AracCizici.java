@@ -8,12 +8,13 @@ import javafx.scene.paint.Stop;
 import trafik.model.AcilArac;
 import trafik.model.Arac;
 import trafik.model.AracDurumu;
+import trafik.model.Cekici;
 import trafik.model.ElektrikliOtomobil;
 import trafik.model.Itfaiye;
 import trafik.model.Nokta;
 
 /**
- * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, kazada alev, acil araçların şeridi ve çakarı.
+ * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, kazada alev, acil araçların şeridi ve çakarı, çekicinin kasası.
  * Çizim aracın kendi koordinatında yapılır: orta nokta (0, 0), +x aracın önü, +y aracın sağı.
  * Aracın uzunluğu modelden gelir; aşağıdaki ölçüler gövdenin içindeki parçalarındır.
  */
@@ -83,6 +84,12 @@ class AracCizici {
     private static final double MERDIVEN_KALINLIGI = 0.8;
     private static final double BASAMAK_ARALIGI = 2.5;
 
+    // ---- Çekici ----
+    private static final Color KASA = Color.web("#4a5058");
+    private static final double KABIN_BOYU = 9;
+    /** Kasadaki araç gerçek boyunun bu kadarıdır: kenarlarından kasa görünsün. */
+    private static final double YUK_OLCEGI = 0.85;
+
     void ciz(GraphicsContext g, Arac a, double zaman) {
         Nokta m = a.getMerkez();
         double l = a.getUzunluk();
@@ -119,6 +126,9 @@ class AracCizici {
         }
         if (a instanceof AcilArac acil) {
             acilIsaretleriCiz(g, acil, l, w, zaman);
+        }
+        if (a instanceof Cekici cekici) {
+            kasaCiz(g, cekici, l, w);
         }
         if (a.isYaniyor()) {
             alevCiz(g, l, zaman);
@@ -237,6 +247,19 @@ class AracCizici {
         g.fillRect(-CAKAR_GENISLIGI / 2, -yariGenislik, CAKAR_GENISLIGI, yariGenislik);
         g.setFill(kirmizi ? CAKAR_MAVI : CAKAR_KIRMIZI);
         g.fillRect(-CAKAR_GENISLIGI / 2, 0, CAKAR_GENISLIGI, yariGenislik);
+    }
+
+    /** Kabinin arkasındaki düz kasa ve üstünde yüklenen araç. */
+    private void kasaCiz(GraphicsContext g, Cekici c, double l, double w) {
+        double kasaBoyu = l - KABIN_BOYU;
+        g.setFill(KASA);
+        g.fillRect(-l / 2, -w / 2, kasaBoyu, w);
+        Arac yuk = c.getYuk();
+        if (yuk != null) {
+            g.translate(-l / 2 + kasaBoyu / 2, 0);
+            g.scale(YUK_OLCEGI, YUK_OLCEGI);
+            govdeCiz(g, Color.web(yuk.getRenk()), yuk.getUzunluk(), OTOMOBIL_GENISLIGI);
+        }
     }
 
     /** Çakarın arkasında kalan merdiven: boyuna iki çubuk ve aralarında basamaklar. */

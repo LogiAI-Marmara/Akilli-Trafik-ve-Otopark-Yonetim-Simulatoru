@@ -89,8 +89,8 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `Kavsak` | Dugum'dan türer | Trafik ışığı: hangi gelen şeridin yeşil olduğu, faz (YESIL/SARI), geçen süre. Yaya geçidi varsa yeşillerin arasında yayalara sıra verir. Işık kontrolcüsünü kullanır, acil araca öncelik verir |
 | `SehirGirisi` | Dugum'dan türer | Şehrin kenarındaki kapı. Araçlar buradan doğar, buraya varınca şehirden çıkar |
 | `Hedef` | **interface** | Aracın gidebileceği yer: bir şerit ve üzerindeki nokta. `SehirGirisi`, `Otopark`, `Kaza` ve `Bina` uygular; rota ve araç hangisine gidildiğini bilmeden çalışır |
-| `Takvim` | sınıf | Simülasyon süresini takvim tarihine ve saatine çevirir; saate göre trafik katsayısını verir |
-| `Kaza` | sınıf, `Hedef` | Şeritteki kaza: kazalı araç, ekip (polis ve ambulans, araç yanıyorsa itfaiye de), kalan müdahale süresi |
+| `Takvim` | sınıf | Simülasyon süresini takvim tarihine ve saatine çevirir; saate göre trafik katsayısını ve havanın ne kadar karanlık olduğunu verir |
+| `Kaza` | sınıf, `Hedef` | Şeritteki kaza: kazalı araç, ekip (polis; yaralı varsa ambulans, araç yanıyorsa itfaiye), kalan müdahale süresi, çağrılan çekici |
 | `Yol` | sınıf | İki düğüm arasındaki çift yönlü yol: iki şerit, kapalı/açık durumu, süreli yol çalışması (çalışma sürerken yol kapalıdır) |
 | `Serit` | sınıf | Tek yönlü şerit: geometri, üzerindeki araçlar (öndekinden arkadakine sıralı), kavşağa en son giren araç, boşluk sorguları |
 | `Arac` | **abstract** | Konum, hız, hedef, durum, bekleme süresi, içindeki insanlar (ilki sürücü) ve şu anki işleri (`getEylem`); hareket kuralı (`ilerle`), çizim konumu ve açısı. Soyut: `getMaxHiz()`, `getTurAdi()` |
@@ -98,7 +98,8 @@ Paketler: `trafik.model` (JavaFX'ten bağımsız simülasyon), `trafik.kayit` (d
 | `ElektrikliOtomobil` | Otomobil'den türer | Bataryası gittikçe azalan otomobil; azalınca şarj yeri ister, şarj yerinde park ederken dolar |
 | `AcilArac` | **abstract**, Arac'tan türer | Göreve giden araç: park etmez, `oncelikliMi()` true döner; kavşaklar ona yeşil yakar, araçlar yol verir. Üssü olan binadan çıkar |
 | `Ambulans`, `Polis`, `Itfaiye` | AcilArac'tan türer | Yalnızca boy, hız, renk, ad, üs ve görevle ayrılır |
-| `YolVerme` | sınıf | Acil araca yol verme kuralları: kim kenara çekilir, acil araç ne zaman ortadan gider |
+| `Cekici` | Arac'tan türer | Kazalı aracı şeritten kaldırıp götüren kamyon. Acil araç değildir: sireni yoktur, ışıklarda bekler, ona yol verilmez |
+| `YolVerme` | sınıf | Araçların yana kayma kuralları: acil araca kim yol verir, acil araç ne zaman ortadan gider, kazalı aracın yanından kim geçer |
 | `HavaDurumu` | enum | ACIK, YAGMURLU, KARLI; her birinin hız ve fren katsayısı |
 | `AracDurumu` | enum | YOLDA, PARKA_GIRIYOR, PARKTA, PARKTAN_CIKIYOR, AYRILDI |
 | `Bina` | sınıf, `Hedef` | Hastane, karakol...: içindeki insanlar, yola çıkmayı bekleyen acil araçlar, kapısı |
@@ -244,14 +245,22 @@ Arayüz her karede geçen süreyi hız çarpanıyla çarpar ve en fazla 1/30 sn'
    - **Kaza** (`Kaza`; kullanıcı düğmeyle ya da yol menüsünden oluşturur, kendiliğinden olmaz):
      1. Seçilen otomobil olduğu yerde durur, yalnızca onun şeridi kapanır; bütün araçlar yön seçimini yeniler.
         Ekip arkadan geleceği için şerit bir kavşaktan başlamalı ve kazalı aracın arkasında en kalabalık ekip (polis, ambulans, itfaiye) kavşağa taşmadan
-        sıralanabilmelidir: araç en az boyların ve aralarındaki güvenlik mesafelerinin toplamı (105 birim) kadar ileride olmalıdır. Önünde bina olan şeritte kaza olmaz (acil araç çıkışı tıkanırdı).
-        Kazalı araç kaldırıma doğru savrulur ve kenarda sayılır: arkadan ya da karşıdan gelen acil araçlar yolun ortasından, yanından geçer.
-        Kazaların %30'unda (`YANMA_ORANI`) araç alev alır; alevler araç kaldırılana kadar üstünde görünür.
-     2. Polis karakoldan, ambulans hastaneden, araç yanıyorsa itfaiye de kendi binasından çağrılır; hedefleri kazalı aracın hemen arkasıdır. O şeride yalnızca bu ekip girebilir.
+        sıralanabilmelidir: araç en az boyların ve aralarındaki güvenlik mesafelerinin toplamı (105 birim) kadar ileride olmalıdır; yanından geçen ışıkta beklemeden şeridine dönebilsin diye şeridin sonuna da 30 birimden (`KAZA_SON_PAYI`) yakın olmaz. Önünde bina ya da otopark girişi olan şeritte kaza olmaz (çıkışları tıkanırdı);
+        aynı yolun iki şeridinde aynı anda kaza olmaz (iki yönden kazanın yanından geçenler karşılaşırdı).
+        Kazalı araç kaldırıma savrulur (`KAZA_SAVRULMASI`: ortası şeridin sağ kenarına gelir) ve kenarda sayılır: arkadan ya da karşıdan gelen acil araçlar yolun ortasından, yanından geçer.
+        Kazaların %30'unda (`YANMA_ORANI`) araç alev alır; alevler müdahale bitince söner.
+        Kazaların %50'sinde (`YARALI_ORANI`) yaralı vardır.
+     2. Polis karakoldan, yaralı varsa ambulans hastaneden, araç yanıyorsa itfaiye kendi binasından çağrılır; hedefleri kazalı aracın hemen arkasıdır. O şeride yalnızca bu ekip girebilir.
      3. Ekip kazalı aracın arkasında sıraya girer. Hepsi, ekibin kuyruk boyu (araç boyları + güvenlik mesafeleri) içinde durunca 12 sn'lik müdahale başlar.
         Mesafe ekipten hesaplandığı için geliş sırası ve ekibin kalabalığı fark etmez.
-     4. Süre dolunca kazalı araç kaldırılır, şerit açılır, ekip üssüne döner (binaya varınca haritadan çıkar). Siren, ekip aracı kaza şeridinden çıkıp
+     4. Süre dolunca ekip üssüne döner, çekici çağrılır; kazalı araç yerinde, şerit kapalı kalır. (Ekip aracı binaya varınca haritadan çıkar.) Siren, ekip aracı kaza şeridinden çıkıp
         kendi şeridine dönünce susar; daha erken susarsa kenarda duran araçların yanından geçemez.
+     5. Ekip gidince kazanın arkasında kalmış araçlar sırayla kazalı aracın yanından geçip yola devam eder: en öndeki sola kayar
+        (`KAZAYI_GECME_KAYMASI` = -4,5: sağ kenarı şerit ortasına gelir; karşı şeride taşar ama oradan geçene değmez). O yolda acil araç varken geçişe başlanmaz;
+        biri geçerken yola giren acil araç da ortaya kaymaz, yolun ortasına taşmış araç da durup yol vermez, geçişini bitirir. Yoldan ortadan geçen acil aracın arkasındaki otomobil, yanda duran uzun aracı (çekici) da takip mesafesine sayar.
+     6. Çekici, kazaya en yakın açık kapıdan girer (`Cekici`). Hedefi kaza olduğu için kapalı şeride girebilir (`Serit.girilebilirMi`); bunun dışında
+        normal araç gibi sürer. Kazalı aracın arkasında durunca onu yükler: araç şeritten ve haritadan kalkar, çekicinin üstünde çizilir, şerit açılır,
+        çekici rastgele bir kapıdan çıkar.
      Olay yerinde bekleyen ekip kavşaktan geçmeyeceği için ışığı kendine çevirmez.
    - **PARKA_GIRIYOR:** saniyede 60 birimle girişten koridora, oradan yerine (üst kata gidiyorsa rampaya) girer, sonra PARKTA.
    - **PARKTA:** park süresi (60-120 sn, takvimde 1-2 saat) dolunca, inenler dönünce ve otoparktan çıkan başka araç yoksa PARKTAN_CIKIYOR olur.
@@ -316,7 +325,7 @@ sarj=Elektrikli #42;Merkez;130.5;21.1          (araç;otopark;zaman;kWh)
 otoparkKaydi=Merkez;Otomobil #66;102.1;139.2;40.0   (otopark;araç;giriş;çıkış;ücret)
 ```
 
-- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Yoldaki araçlar, yayalar ve kazalar kaydedilmez.
+- **Kaydet:** ayarlar, istatistikler, kapalı yollar, her otoparkın geliri, açık/kapalı durumu, içindeki araçlar ve giriş-çıkış defteri, şarj harcamaları yazılır. Araç taşıyan çekici de yazılır (`cekici=numara;yol;yön;konum;çıkacağı kapı;taşınanın numarası;taşınanın rengi`): yüklenince kasasındaki araçla yoluna devam eder. Yoldaki diğer araçlar, yayalar ve kazalar kaydedilmez: yüklenen şehirde kaza yoktur, kazanın kapattığı şerit açıktır, kazaya giden (henüz boş) çekici de gelmez.
 - **Yükle:** yeni bir `Simulasyon` kurulur, ayarlar ve istatistik geri yüklenir, yollar kapatılır, otoparktaki araçlar numaraları ve giriş zamanlarıyla yerlerine konur (kalan park süresi ve içindeki insanlar rastgele; insanlar araçtan yeniden iner).
 - Dosya yoksa, okunamıyorsa ya da bir satır bozuksa (sayı değil, bilinmeyen yol/otopark) `KayitHatasi` fırlatılır; arayüz bunu yakalayıp uyarı penceresinde gösterir, çalışan simülasyon bozulmaz.
 
@@ -332,13 +341,22 @@ pencereler koyu zeminde açık yazı, tek vurgu rengi amberdir. Trafik ışığ�
 Bekleyen sayısı, bildirim ve bina etiketleri yalnızca yakınlaşınca görünür. Etiketler önem sırasıyla yazılır (köşe yazıları, kapalı yol ve kaza, kapılar, otoparklar,
 park, binalar, bildirimler, bekleyen sayıları); yeri doluysa bir-iki satır yukarı ya da aşağı kayar, orası da doluysa o karede yazılmaz.
 
-**İki tuval:** alttaki tuvalde yerinde duranlar (binlerce pencere, çizgi) vardır ve yalnızca görünüm ya da elektrik değişince çizilir;
-üsttekinde araçlar, insanlar, ışıklar ve yazılar vardır, her karede çizilir. Hepsi her karede çizilseydi ekran saniyede 5 kareye düşüyordu.
+**Katmanlar:** alttan üste dört katman vardır:
+1. şehir tuvali: yerinde duranlar (binlerce pencere, çizgi); yalnızca görünüm değişince çizilir,
+2. karanlık: bütün haritayı örten koyu bir dikdörtgen; değişen yalnızca saydamlığıdır,
+3. ışık tuvali: ışığı yanan pencereler; şehir tuvaliyle birlikte çizilir, karanlığın üstünde kaldığı için gece parlak görünür,
+4. hareket tuvali: araçlar, insanlar, trafik ışıkları ve yazılar; her karede çizilir.
+
+Hepsi her karede çizilseydi ekran saniyede 5 kareye düşüyordu.
+
+**Karanlık** iki nedenle iner ve ikisi aynı dikdörtgendir (`HaritaCizici.karanlikOpakligi`): gece (`Takvim.karanlik`: 18:00-20:00 arasında yavaşça kararır, 05:00-06:30 arasında
+aydınlanır) ve elektrik kesintisi. Her biri kalan ışığın yarısını keser; gece kesinti olursa ikisi birden etkiler. Elektrik kesikken ışık tuvali gizlenir.
 
 **Haritada görünenler**
 - Asfalt yollar, kesikli orta çizgi, durma çizgileri; kapalı yolda kırmızı-beyaz bariyer ve "KAPALI".
-- Kaza: çapraz duran, dörtlüleri yanan araç; alev aldıysa üstünde titreyen alevler; kırmızı şerit, başında bariyer; "ekip yolda" ya da "müdahale 8 sn" etiketi.
-- Elektrik kesikken ışıklar gri, binaların pencereleri karanlıktır, şehrin üstüne gölge iner.
+- Kaza: çapraz duran, dörtlüleri yanan araç; alev aldıysa üstünde titreyen alevler; kırmızı şerit, başında bariyer; "ekip yolda", "müdahale 8 sn" ya da "çekici yolda" etiketi.
+- Çekici: sarı kabinli, düz kasalı kamyon; yüklediği araç kasasında durur.
+- Elektrik kesikken trafik ışıkları gri, bütün pencereler karanlıktır, şehrin üstüne gölge iner. Gece de şehir kararır ama pencerelerin ışıkları yanar.
 - Süs binaları türüne göre ayrılır: evde kiremit beşik çatı, baca ve kapı; ofiste kat kat camlı yüksek cephe ve klimalı düz çatı; dükkanda
   çizgili tente ve vitrin. Hepsinin cephesi güneydedir, gölgesi boyuna göre uzar.
 - Şehir parkı: gölet, çevresinde yürüyüş yolu, patikalar, banklar (bazılarında oturan var), ağaçlar ve gezen insanlar.
@@ -379,9 +397,9 @@ park, binalar, bildirimler, bekleyen sayıları); yeri doluysa bir-iki satır yu
 | # | Kriter | Nerede |
 |---|---|---|
 | 1 | Veri saklama | `KayitYoneticisi.kaydet(Simulasyon, Path)` ve `yukle(Path)`: düz metin dosyası |
-| 2 | En az 3 class | 77 sınıf/arayüz/enum (bkz. bölüm 3) |
-| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Konut`, `Ofis`, `Dukkan` extends `SusBinasi`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
-| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`, `getEylem`, `ilerle`; `ElektrikliOtomobil.ilerle`, `sarjIstiyorMu`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon.kazaOlustur()` ve `kazaOlustur(Yol)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Insan(Random, Eylem)` ve `Insan(Random, Eylem, int)`; `Istatistik()` ve `Istatistik(...)` |
+| 2 | En az 3 class | 78 sınıf/arayüz/enum (bkz. bölüm 3) |
+| 3 | Inheritance | `Kavsak`, `SehirGirisi` extends `Dugum`; `Otomobil`, `AcilArac`, `Cekici` extends `Arac`; `KatGorunumu2D`, `KatGorunumu3D` extends `KatGorunumu`; `Konut`, `Ofis`, `Dukkan` extends `SusBinasi`; `Ambulans`, `Polis`, `Itfaiye` extends `AcilArac`; `ElektrikliOtomobil` extends `Otomobil` (üç kuşak); `OtoparkDoluHatasi`, `KayitHatasi` extends `Exception`; `Uygulama` extends `Application` |
+| 4 | Override / Overload | Override: `Kavsak.gecisIzniVar` / `SehirGirisi.gecisIzniVar`, `getYaricap`; `Otomobil`/`Ambulans`/`Polis`/`Itfaiye`/`Cekici` `getMaxHiz`, `getTurAdi`; `AcilArac.oncelikliMi`, `getEylem`, `ilerle`; `ElektrikliOtomobil.ilerle`, `sarjIstiyorMu`; `Arac.toString`; kontrolcülerin arayüz metotları; `Uygulama.start`. Overload: `OtoparkYonetimi.otoparkSec(Arac)` ve `otoparkSec(Arac, double)`; `Simulasyon.kazaOlustur()` ve `kazaOlustur(Yol)`; `Simulasyon()` ve `Simulasyon(Harita, long)`; `Insan(Random, Eylem)` ve `Insan(Random, Eylem, int)`; `Istatistik()` ve `Istatistik(...)` |
 | 5 | Constructor | Her model sınıfında; `Arac(int id, String renk, double uzunluk)` alt sınıflardan `super(...)` ile çağrılır; `Serit` geometrisini constructor'da hesaplar |
 | 6 | Abstract | `Dugum` (getYaricap, gecisIzniVar), `Arac` (getMaxHiz, getTurAdi), `AcilArac`, `KatGorunumu` (guncelle), `SusBinasi` (catiCiz, cepheCiz) |
 | 7 | Interface | `Hedef`; `IsikKontrolcusu`; `SabitSureliKontrol` ve `AkilliKontrol` uygular; `Kavsak` hangisinin kullanıldığını bilmeden çağırır |
@@ -395,7 +413,7 @@ park, binalar, bildirimler, bekleyen sayıları); yeri doluysa bir-iki satır yu
 Her testin beklenen sonucu yukarıdaki davranış kurallarından çıkarılmıştır:
 takvim ve yoğun saat, otopark kapasitesi/rezervasyon/ücret, engelli yeri kuralı, katların alttan dolması, her yer sayısında yerleşimin sığması, rampaların sokağa sığması, her kapıdan her yere rota ve trafiğin akması, insanların profili, işi ve sözü, acil araçların hiçbir araca değmemesi, şarj yeri ve harcama günlüğü, rapor dönemleri, araç hareket kuralı, havanın hıza ve frene etkisi, araç takibi, kırmızı ışıkta durma, rota, yol kapama ve yol çalışması,
 sabit ve akıllı ışık kararları, elektrik kesintisinde geçiş sırası, yaya isteği ve iki ışığın yayalara sıra vermesi, acil araç önceliği, acil araca kenara çekilerek yol verme (arkadan ve karşıdan), acil aracın boş yolda kendi şeridinden gitmesi ve
-yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne kadar akışı, yanan kazaya itfaiyenin de gelmesi ve ekibin hangi sırayla dizilirse dizilsin varmış sayılması, sık kazalarda kilitlenme olmaması, acil aracın binadan çıkışı, insanların binaya gidip aynı araca dönmesi,
+yol verenler bitince şeridine dönmesi, iki acil aracın karşılaşması, kazanın başlangıcından ekibin dönüşüne ve çekicinin aracı alıp çıkmasına kadar akışı, yaralıya göre ekip, kazanın arkasında kalanların yanından geçmesi, çekici yoldayken kayıt, gece kararması, yanan kazaya itfaiyenin de gelmesi ve ekibin hangi sırayla dizilirse dizilsin varmış sayılması, sık kazalarda kilitlenme olmaması, acil aracın binadan çıkışı, insanların binaya gidip aynı araca dönmesi,
 kavşakta başka yöne dönen öncüye çarpmama, U dönüşünde çizim, otopark seçimi (klasik ve akıllı), dolu otoparkta yönlendirme, kullanıcının seçtiği hedef, park isteğinin korunması ve yolda arama mesafe sınırı,
 kaydet/yükle ve bozuk dosya, uzun simülasyonda çarpışma ve kapasite aşımı olmaması.
 
