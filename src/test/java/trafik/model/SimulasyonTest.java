@@ -917,4 +917,70 @@ class SimulasyonTest {
         calistir(sim, 3);
         assertTrue(e.getBatarya() > 5);
     }
+
+    @Test
+    void geceYarisi_bakiyeYenilenir_oncesindeYenilenmez() {
+        Simulasyon sim = sehirKur(true);
+        double geceYarisi = 17.5 * Takvim.BIR_SAAT;          // simülasyon 06:30'da başlar
+        sim.setSure(geceYarisi - 2);
+        Otomobil a = new Otomobil(1, "#fff", 60);
+        assertTrue(sim.parktakiAraciYukle(sim.getHarita().otoparkBul("Sahil"), 5, a, sim.getSure(), 10));
+        a.setBakiye(7);
+        calistir(sim, 1);
+        assertEquals(7, a.getBakiye(), "gün değişmeden para yenilenmez");
+        calistir(sim, 2);
+        assertEquals(Otomobil.GUNLUK_BAKIYE, a.getBakiye());
+    }
+
+    @Test
+    void klasikModda_kapidaParasiYetmeyenArac_donerVeYonlendirmeSayilir() {
+        Simulasyon sim = sehirKur(false);
+        Otopark istasyon = sim.getHarita().otoparkBul("İstasyon");
+        for (int i = 0; i < 10; i++) {                       // yarısı dolu: ücret 10 ₺ değil 15 ₺
+            istasyon.rezerveEt(new Otomobil(1000 + i, "#000", 60));
+        }
+        Otomobil a = (Otomobil) parkEtmekIsteyenArac(sim);
+        a.setBakiye(12);                                     // tabeladaki 10 ₺'ye yeter, güncel ücrete yetmez
+        a.setHedef(istasyon);
+        sim.yonSec(a);
+        for (double t = 0; t < 60 && sim.getIstatistik().getYenidenYonlendirme() == 0; t += DT) {
+            sim.adim(DT);
+        }
+        assertEquals(1, sim.getIstatistik().getYenidenYonlendirme());
+        assertTrue(a.getDenenenOtoparklar().contains(istasyon));
+        assertEquals(12, a.getBakiye(), "park etmediği için para ödemez");
+        assertEquals(0, sim.getIstatistik().getParkEden());
+    }
+
+    @Test
+    void parasiYetmeyenOtopark_secilmez_hedefOlarakDaKabulEdilmez() {
+        Simulasyon sim = sehirKur(true);
+        Otomobil a = (Otomobil) parkEtmekIsteyenArac(sim);
+        Otopark merkez = sim.getHarita().otoparkBul("Merkez");
+        Otopark eski = a.getHedefOtopark();
+        a.setBakiye(20);                                     // Merkez 30 ₺
+        assertFalse(sim.hedefDegistir(a, merkez));
+        assertSame(eski, a.getHedefOtopark());
+        assertTrue(merkez.yerIndeksi(a) < 0, "yer de ayrılmaz");
+
+        Otomobil parasiz = new Otomobil(2, "#fff", 60);
+        parasiz.setBakiye(5);                                // en ucuz otopark 10 ₺
+        parasiz.seriteGir(a.getSerit(), 0);
+        assertNull(sim.getOtoparkYonetimi().otoparkSec(parasiz));
+    }
+
+    @Test
+    void seridinSonunaCokYakinAracta_kazaOlmaz() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
+        double sinir = s.getUzunluk() - Simulasyon.KAZA_SON_PAYI;
+        aracKoy(sim, s, sinir + 1, (SehirGirisi) dugum(h, "Doğu 3"));
+        assertFalse(sim.kazaOlustur());
+
+        sim.getAraclar().get(0).seriteGir(h.seritBul(dugum(h, "K18"), dugum(h, "K19")), 0);   // ilk aracı uzaklaştır
+        s.getAraclar().clear();
+        aracKoy(sim, s, sinir - 1, (SehirGirisi) dugum(h, "Doğu 3"));
+        assertTrue(sim.kazaOlustur());
+    }
 }

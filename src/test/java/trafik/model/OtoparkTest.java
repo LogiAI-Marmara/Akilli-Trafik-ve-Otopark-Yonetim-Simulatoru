@@ -192,4 +192,16 @@ class OtoparkTest {
         o.parkEt(a, 0);
         assertEquals(Otomobil.GUNLUK_BAKIYE - 20, a.getBakiye());
     }
+
+    @Test
+    void ayrilanYerinUcreti_yoldaDolulukArtsaDaDegismez() throws OtoparkDoluHatasi {
+        Otopark o = new Otopark("Test", serit, 200, 4, 1, 0, 0, 20);
+        Otomobil a = arac(1);
+        o.rezerveEt(a);                                      // boşken: 20 ₺
+        o.parkEt(arac(2), 0);
+        o.parkEt(arac(3), 0);
+        assertTrue(o.guncelUcret() > 20);
+        assertEquals(20, o.parkEt(a, 0));
+        assertEquals(Otomobil.GUNLUK_BAKIYE - 20, a.getBakiye());
+    }
 }
