@@ -59,8 +59,6 @@ class EtiketCizici {
     private static final double SAYI_YANDA = 24;
     /** Bekleyen yaya sayısı: bekleyenlerin ötesinde (harita birimi). */
     private static final double YAYA_SAYISI_ILERISI = 46;
-    /** Kaza etiketi şerit ortasından bu kadar sağda, yolun dışındadır (harita birimi). */
-    private static final double KAZA_ETIKETI_UZAKLIGI = 30;
     /** Bildirim balonu bu kadar saniye görünür, son BILDIRIM_SONME_SURESI içinde söner. */
     private static final double BILDIRIM_SURESI = 5;
     private static final double BILDIRIM_SONME_SURESI = 1;
@@ -158,7 +156,7 @@ class EtiketCizici {
     private void bekleyenSayilari(Kavsak k, boolean akilli) {
         for (Serit s : k.getGelenSeritler()) {
             int bekleyen = s.bekleyenAracSayisi();
-            if (bekleyen > 0) {
+            if (bekleyen > 0 && s.getKaza() == null) {      // kaza şeridindekiler ışığı beklemiyor
                 etiket(String.valueOf(bekleyen), gorunum.ekrana(s.kenarNoktasi(s.getUzunluk() - SAYI_GERISI, SAYI_YANDA)),
                         YAZI, ZEMIN, akilli ? Cizim.AMBER : SOLUK);
             }
@@ -181,11 +179,15 @@ class EtiketCizici {
         kazaEtiketi(y.getDonus());
     }
 
+    /** Kazalı aracın sağında, yolun dışında: aracı ve alevleri örtmesin diye etiketin kendi boyu kadar da uzaklaşır. */
     private void kazaEtiketi(Serit s) {
         Kaza k = s.getKaza();
         if (k != null) {
             String yazi = k.ekipVardiMi() ? "KAZA  ·  müdahale " + (int) Math.ceil(k.getKalanSure()) + " sn" : "KAZA  ·  ekip yolda";
-            etiket(yazi, gorunum.ekrana(s.kenarNoktasi(k.getArac().getKonum(), KAZA_ETIKETI_UZAKLIGI)), YAZI, UYARI_ZEMINI, null);
+            double uzaklik = YolCizici.KALDIRIMLI_YOL_GENISLIGI / 2 * gorunum.getOlcek() + ARALIK
+                    + (s.yatayMi() ? BOY : etiketEni(yazi, ETIKET_FONTU)) / 2;
+            Point2D p = gorunum.ekrana(s.konumHesapla(k.getArac().getKonum()));
+            etiket(yazi, p.add(-s.getYonY() * uzaklik, s.getYonX() * uzaklik), YAZI, UYARI_ZEMINI, null);
         }
     }
 

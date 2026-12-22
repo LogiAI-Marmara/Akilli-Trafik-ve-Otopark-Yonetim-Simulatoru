@@ -46,8 +46,11 @@ public class Simulasyon {
     public static final double YOLDA_ARAMA_MESAFESI = 400;
     /** Kavşağın içindeki araç öndekine bu kadar daha uzak durur. */
     private static final double DONUS_PAYI = 4;
-    /** Şeridin başında ekibin (iki acil araç) sığacağı bu kadar yer yoksa orada kaza oluşturulmaz. */
-    public static final double KAZA_EN_AZ_KONUM = 90;
+    /** Kazada aracın alev alma olasılığı. */
+    public static final double YANMA_ORANI = 0.3;
+    /** Kazalı araç ve arkasında sıralanan en kalabalık ekip (polis, ambulans, itfaiye) kavşağa taşmasın diye kaza en az bu kadar ileride olur. */
+    public static final double KAZA_EN_AZ_KONUM = Otomobil.UZUNLUK + Polis.UZUNLUK + Ambulans.UZUNLUK + Itfaiye.UZUNLUK
+            + 3 * Serit.GUVENLI_MESAFE;
     /** Yol çalışmasının süresi (sn): takvimde iki saat. */
     public static final double YOL_CALISMASI_SURESI = 2 * Takvim.BIR_SAAT;
     /** Tıklanan noktaya bu kadar yakın araç seçilir. */
@@ -506,24 +509,31 @@ public class Simulasyon {
         if (uygunlar.isEmpty()) {
             return false;
         }
-        kazaYaptir(uygunlar.get(rastgele.nextInt(uygunlar.size())));
+        kazaYaptir(uygunlar.get(rastgele.nextInt(uygunlar.size())), rastgele.nextDouble() < YANMA_ORANI);
         return true;
     }
 
-    /** Araç durur, şeridi kapanır, polis ve ambulans çağrılır; diğer araçlar başka yoldan gider. */
-    void kazaYaptir(Arac a) {
+    /** Araç durur, şeridi kapanır, polis ve ambulans (araç yanıyorsa itfaiye de) çağrılır; diğer araçlar başka yoldan gider. */
+    void kazaYaptir(Arac a, boolean yanan) {
         a.kazaYap();
         if (a.getHedefOtopark() != null) {
             a.getHedefOtopark().rezervasyonIptal(a);
         }
-        Kaza k = new Kaza(a, List.of(new Polis(yeniId()), new Ambulans(yeniId())));
+        List<AcilArac> ekip = new ArrayList<>();
+        ekip.add(new Polis(yeniId()));
+        ekip.add(new Ambulans(yeniId()));
+        if (yanan) {
+            a.alevAl();
+            ekip.add(new Itfaiye(yeniId()));
+        }
+        Kaza k = new Kaza(a, ekip);
         a.getSerit().setKaza(k);
         kazalar.add(k);
         for (AcilArac e : k.getEkip()) {
             e.setHedef(k);
             harita.binaBul(e.getUs(), k.getYer()).cikisBekle(e);
         }
-        olayEkle(a + " kaza yaptı, " + a.getSerit() + " şeridi kapandı");
+        olayEkle(a + (yanan ? " kaza yaptı ve alev aldı, " : " kaza yaptı, ") + a.getSerit() + " şeridi kapandı");
         yonleriYenile();
     }
 

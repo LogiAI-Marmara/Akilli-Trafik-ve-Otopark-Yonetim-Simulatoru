@@ -684,8 +684,9 @@ class SimulasyonTest {
         Arac uzaktaki = aracKoy(sim, h.seritBul(dugum(h, "K19"), dugum(h, "K20")), 20, dogu);
         assertSame(k20k21, uzaktaki.getSonrakiSerit());
 
-        sim.kazaYaptir(kazali);
+        sim.kazaYaptir(kazali, false);
         Kaza kaza = k20k21.getKaza();
+        assertEquals(2, kaza.getEkip().size(), "yanmayan kazaya yalnızca polis ve ambulans gelir");
         assertTrue(k20k21.isKapali());
         assertFalse(k20k21.karsiSerit().isKapali(), "yalnızca kazanın olduğu şerit kapanır");
         assertNotSame(k20k21, uzaktaki.getSonrakiSerit(), "diğer araçlar başka yoldan gider");
@@ -706,6 +707,55 @@ class SimulasyonTest {
         }
         calistir(sim, 90);
         assertTrue(sim.getAraclar().isEmpty(), "ekip üssüne döner");
+    }
+
+    /** Kazalı araç, kaza olabilecek en yakın yerde yanıyor; ekip hangi sırayla dizilirse dizilsin sığar ve varmış sayılır. */
+    @Test
+    void yananKaza_itfaiyeDeGelir_ekipHerSiradaVarmisSayilir() {
+        int[][] siralar = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+        for (int[] sira : siralar) {
+            Simulasyon sim = sehirKur(true);
+            Harita h = sim.getHarita();
+            Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
+            Arac kazali = aracKoy(sim, s, Simulasyon.KAZA_EN_AZ_KONUM, (SehirGirisi) dugum(h, "Doğu 3"));
+            sim.kazaYaptir(kazali, true);
+            Kaza kaza = s.getKaza();
+            assertTrue(kazali.isYaniyor());
+            assertEquals(3, kaza.getEkip().size());
+            assertTrue(kaza.getEkip().get(2) instanceof Itfaiye, "polis ve ambulansın yanında itfaiye");
+
+            double on = kaza.getSeritKonumu();
+            for (int i : sira) {
+                assertFalse(kaza.ekipVardiMi(), "ekip tamamlanmadan müdahale başlamaz");
+                AcilArac e = kaza.getEkip().get(i);
+                e.seriteGir(s, on);
+                on -= e.getUzunluk() + Serit.GUVENLI_MESAFE;
+            }
+            assertTrue(on + Serit.GUVENLI_MESAFE >= 0, "ekibin kuyruğu kavşağa taşmaz");
+            assertTrue(kaza.ekipVardiMi(), "en arkadaki de varmış sayılır");
+        }
+    }
+
+    /** Yanan kaza baştan sona: üç araç da üssünden gelir, müdahale biter, şerit açılır, ekip döner. */
+    @Test
+    void yananKaza_ekipTamamlanincaKalkar_seritAcilir() {
+        Simulasyon sim = sehirKur(true);
+        Harita h = sim.getHarita();
+        Serit s = h.seritBul(dugum(h, "K20"), dugum(h, "K21"));
+        Arac kazali = aracKoy(sim, s, 150, (SehirGirisi) dugum(h, "Doğu 3"));
+        sim.kazaYaptir(kazali, true);
+        Kaza kaza = s.getKaza();
+
+        for (double t = 0; t < 90 && !kaza.ekipVardiMi(); t += DT) {
+            sim.adim(DT);
+        }
+        assertTrue(kaza.ekipVardiMi(), "polis, ambulans ve itfaiye varır");
+        assertTrue(s.isKapali());
+        calistir(sim, Kaza.MUDAHALE_SURESI + 0.1);
+        assertFalse(s.isKapali(), "müdahale bitince şerit açılır");
+        assertEquals(AracDurumu.AYRILDI, kazali.getDurum());
+        calistir(sim, 100);
+        assertTrue(sim.getAraclar().isEmpty(), "itfaiye dahil ekip üssüne döner");
     }
 
     /** Arka arkaya kazalarda ekipler birbirini kilitlemez, hiçbir ekip aracı şehirden çıkıp kazayı bekletmez. */

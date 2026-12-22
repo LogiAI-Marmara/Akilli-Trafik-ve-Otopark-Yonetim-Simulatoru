@@ -49,6 +49,7 @@ public abstract class Arac {
 
     private Ziyaret ziyaret;          // park etmişken inenlerin bina ziyareti; yoksa null
     private boolean kazali;           // kaza yaptı, ekip gelene kadar yerinde durur
+    private boolean yaniyor;          // kazada alev aldı
     private double beklemeSuresi;    // yolculuk boyunca toplam bekleme
     private double durusSuresi;      // şu anki duruşun süresi (hareket edince sıfırlanır)
     private double parkKalanSure;
@@ -178,6 +179,11 @@ public abstract class Arac {
         hiz = 0;
         yanHedef = KENARA_CEKILME_PAYI;
         yanKayma = KENARA_CEKILME_PAYI;
+    }
+
+    /** Kazada alev alır; kaldırılana kadar yanar. */
+    void alevAl() {
+        yaniyor = true;
     }
 
     void parkEt(double sure) {
@@ -347,6 +353,7 @@ public abstract class Arac {
     /** Hedef bir otoparksa o otopark, değilse null. */
     public Otopark getHedefOtopark() { return hedef instanceof Otopark o ? o : null; }
     public boolean isKazali() { return kazali; }
+    public boolean isYaniyor() { return yaniyor; }
     public boolean isEngelli() { return engelli; }
     public boolean isParkEtmekIstiyor() { return parkEtmekIstiyor; }
     public List<Otopark> getDenenenOtoparklar() { return denenenOtoparklar; }

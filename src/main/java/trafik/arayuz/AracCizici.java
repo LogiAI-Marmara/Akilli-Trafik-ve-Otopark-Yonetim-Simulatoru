@@ -13,7 +13,7 @@ import trafik.model.Itfaiye;
 import trafik.model.Nokta;
 
 /**
- * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, acil araçların şeridi ve çakarı.
+ * Bir aracı üstten görünüşle çizer: gövde, camlar, farlar, fren ve sinyal lambaları, kazada alev, acil araçların şeridi ve çakarı.
  * Çizim aracın kendi koordinatında yapılır: orta nokta (0, 0), +x aracın önü, +y aracın sağı.
  * Aracın uzunluğu modelden gelir; aşağıdaki ölçüler gövdenin içindeki parçalarındır.
  */
@@ -60,6 +60,17 @@ class AracCizici {
     private static final double FAR_ISIGI_ACILMASI = 7;
     /** Sinyal bu kadar saniyede bir yanıp söner. */
     private static final double SINYAL_PERIYODU = 0.7;
+
+    // ---- Alev ----
+    private static final Color ALEV_DISI = Color.web("#ff5a1f", 0.85);
+    private static final Color ALEV_ICI = Color.web("#ffd23f", 0.95);
+    private static final double ALEV_ISIGI_YARICAPI = 24;
+    private static final double ALEV_YARICAPI = 5;
+    /** Alevler kaputtan geriye doğru bu aralıkla dizilir. */
+    private static final double ALEV_ARALIGI = 4;
+    private static final int ALEV_SAYISI = 4;
+    /** Alevin büyüyüp küçülme hızı (radyan/sn). */
+    private static final double ALEV_TITREMESI = 11;
 
     // ---- Acil araçlar ----
     /** Çakar kırmızı ile mavi arasında bu kadar saniyede bir döner. */
@@ -109,6 +120,9 @@ class AracCizici {
         if (a instanceof AcilArac acil) {
             acilIsaretleriCiz(g, acil, l, w, zaman);
         }
+        if (a.isYaniyor()) {
+            alevCiz(g, l, zaman);
+        }
         g.restore();
     }
 
@@ -125,11 +139,29 @@ class AracCizici {
     }
 
     private void cakarIsigiCiz(GraphicsContext g, double zaman) {
-        Color renk = yanikMi(zaman, CAKAR_PERIYODU) ? CAKAR_KIRMIZI : CAKAR_MAVI;
-        double r = CAKAR_ISIGI_YARICAPI;
+        isikHalesiCiz(g, yanikMi(zaman, CAKAR_PERIYODU) ? CAKAR_KIRMIZI : CAKAR_MAVI, CAKAR_ISIGI_YARICAPI);
+    }
+
+    /** Aracın çevresine yayılan, dışa doğru sönen ışık. */
+    private static void isikHalesiCiz(GraphicsContext g, Color renk, double r) {
         g.setFill(new RadialGradient(0, 0, 0, 0, r, false, CycleMethod.NO_CYCLE,
                 new Stop(0, renk.deriveColor(0, 1, 1, PARILTI_OPAKLIGI)), new Stop(1, Color.TRANSPARENT)));
         g.fillOval(-r, -r, 2 * r, 2 * r);
+    }
+
+    /** Kaputtan geriye dizili alevler: her biri ayrı anda büyüyüp küçülür; dışı turuncu, içi sarıdır. */
+    private void alevCiz(GraphicsContext g, double l, double zaman) {
+        isikHalesiCiz(g, ALEV_DISI, ALEV_ISIGI_YARICAPI);
+        for (int i = 0; i < ALEV_SAYISI; i++) {
+            double dalga = Math.sin(zaman * ALEV_TITREMESI + 2 * i);      // -1 ile 1 arası
+            double r = ALEV_YARICAPI * (0.8 + 0.2 * dalga);
+            double x = l / 2 - ALEV_ARALIGI * (i + 0.5);
+            double y = 1.5 * dalga;
+            g.setFill(ALEV_DISI);
+            g.fillOval(x - r, y - r, 2 * r, 2 * r);
+            g.setFill(ALEV_ICI);
+            g.fillOval(x - r / 2, y - r / 2, r, r);
+        }
     }
 
     private void govdeCiz(GraphicsContext g, Color renk, double l, double w) {
